@@ -181,17 +181,30 @@ Change `VS` to stretch or shrink it: sites, river, paths, zones, the forest rise
 
 ## Dungeons
 
-Every cave, tomb and castle floor is built from one of seven layouts, with a new seed per floor so rooms, corridors and dressing change each time:
+Floors are carved on a 1 m grid (300 × 300 m) in three looks, after Diablo's halls, caves and ruined abysses:
 
-- **Crypt Halls**: burial niches with sarcophagi; some of the dead sleep until you walk close.
-- **The Flooded Cistern**: a teal water channel down the middle, crossed by bridges between heavy pillars.
-- **Pillared halls**: wide rooms on a column grid.
-- **The Sunken Chapel**: pews, an altar and pillar rows.
-- **The Warren**: rounded cave chambers with stalagmites and pools.
-- **The Old Mine**: timber frames, carts and ore veins you can mine.
-- **The Descent**: stairs that drop floor by floor between rooms lit by braziers.
+- **Eroded halls** (crypt, chapel, pillared halls, flooded cistern): masonry chambers whose walls are bitten into alcoves, with collapsed corners, rubble spilling in, sunken pits and raised galleries.
+- **Carved caverns** (the Warren, the Old Mine, flooded caves): lumpy chambers with side lobes, joined by tunnels that narrow and widen, with pools, stalagmites, glowing fungus, and timber frames in the mine.
+- **Ruins over the abyss** (the Descent): platforms stepping down into a black void, joined by causeways, with edges that break off into cliffs and the tops of sunken pillars far below.
 
-The structure follows the classic delve: the way to the reward room is barred by a portcullis whose lever sits in a side room, there are pressure plates in the corridors, and from the reward room a lane loops back to a barred gate by the entrance: from the lane side you lift the bar yourself, from the entrance side it stays shut. The exit is a lit stairway in the entry room; underground the compass shows the exit (⇧) and the next floor's stairs (⇡) instead of the world's markers, and once the last chest is taken the arrow points the way out. Each layout is checked when built so the gates can't be walked around. Each layout also has its own cold light (crypt blue, cistern teal, mine amber) under warm torches.
+Walls on the camera side are cut down low so they never hide the hero. Steep ramps get stair treads.
+
+Every floor keeps the delve structure:
+- a portcullis halfway along, opened by a lever in a guarded side room;
+- pressure plates in the passages;
+- sleeping dead in the crypts;
+- a reward chamber with a raised dais, a champion and a hoard;
+- a lane that loops back to a barred gate by the entrance, which you lift from the lane side.
+
+Each floor also has:
+- a cracked wall hiding a vault (press E to break it);
+- urns to smash;
+- a quiet chamber, sometimes holding a shrine (mending, wrath or memory);
+- champion packs led by an elite with an affix (swift, stout, fierce, warded or vampiric).
+
+The route is checked at build time, so the gates can't be walked around.
+
+The minimap draws the parts of the floor you've explored. Press M underground for the whole floor (gates, levers, chests, shrines, the exit). The exit is a lit stairway in the entry chamber. The compass shows the exit (⇧) and the next floor's stairs (⇡), and once the last chest is taken the arrow points the way out.
 
 ## Settings worth knowing
 - **Alt** holds the HUD and minimap up for 8 s after you let go.

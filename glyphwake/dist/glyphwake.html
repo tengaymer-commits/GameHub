@@ -9187,329 +9187,397 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
 // Glyphwake: instanced dungeons. Levels are built far outside the world (x >= 20 km) while the
 // overworld is hidden, then torn down when you leave.
 //
-// Seven layouts, each with its own shape and dressing, all sharing one Skyrim-like structure:
-//   entry -> a route through rooms (side rooms branch off it) -> a raised reward chamber.
+// Shapes are carved on a 1 m grid, in three looks (after Diablo's halls, caves and ruined abysses):
+//   halls   : eroded masonry halls; walls bitten into alcoves, rubble spilling in, sunken pits and galleries
+//   caverns : lumpy caves; blob chambers with side lobes, joined by breathing tunnels, pools and stalagmites
+//   abyss   : ruined platforms stepping down over a black void, joined by causeways; edges fall away
+// Every floor keeps one Skyrim-like structure:
+//   entry -> a route of chambers (side rooms branch off it) -> a raised reward chamber.
 //   Halfway along, a portcullis bars the way; its lever is in a guarded side room.
-//   Some dead lie dormant in sarcophagi and niches and rise as you pass. Corridors hide pressure plates.
-//   From the reward chamber a sealed passage leads back to the entrance, opened from the far side.
-// Every layout varies by seed: size, room count, branches, water, pillars, decor.
+//   From the reward chamber a lane loops back to a barred gate by the entrance, lifted from the lane side.
+//   A cracked wall hides a vault; one chamber stays quiet; champions lead some packs.
 (function () {
   'use strict';
   const GW = window.GW, ID = GW.ID;
-  const TILE = 2, TN = 80;                       // 80 x 80 tiles of 2 m = 160 m per level
-  const X0 = 20000;
-  const D = GW.Dungeon = { X0, cur: null };
+  const N = 300, X0 = 20000;                     // 300 x 300 cells of 1 m
+  const D = GW.Dungeon = { X0, cur: null, N };
   const STYLE = {
-    cave: { wall: { id: ID.ROCK, tex: 6, color: 0x6a6660, fill: 0.08 }, floor: { id: ID.ROCK, tex: 6, color: 0x4a4744, fill: 0.06 }, trim: { id: ID.ROCK, tex: 6, color: 0x7a7670 }, torch: 1.0,
+    cave: { wall: { id: ID.ROCK, tex: 6, color: 0x3a3632, fill: 0.12 }, floor: { id: ID.ROCK, tex: 6, color: 0x948c80, fill: 0.04 }, trim: { id: ID.ROCK, tex: 6, color: 0x7a766e }, torch: 1.0,
       layouts: ['cavern', 'mine', 'flooded'] },
-    castle: { wall: { id: ID.MASONRY, tex: 8, color: 0x8a8c90, fill: 0.1 }, floor: { id: ID.MASONRY, tex: 8, color: 0x5a5c60, fill: 0.08 }, trim: { id: ID.MASONRY, tex: 8, color: 0x9a9ca0 }, torch: 1.5,
+    castle: { wall: { id: ID.MASONRY, tex: 8, color: 0x44464c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x9a9ca4, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 8, color: 0x9a9ca0 }, torch: 1.5,
       layouts: ['pillared', 'chapel', 'pillared'] },
-    tomb: { wall: { id: ID.MASONRY, tex: 1, color: 0x5e6070, fill: 0.08 }, floor: { id: ID.MASONRY, tex: 8, color: 0x44464e, fill: 0.08 }, trim: { id: ID.MASONRY, tex: 1, color: 0x7a7c88 }, torch: 1.0,
+    tomb: { wall: { id: ID.MASONRY, tex: 1, color: 0x30323c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x8e909e, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 1, color: 0x80828e }, torch: 1.0,
       layouts: ['crypt', 'chapel', 'descent', 'flooded', 'pillared'] },
   };
   D.LAYOUTS = { crypt: 'CRYPT HALLS', flooded: 'THE FLOODED CISTERN', pillared: 'THE PILLARED HALLS', cavern: 'THE WARREN', descent: 'THE DESCENT', mine: 'THE OLD MINE', chapel: 'THE SUNKEN CHAPEL' };
+  const look = (kind, name) => name === 'descent' ? 'abyss' : (name === 'cavern' || name === 'mine' || (name === 'flooded' && kind === 'cave')) ? 'caverns' : 'halls';
+  D.look = look;
 
-  // ---------------------------------------------------------------- layout on a tile grid
-  // floor: 1 walkable; H: tile height; water: tile water surface (or NaN); stair: 1 if the tile is a stair
-  function plan(rnd, kind, name) {
-    const F = new Uint8Array(TN * TN), H = new Float32Array(TN * TN), WA = new Float32Array(TN * TN).fill(NaN), ST = new Uint8Array(TN * TN);
-    const rooms = [], corridors = [], props = [], spawns = [], chests = [], plates = [], gates = [], levers = [];
-    const I = (x, z) => z * TN + x, inb = (x, z) => x > 1 && z > 1 && x < TN - 2 && z < TN - 2;
-    const carve = (x0, z0, x1, z1, h) => { for (let z = Math.max(2, z0); z <= Math.min(TN - 3, z1); z++) for (let x = Math.max(2, x0); x <= Math.min(TN - 3, x1); x++) { F[I(x, z)] = 1; if (h !== undefined) H[I(x, z)] = h; } };
-    const R = (a, b) => a + Math.floor(rnd() * (b - a + 1));
-    const P = {   // per-layout parameters
-      crypt: { main: [4, 5], side: [2, 3], w: [14, 20], h: [5, 6], cw: 3, drop: 0 },
-      flooded: { main: [3, 4], side: [1, 2], w: [14, 18], h: [11, 14], cw: 3, drop: 0 },
-      pillared: { main: [3, 4], side: [2, 3], w: [12, 16], h: [12, 15], cw: 3, drop: 0 },
-      cavern: { main: [4, 6], side: [2, 3], w: [9, 14], h: [9, 13], cw: 3, drop: 0 },
-      descent: { main: [4, 5], side: [1, 2], w: [9, 12], h: [9, 12], cw: 3, drop: 1.3 },
-      mine: { main: [5, 6], side: [2, 3], w: [7, 10], h: [6, 9], cw: 2, drop: 0.3 },
-      chapel: { main: [3, 4], side: [2, 2], w: [18, 22], h: [9, 11], cw: 3, drop: 0 },
-    }[name];
-    const overlaps = (r, pad) => rooms.some(o => r.x0 - pad < o.x1 && r.x1 + pad > o.x0 && r.z0 - pad < o.z1 && r.z1 + pad > o.z0);
-    const tryRoom = (fromRoom, type, w, h) => {
-      for (let t = 0; t < 80; t++) {
-        let x0, z0;
-        if (!fromRoom) { x0 = 3; z0 = Math.floor(TN / 2 - h / 2); }
-        else {
-          const ang = type === 'main' ? (rnd() - 0.5) * 1.6 : (rnd() < 0.5 ? -1 : 1) * (Math.PI / 2 + (rnd() - 0.5) * 0.8);
-          const d = (fromRoom.x1 - fromRoom.x0 + w) / 2 + 4 + rnd() * 5;
-          x0 = Math.round(fromRoom.cx + Math.cos(ang) * d - w / 2); z0 = Math.round(fromRoom.cz + Math.sin(ang) * d - h / 2);
-        }
-        const r = { x0, z0, x1: x0 + w - 1, z1: z0 + h - 1, type };
-        if (!inb(r.x0 - 1, r.z0 - 1) || !inb(r.x1 + 1, r.z1 + 1) || overlaps(r, 3)) continue;
-        r.cx = Math.floor((r.x0 + r.x1) / 2); r.cz = Math.floor((r.z0 + r.z1) / 2); return r;
-      }
-      return null;
-    };
-    // corridor between two rooms (L-shaped), with a height ramp; returns the tiles it laid
-    const corridor = (a, b, cw, tag) => {
-      const tiles = [], h0 = a.h, h1 = b.h, horizFirst = rnd() < 0.5;
-      const lay = (x, z) => { for (let o = -Math.floor((cw - 1) / 2); o <= Math.floor(cw / 2); o++) { const tx = horizFirst ? x : x + o, tz = horizFirst ? z + o : z; } };
-      void lay;
-      const pts = []; let x = a.cx, z = a.cz;
-      const tx = b.cx, tz = b.cz;
-      const step = (nx, nz) => { pts.push([nx, nz]); };
-      if (horizFirst) { while (x !== tx) { x += Math.sign(tx - x); step(x, z); } while (z !== tz) { z += Math.sign(tz - z); step(x, z); } }
-      else { while (z !== tz) { z += Math.sign(tz - z); step(x, z); } while (x !== tx) { x += Math.sign(tx - x); step(x, z); } }
-      const n = pts.length;
-      pts.forEach(([px, pz], k) => {
-        for (let oz = -Math.floor((cw - 1) / 2); oz <= Math.floor(cw / 2); oz++) for (let ox = -Math.floor((cw - 1) / 2); ox <= Math.floor(cw / 2); ox++) {
-          const qx = px + ox, qz = pz + oz; if (!inb(qx, qz)) continue;
-          const inRoom = rooms.some(r => qx >= r.x0 && qx <= r.x1 && qz >= r.z0 && qz <= r.z1);
-          if (!inRoom) { F[I(qx, qz)] = 1; const t = GW.clamp((k - n * 0.25) / (n * 0.5), 0, 1); H[I(qx, qz)] = h0 + (h1 - h0) * t; if (Math.abs(h1 - h0) > 0.2 && t > 0 && t < 1) ST[I(qx, qz)] = 1; tiles.push([qx, qz]); }
-        }
-      });
-      corridors.push({ a, b, tiles, tag });
-      return tiles;
-    };
-    // ---- the route: main rooms, then side rooms branching off
-    const nMain = R(P.main[0], P.main[1]);
-    let prev = null, h = name === 'flooded' ? 1.8 : 0;
-    for (let i = 0; i < nMain + 1; i++) {   // + the reward chamber
-      const last = i === nMain, w = last ? R(10, 13) : R(P.w[0], P.w[1]), hh = last ? R(10, 12) : R(P.h[0], P.h[1]);
-      const r = tryRoom(prev, 'main', w, hh); if (!r) break;
-      r.h = i === 0 ? h : (prev.h - P.drop * (0.6 + rnd() * 0.8)); if (name === 'flooded' && i === 1) r.h = 0;
-      r.i = i; if (last) r.type = 'reward';
-      rooms.push(r); carve(r.x0, r.z0, r.x1, r.z1, r.h);
-      if (prev) corridor(prev, r, P.cw, 'main');
-      prev = r;
+  function makeNoise(seed) {
+    const r = GW.rand(seed), T = new Float32Array(256 * 256); for (let i = 0; i < T.length; i++) T[i] = r();
+    const v = (x, z) => T[((x & 255) << 8) | (z & 255)], s = t => t * t * (3 - 2 * t);
+    const n = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = s(x - i), fz = s(z - j); return GW.lerp(GW.lerp(v(i, j), v(i + 1, j), fx), GW.lerp(v(i, j + 1), v(i + 1, j + 1), fx), fz); };
+    return (x, z) => n(x, z) * 0.6 + n(x * 2.1 + 17, z * 2.1 + 5) * 0.28 + n(x * 4.3 + 3, z * 4.3 + 41) * 0.12;
+  }
+  const I = (x, z) => z * N + x;
+
+  // ---------------------------------------------------------------- the plan
+  function plan(seed, kind, name, noShort) {
+    const V = look(kind, name), rnd = GW.rand(seed), nz = makeNoise(seed + 7), nz2 = makeNoise(seed + 99);
+    const F = new Uint8Array(N * N), H = new Float32Array(N * N), WA = new Float32Array(N * N).fill(NaN), PR = new Uint8Array(N * N), RC = new Uint8Array(N * N), BL = new Uint8Array(N * N);
+    const inb = (x, z) => x > 3 && z > 3 && x < N - 4 && z < N - 4, isF = (x, z) => x >= 0 && z >= 0 && x < N && z < N && F[I(x, z)] > 0;
+    const R = (a, b) => a + rnd() * (b - a), Ri = (a, b) => Math.floor(R(a, b + 1));
+    const props = [], rooms = [], spawns = [], chests = [], plates = [], barriers = [], levers = [], urns = [], shrines = [];
+    const set = (x, z, h) => { if (!inb(x, z)) return; F[I(x, z)] = 1; H[I(x, z)] = h; };
+    const eachIn = (cx, cz, r, f) => { for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (x >= 0 && z >= 0 && x < N && z < N && Math.hypot(x + 0.5 - cx, z + 0.5 - cz) < r) f(x, z); };
+    const disc = (cx, cz, r, h) => eachIn(cx, cz, r, (x, z) => set(x, z, h));
+    const fill = (cx, cz, r) => eachIn(cx, cz, r, (x, z) => { if (!PR[I(x, z)]) F[I(x, z)] = 0; });
+    const guard = (cx, cz, r, M) => eachIn(cx, cz, r, (x, z) => { (M || PR)[I(x, z)] = 1; });
+    // ---- the main route
+    const nMain = V === 'caverns' ? Ri(7, 8) : Ri(6, 7);
+    let cx = 26, cz = N / 2, h = 0, dir = 0;
+    for (let k = 0; k < nMain; k++) {
+      const last = k === nMain - 1, big = last || rnd() < 0.35;
+      let w = V === 'caverns' ? R(18, big ? 32 : 25) : R(big ? 24 : 17, big ? 32 : 24), d = V === 'caverns' ? w * R(0.7, 1.05) : R(15, big ? 26 : 21);
+      if (k === 0) { w = V === 'caverns' ? 18 : 17; d = 15; }
+      if (k > 0) { const prev = rooms[rooms.length - 1]; let best = null;
+        for (let t = 0; t < 50; t++) { const dd = GW.clamp(dir + R(-1.4, 1.4), -1.5, 1.5), step = (Math.max(prev.w, prev.d) + Math.max(w, d)) / 2 + R(11, 20), nx = prev.x + Math.cos(dd) * step, nzz = prev.z + Math.sin(dd) * step;
+          if (nx < w / 2 + 10 || nzz < d / 2 + 10 || nx > N - w / 2 - 10 || nzz > N - d / 2 - 10) continue;
+          if (rooms.some(r => Math.abs(r.x - nx) < (r.w + w) / 2 + 6 && Math.abs(r.z - nzz) < (r.d + d) / 2 + 6)) continue; best = [nx, nzz, dd]; break; }
+        if (!best) break; cx = best[0]; cz = best[1]; dir = best[2] * 0.6;
+        h += V === 'abyss' ? -R(1.2, 2.4) : V === 'caverns' ? R(-1.6, 1.6) : R(-1.4, 1.8); }
+      rooms.push({ x: cx, z: cz, w, d, h, type: k === 0 ? 'entry' : 'main', i: rooms.length });
     }
-    if (rooms.length > 1 && rooms[rooms.length - 1].type !== 'reward') rooms[rooms.length - 1].type = 'reward';   // ran out of room: the last one becomes the reward chamber
-    rooms[0].type = 'entry';
-    const main = rooms.slice();
-    const reward = main[main.length - 1];
-    // side rooms (one of them holds the lever for the gate)
-    const gateAt = Math.max(1, Math.floor(main.length / 2));   // the gate bars the corridor into main[gateAt]
-    const nSide = R(P.side[0], P.side[1]); let leverRoom = null;
-    for (let k = 0; k < nSide; k++) {
-      const host = main[k === 0 ? Math.max(0, gateAt - 1) : R(0, main.length - 2)];
-      const r = tryRoom(host, 'side', R(6, 9), R(6, 8)); if (!r) continue;
-      r.h = host.h; r.i = rooms.length; rooms.push(r); carve(r.x0, r.z0, r.x1, r.z1, r.h); corridor(host, r, Math.min(P.cw, 3), 'side');
-      if (!leverRoom && host.i < gateAt) leverRoom = r;
-    }
-    // the shortcut: a passage that runs round the outside of everything, from the reward chamber back to the entry
-    const short = [];
-    { let zmax = 0, zmin = TN; for (const r of rooms) { zmax = Math.max(zmax, r.z1); zmin = Math.min(zmin, r.z0); }
-      const down = zmax + 3 < TN - 3, lane = down ? zmax + 3 : zmin - 3, e = rooms[0];
-      if (lane > 2 && lane < TN - 3) {
-        const lay = (x, z) => { for (let o = 0; o < 2; o++) { const qx = x, qz = z + o; if (!inb(qx, qz) || F[I(qx, qz)]) continue; F[I(qx, qz)] = 1; H[I(qx, qz)] = GW.lerp(reward.h, e.h, GW.clamp((reward.cx - qx) / Math.max(1, reward.cx - e.cx), 0, 1)); short.push([qx, qz]); } };
-        const layV = (x, z) => { for (let o = 0; o < 2; o++) { const qx = x + o, qz = z; if (!inb(qx, qz) || F[I(qx, qz)]) continue; F[I(qx, qz)] = 1; H[I(qx, qz)] = qx > (reward.cx + e.cx) / 2 ? reward.h : e.h; short.push([qx, qz]); } };
-        for (let z = down ? reward.z1 + 1 : reward.z0 - 1; down ? z <= lane : z >= lane; z += down ? 1 : -1) layV(reward.cx, z);
-        for (let x = reward.cx; x >= e.cx; x--) lay(x, lane);
-        for (let z = lane; down ? z > e.z1 : z < e.z0; z += down ? -1 : 1) layV(e.cx, z);
-        corridors.push({ a: reward, b: e, tiles: short, tag: 'short' });
-      } }
-    // ---- layout-specific shaping and dressing
-    const inR = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
-    const at = (tx, tz) => [tx, tz];
-    void at;
+    rooms[rooms.length - 1].type = 'reward';
+    const main = rooms.slice(), reward = main[main.length - 1], entry = main[0];
+    const gateAt = Math.max(2, Math.floor(main.length / 2));
+    // ---- side rooms: the lever room off the rooms before the gate, a hidden vault, a couple more
+    const sideRoom = (host, w, d, type) => { for (let t = 0; t < 40; t++) { const a = R(0, Math.PI * 2), dd = (Math.max(host.w, host.d) + Math.max(w, d)) / 2 + R(9, 15), x = host.x + Math.cos(a) * dd, z = host.z + Math.sin(a) * dd;
+      if (x < w / 2 + 8 || z < d / 2 + 8 || x > N - w / 2 - 8 || z > N - d / 2 - 8) continue;
+      if (rooms.some(r => Math.abs(r.x - x) < (r.w + w) / 2 + 4 && Math.abs(r.z - z) < (r.d + d) / 2 + 4)) continue;
+      const r = { x, z, w, d, h: host.h + R(-0.6, 0.6), type, host, i: rooms.length }; rooms.push(r); return r; } return null; };
+    const leverRoom = sideRoom(main[Ri(1, gateAt - 1)], R(12, 17), R(11, 15), 'side');
+    if (leverRoom) leverRoom.lever = true;
+    const vault = sideRoom(main[Ri(1, main.length - 2)], R(9, 12), R(8, 11), 'vault');
+    for (let k = 0; k < Ri(1, 2); k++) sideRoom(main[Ri(1, main.length - 2)], R(12, 18), R(11, 16), 'side');
+    // a quiet chamber: nothing lives here (a breathing space, a set piece)
+    const qc = main.filter(r => r.type === 'main' && r.i !== gateAt && r.i !== gateAt - 1); if (qc.length > 1) qc[Ri(0, qc.length - 1)].quiet = true;
+    // ---- carve the chambers
     for (const r of rooms) {
-      const W = r.x1 - r.x0 + 1, Hh = r.z1 - r.z0 + 1;
-      if (name === 'crypt' && r.type === 'main') {   // burial niches along both long walls, each with a sarcophagus
-        for (let x = r.x0 + 1; x < r.x1; x += 3) for (const side of [-1, 1]) {
-          const z = side < 0 ? r.z0 - 1 : r.z1 + 1; if (!inb(x, z)) continue;
-          F[I(x, z)] = 1; H[I(x, z)] = r.h; props.push({ t: 'sarco', x, z: z, ry: side < 0 ? 0 : Math.PI, h: r.h });
-          if (rnd() < 0.35) spawns.push({ x, z: side < 0 ? z + 1 : z - 1, room: r.i, dormant: true });
-        }
+      guard(r.x, r.z, Math.min(r.w, r.d) * 0.3); guard(r.x, r.z, Math.min(r.w, r.d) * 0.36, RC);
+      if (V === 'caverns') {
+        const rr = r.w / 2, ph = R(0, 9);
+        for (let z = Math.floor(r.z - rr * 1.5); z <= r.z + rr * 1.5; z++) for (let x = Math.floor(r.x - rr * 1.5); x <= r.x + rr * 1.5; x++) {
+          const dx = x + 0.5 - r.x, dz = (z + 0.5 - r.z) * r.w / r.d, a = Math.atan2(dz, dx), lim = rr * (0.95 + 0.14 * Math.sin(a * 3 + ph) + 0.09 * Math.sin(a * 5 + ph * 2)) + (nz(x * 0.15, z * 0.15) - 0.5) * 8;
+          if (Math.hypot(dx, dz) < lim) set(x, z, r.h + (nz2(x * 0.08, z * 0.08) - 0.5) * 3.4); }
+        for (let k = 0; k < Ri(2, 3); k++) { const a = R(0, 6.3), lr = rr * R(0.35, 0.55), lx = r.x + Math.cos(a) * rr * 0.85, lz = r.z + Math.sin(a) * rr * 0.85 * r.d / r.w, lh = r.h + R(-1.2, 1.4);
+          eachIn(lx, lz, lr * 1.4, (x, z) => { if (Math.hypot(x + 0.5 - lx, z + 0.5 - lz) < lr + (nz(x * 0.2 + 9, z * 0.2) - 0.5) * 6 && !F[I(x, z)]) set(x, z, lh); }); }
+      } else {
+        for (let z = Math.floor(r.z - r.d / 2); z <= r.z + r.d / 2; z++) for (let x = Math.floor(r.x - r.w / 2); x <= r.x + r.w / 2; x++) set(x, z, r.h);
       }
-      if (name === 'flooded' && r.type !== 'side') {   // a water channel down the middle, walkways along it, bridges across; pillars line it
-        const c0 = r.cz - 1, c1 = r.cz + 1;
-        for (let x = r.x0; x <= r.x1; x++) for (let z = c0; z <= c1; z++) { if ((x - r.x0) % 6 === 3) continue; H[I(x, z)] = r.h - 1.1; WA[I(x, z)] = r.h - 0.45; }
-        for (let x = r.x0 + 2; x <= r.x1 - 1; x += 4) for (const z of [c0 - 2, c1 + 2]) if (inR(r, x, z)) { props.push({ t: 'pillar', x, z, h: r.h, big: true }); F[I(x, z)] = 2; }
-      }
-      if ((name === 'pillared' || (name === 'chapel' && r.type === 'side')) && W >= 8 && Hh >= 8) {   // a grid of columns
-        for (let x = r.x0 + 2; x <= r.x1 - 2; x += 4) for (let z = r.z0 + 2; z <= r.z1 - 2; z += 4) { props.push({ t: 'pillar', x, z, h: r.h, big: W > 12 }); F[I(x, z)] = 2; }
-      }
-      if (name === 'chapel' && r.type === 'main') {   // a nave of broken pews; an altar at the far end
-        for (let x = r.x0 + 3; x <= r.x1 - 4; x += 2) for (const z of [r.cz - 2, r.cz + 2]) if (rnd() < 0.8) props.push({ t: 'pew', x, z, h: r.h, ry: (rnd() - 0.5) * 0.3 });
-        props.push({ t: 'altar', x: r.x1 - 2, z: r.cz, h: r.h });
-        for (const z of [r.z0 + 1, r.z1 - 1]) for (let x = r.x0 + 2; x <= r.x1 - 2; x += 5) props.push({ t: 'pillar', x, z, h: r.h, big: false });
-      }
-      if (name === 'cavern') {   // ragged edges, stalagmites, a still pool in some caves
-        for (let z = r.z0 - 2; z <= r.z1 + 2; z++) for (let x = r.x0 - 2; x <= r.x1 + 2; x++) { if (!inb(x, z)) continue;
-          const dx = (x - r.cx) / (W / 2 + 1), dz = (z - r.cz) / (Hh / 2 + 1), d = dx * dx + dz * dz, wob = 0.75 + 0.35 * Math.sin(x * 1.7 + z * 0.9 + r.i);
-          if (d < wob) { F[I(x, z)] = 1; H[I(x, z)] = r.h; } else if (inR(r, x, z) && d > wob + 0.25) F[I(x, z)] = 0; }
-        const nS = R(3, 7); for (let k = 0; k < nS; k++) { const x = R(r.x0 + 1, r.x1 - 1), z = R(r.z0 + 1, r.z1 - 1); if (F[I(x, z)] === 1 && Math.hypot(x - r.cx, z - r.cz) > 2) { props.push({ t: 'stalag', x, z, h: r.h, s: 0.5 + rnd() * 0.8 }); F[I(x, z)] = 2; } }
-        if (r.type === 'main' && rnd() < 0.5) { const px = r.cx + R(-2, 2), pz = r.cz + R(-2, 2); for (let z = pz - 2; z <= pz + 1; z++) for (let x = px - 2; x <= px + 2; x++) if (F[I(x, z)] === 1) { H[I(x, z)] = r.h - 0.8; WA[I(x, z)] = r.h - 0.35; } }
-      }
-      if (name === 'mine') {   // timber frames along the tunnels, ore in the walls, an old cart
-        if (r.type === 'main' && rnd() < 0.7) props.push({ t: 'cart', x: R(r.x0 + 1, r.x1 - 1), z: r.cz, h: r.h, ry: rnd() * 3 });
-        const nV = R(1, 2); for (let k = 0; k < nV; k++) props.push({ t: 'vein', x: rnd() < 0.5 ? r.x0 : r.x1, z: R(r.z0 + 1, r.z1 - 1), h: r.h });
-      }
-      if (name === 'descent' && r.type === 'main' && r.i > 0) props.push({ t: 'brazier', x: r.cx, z: r.cz, h: r.h });
-      // everywhere: rubble and bones in the corners, a brazier or two
-      const nR = R(2, 5); for (let k = 0; k < nR; k++) { const x = rnd() < 0.5 ? r.x0 : r.x1, z = R(r.z0, r.z1); if (F[I(x, z)] === 1) props.push({ t: rnd() < 0.5 ? 'rubble' : 'bones', x, z, h: r.h }); }
-      if (r.type === 'reward') {   // a raised dais at the far end with stairs up to it
-        const dx0 = r.x1 - 4, h2 = r.h + 1.0;
-        for (let z = r.z0; z <= r.z1; z++) for (let x = dx0; x <= r.x1; x++) { H[I(x, z)] = h2; if (x === dx0 && Math.abs(z - r.cz) <= 1) ST[I(x, z)] = 1; }
-        for (let z = r.z0; z <= r.z1; z++) if (Math.abs(z - r.cz) > 1) props.push({ t: 'ledge', x: dx0, z, h: r.h });
-        r.daisX = r.x1 - 2; r.h2 = h2;
-        props.push({ t: 'brazier', x: r.x1 - 1, z: r.z0 + 1, h: h2 }, { t: 'brazier', x: r.x1 - 1, z: r.z1 - 1, h: h2 });
-        chests.push({ x: r.x1 - 2, z: r.cz, elite: true, h: h2 });
-        spawns.push({ x: r.x1 - 5, z: r.cz, room: r.i, boss: true });
-      }
-      // ordinary guards in each room but the entry (the reward chamber's boss is added above)
-      if (r.type === 'main' && r.i > 0) { const n = R(1, 3); for (let k = 0; k < n; k++) spawns.push({ x: R(r.x0 + 1, r.x1 - 1), z: R(r.z0 + 1, r.z1 - 1), room: r.i }); }
-      if (r.type === 'side') { spawns.push({ x: r.cx, z: r.cz, room: r.i }); if (r !== leverRoom) chests.push({ x: r.cx + 1, z: r.cz, elite: false, h: r.h }); }
     }
-    // the gate across the corridor into main[gateAt]; its lever in the lever room (or the room before the gate)
-    const gc = corridors.find(c => c.tag === 'main' && c.b === main[gateAt]);
-    if (gc && gc.tiles.length > 4) {
-      const mid = gc.tiles[Math.floor(gc.tiles.length * 0.55)], tiles = gc.tiles.filter(t => Math.abs(t[0] - mid[0]) + Math.abs(t[1] - mid[1]) <= 1 && (t[0] === mid[0] || t[1] === mid[1]));
-      gates.push({ id: 'mid', tiles: gc.tiles.filter(t => Math.max(Math.abs(t[0] - mid[0]), Math.abs(t[1] - mid[1])) <= 1), h: H[I(mid[0], mid[1])] });
-      void tiles;
-      const lr = leverRoom || main[Math.max(0, gateAt - 1)];
-      levers.push({ x: lr === leverRoom ? lr.cx : lr.x0 + 1, z: lr === leverRoom ? lr.cz : lr.z0 + 1, gate: 'mid', h: lr.h });
+    // ---- passages: tubes whose width breathes; each keeps its centre line (gates, plates and timber frames go on it)
+    const links = [];
+    const tube = (pts0, w0, w1, wob, tag, a, b) => {
+      const pts = [];
+      for (let s = 0; s < pts0.length - 1; s++) { const p = pts0[s], q = pts0[s + 1], L = Math.hypot(q.x - p.x, q.z - p.z), mx = (p.x + q.x) / 2 + R(-1, 1) * wob * L * 0.25, mz = (p.z + q.z) / 2 + R(-1, 1) * wob * L * 0.25;
+        for (let t = 0; t <= 1; t += 0.35 / Math.max(1, L)) { const u = 1 - t, x = u * u * p.x + 2 * u * t * mx + t * t * q.x, z = u * u * p.z + 2 * u * t * mz + t * t * q.z;
+          const st = t < 0.2 ? 0 : t > 0.8 ? 1 : (t - 0.2) / 0.6, hh = GW.lerp(p.h, q.h, st * st * (3 - 2 * st));
+          const w = GW.lerp(w0, w1, 0.5 + 0.5 * Math.sin(t * 9 + p.x)) + (nz(x * 0.2, z * 0.2) - 0.5) * 2.4 * wob;
+          disc(x, z, Math.max(1.7, w / 2), hh); guard(x, z, 1.8); pts.push({ x, z, h: hh, w }); } }
+      const L = { a, b, pts, tag }; links.push(L); return L;
+    };
+    const W0 = V === 'caverns' ? [4, 9, 1] : V === 'halls' ? [5, 8, 0.2] : [4, 5.5, 0.08];
+    const join = (a, b, tag) => V === 'halls' ? tube([a, { x: b.x, z: a.z, h: (a.h + b.h) / 2 }, b], W0[0], W0[1], W0[2], tag, a, b) : tube([a, b], W0[0], W0[1], W0[2], tag, a, b);
+    for (let k = 1; k < main.length; k++) join(main[k - 1], main[k], 'main');
+    for (const r of rooms) if (r.host) join(r.host, r, r.type);
+    // ---- the shortcut lane: out of the reward chamber, round the outside, back to the entry
+    let lane = null;
+    if (!noShort) {
+      let zmin = N, zmax = 0; for (const r of rooms) { zmin = Math.min(zmin, r.z - r.d / 2); zmax = Math.max(zmax, r.z + r.d / 2); }
+      const lz = zmax + 14 < N - 10 ? zmax + 14 : zmin - 14 > 10 ? zmin - 14 : null;
+      if (lz !== null) { const lh = (reward.h + entry.h) / 2;
+        lane = tube([reward, { x: reward.x, z: lz, h: reward.h }, { x: entry.x, z: lz, h: lh }, entry], 4, 5.5, V === 'caverns' ? 0.6 : 0.15, 'short', reward, entry); }
     }
-    // the shortcut gate sits at the entry end and is barred on the lane side
-    if (short.length > 3) {
-      const e = short[short.length - 1];
-      gates.push({ id: 'short', tiles: short.filter(t => Math.hypot(t[0] - e[0], t[1] - e[1]) <= 1.5), h: H[I(e[0], e[1])], fromFar: true });
-      // no far-off lever: you lift the bar from the lane side when you come round the loop (from the entry side it stays shut)
-      const lp = short[Math.max(0, short.length - 5)];
-      gates[gates.length - 1].lane = lp;
+    // ---- erosion: no edge stays straight
+    const edges = () => { const eF = [], eW = []; for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { let n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) n += F[I(x + dx, z + dz)]; if (F[I(x, z)] && n < 4) eF.push([x, z]); else if (!F[I(x, z)] && n > 0) eW.push([x, z]); } return [eF, eW]; };
+    { const [eF, eW] = edges(), nearH = (x, z) => { for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (F[I(x + dx, z + dz)]) return H[I(x + dx, z + dz)]; return 0; };
+      const bite = V === 'halls' ? [0.6, 0.6, 3.4] : V === 'caverns' ? [0.64, 0.45, 2.6] : [0.62, 0.5, 2.0];
+      for (const [x, z] of eW) if (nz(x * 0.31, z * 0.31) > bite[0] && rnd() < bite[1]) disc(x + 0.5, z + 0.5, R(1.2, bite[2]), nearH(x, z));
+      for (const [x, z] of eF) if (nz2(x * 0.27, z * 0.27) > (V === 'abyss' ? 0.58 : 0.62) && rnd() < 0.5) { fill(x + 0.5, z + 0.5, R(1.0, V === 'abyss' ? 2.6 : 2.4)); if (V === 'halls' && rnd() < 0.7) props.push({ t: 'rubble', x: x + 0.5, z: z + 0.5, s: R(0.5, 1.1) }); }
+      if (V !== 'caverns') for (const r of rooms) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (rnd() < 0.75) { const x = r.x + sx * r.w / 2, z = r.z + sz * r.d / 2; if (rnd() < 0.55) fill(x, z, R(2, 5)); else disc(x, z, R(1.5, 3.2), r.h); } }
+    // cellular smoothing
+    for (let p = 0; p < (V === 'caverns' ? 3 : 1); p++) { const F2 = F.slice(); for (let z = 2; z < N - 2; z++) for (let x = 2; x < N - 2; x++) { let n = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) n += F[I(x + dx, z + dz)];
+      if (n >= 6 && !F[I(x, z)]) { F2[I(x, z)] = 1; let s = 0, c = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (F[I(x + dx, z + dz)]) { s += H[I(x + dx, z + dz)]; c++; } H[I(x, z)] = s / c; } else if (n <= 3 && !PR[I(x, z)]) F2[I(x, z)] = 0; }
+      F.set(F2); }
+    // ---- depth inside the chambers: sunken pits, raised galleries
+    for (const r of rooms) {
+      if (r.type === 'entry' || r.type === 'reward') continue;
+      if (V === 'halls' && r.w > 19 && rnd() < 0.55) { const pw = r.w * R(0.35, 0.5), pd = r.d * R(0.3, 0.45), dep = R(1.0, 1.6);
+        for (let z = Math.floor(r.z - pd / 2); z <= r.z + pd / 2; z++) for (let x = Math.floor(r.x - pw / 2); x <= r.x + pw / 2; x++) if (isF(x, z)) H[I(x, z)] = r.h - dep; r.pit = { w: pw, d: pd, dep }; }
+      else if (V === 'halls' && rnd() < 0.45) { const sd = rnd() < 0.5 ? -1 : 1, z0 = r.z + sd * r.d / 2, band = R(3.5, 5);
+        for (let z = Math.floor(Math.min(z0, z0 - sd * band)); z <= Math.max(z0, z0 - sd * band); z++) for (let x = Math.floor(r.x - r.w / 2); x <= r.x + r.w / 2; x++) if (isF(x, z) && !RC[I(x, z)]) H[I(x, z)] = r.h + 1.2; r.gallery = sd; }
+      else if (V === 'caverns' && rnd() < 0.5) { const a = R(0, 6.3), lx = r.x + Math.cos(a) * r.w * 0.25, lz = r.z + Math.sin(a) * r.d * 0.25; eachIn(lx, lz, R(3, 5), (x, z) => { if (isF(x, z)) H[I(x, z)] += R(1.0, 1.6) * 0.2 + 1.2; }); }
     }
-    // pressure plates in the main corridors (not mines or caves: those get falling rubble instead... kept simple: plates)
-    for (const c of corridors) if (c.tag === 'main' && c.tiles.length > 8 && rnd() < 0.6) { const k = R(3, c.tiles.length - 4), t = c.tiles[k]; if (!ST[I(t[0], t[1])]) plates.push({ x: t[0], z: t[1], h: H[I(t[0], t[1])] }); }
-    return { F, H, WA, ST, rooms, corridors, props, spawns, chests, plates, gates, levers, main, reward, name };
+    // the reward chamber: the far end raised into a dais
+    { const pv = main[main.length - 2], dx = reward.x - pv.x, dz = reward.z - pv.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, h2 = reward.h + 1.3;
+      for (let z = Math.floor(reward.z - reward.d); z <= reward.z + reward.d; z++) for (let x = Math.floor(reward.x - reward.w); x <= reward.x + reward.w; x++) if (isF(x, z) && Math.abs(x - reward.x) < reward.w / 2 + 3 && Math.abs(z - reward.z) < reward.d / 2 + 3 && ((x - reward.x) * ux + (z - reward.z) * uz) > Math.min(reward.w, reward.d) * 0.12) H[I(x, z)] = h2;
+      reward.h2 = h2; reward.dais = [reward.x + ux * Math.min(reward.w, reward.d) * 0.3, reward.z + uz * Math.min(reward.w, reward.d) * 0.3]; reward.ux = ux; reward.uz = uz; }
+    // ---- barriers: pinch the passage to a throat and mark the cells across it (gate bars, or a cracked wall)
+    const barrier = (L, t, id, kindB) => {
+      if (!L || L.pts.length < 12) return null;
+      const k = GW.clamp(Math.floor(L.pts.length * t), 4, L.pts.length - 5), c = L.pts[k], p0 = L.pts[k - 4], p1 = L.pts[k + 4];
+      let dx = p1.x - p0.x, dz = p1.z - p0.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const nx = -dz, nzz = dx, half = 2.6;
+      eachIn(c.x, c.z, 18, (x, z) => { const px = x + 0.5 - c.x, pz = z + 0.5 - c.z, al = px * dx + pz * dz, ac = px * nx + pz * nzz;
+        if (Math.abs(al) < 2.4 && Math.abs(ac) > half && !RC[I(x, z)]) F[I(x, z)] = 0;
+        else if (Math.abs(al) < 0.75 && Math.abs(ac) <= half) { set(x, z, c.h); BL[I(x, z)] = id; } });
+      const b = { id, kind: kindB, x: c.x, z: c.z, h: c.h, dx, dz, w: half * 2, k, L }; barriers.push(b); return b;
+    };
+    const gL = links.find(L => L.tag === 'main' && L.b === main[gateAt]);
+    const gate = barrier(gL, 0.5, 1, 'gate');
+    const sgate = lane ? barrier(lane, 0.86, 2, 'gate') : null;
+    if (sgate) { const lp = lane.pts[Math.max(0, sgate.k - 18)]; sgate.lane = [lp.x, lp.z]; sgate.fromFar = true; }
+    const crack = vault ? barrier(links.find(L => L.b === vault), 0.55, 3, 'crack') : null;
+    // keep only what joins the entry
+    { const seen = new Uint8Array(N * N), st = [[Math.floor(entry.x), Math.floor(entry.z)]]; seen[I(st[0][0], st[0][1])] = 1;
+      while (st.length) { const [x, z] = st.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = z + dz; if (isF(a, b) && !seen[I(a, b)]) { seen[I(a, b)] = 1; st.push([a, b]); } } }
+      for (let i = 0; i < N * N; i++) if (F[i] && !seen[i]) F[i] = 0; }
+    // smooth heights into ramps (barrier cells hold their level)
+    for (let p = 0; p < 3; p++) { const H2 = H.slice(); for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { if (!F[I(x, z)] || BL[I(x, z)]) continue; let s = 0, c = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (F[I(x + dx, z + dz)]) { s += H[I(x + dx, z + dz)]; c++; } H2[I(x, z)] = s / c; } H.set(H2); }
+    // ---- water
+    if (name === 'flooded') {
+      if (V === 'halls') for (const r of main) { if (r.type === 'entry' || r.type === 'reward') continue; const along = r.w >= r.d, len = (along ? r.w : r.d) * 0.8;
+        for (let s = -len / 2; s <= len / 2; s += 1) { if (Math.abs(((s + len / 2) % 7) - 3.5) < 1) continue;   // a bridge every 7 m
+          for (let o = -1.5; o <= 1.5; o += 1) { const x = Math.floor(along ? r.x + s : r.x + o), z = Math.floor(along ? r.z + o : r.z + s); if (isF(x, z) && !BL[I(x, z)]) { WA[I(x, z)] = H[I(x, z)] - 0.45; H[I(x, z)] -= 1.0; } } }
+        for (let s = -len / 2 + 2; s < len / 2; s += 5) for (const o of [-3.5, 3.5]) props.push({ t: 'pillar', x: along ? r.x + s : r.x + o, z: along ? r.z + o : r.z + s, big: true }); }
+      else for (const r of rooms) if (r.type !== 'entry' && rnd() < 0.75) { const px = r.x + R(-3, 3), pz = r.z + R(-3, 3), pr = R(4, 7); eachIn(px, pz, pr * 1.3, (x, z) => { if (isF(x, z) && !BL[I(x, z)] && Math.hypot(x + 0.5 - px, z + 0.5 - pz) < pr * (0.75 + 0.5 * nz(x * 0.3, z * 0.3))) { WA[I(x, z)] = H[I(x, z)] - 0.2; H[I(x, z)] -= 0.55; } }); }
+    }
+    if (V === 'caverns' && name !== 'flooded') for (const r of rooms) if (r.w > 20 && rnd() < 0.5) { const px = r.x + R(-3, 3), pz = r.z + R(-3, 3), pr = R(2.5, 4.5); eachIn(px, pz, pr * 1.3, (x, z) => { if (isF(x, z) && !BL[I(x, z)] && Math.hypot(x + 0.5 - px, z + 0.5 - pz) < pr * (0.8 + 0.4 * nz(x * 0.4, z * 0.4))) WA[I(x, z)] = H[I(x, z)] + 0.12; }); }
+    // ---- dressing and inhabitants
+    const inR = (x, z) => isF(Math.floor(x), Math.floor(z)) && !BL[I(Math.floor(x), Math.floor(z))];
+    const spot = (r, f) => { for (let t = 0; t < 12; t++) { const x = r.x + R(-r.w * f, r.w * f), z = r.z + R(-r.d * f, r.d * f); if (inR(x, z) && isNaN(WA[I(Math.floor(x), Math.floor(z))])) return [x, z]; } return null; };
+    for (const r of rooms) {
+      if (V === 'halls') {
+        if (r.w > 18 && r.type !== 'vault' && (name === 'pillared' || name === 'chapel' || rnd() < 0.6)) for (let k = -1; k <= 1; k += 2) for (let x = r.x - r.w / 2 + 4; x < r.x + r.w / 2 - 3; x += 5.5) { const z = r.z + k * r.d * 0.3; if (inR(x, z)) props.push({ t: rnd() < 0.2 ? 'brokenpillar' : 'pillar', x, z }); }
+        if (name === 'chapel' && r.type === 'main' && !r.pit) { for (let x = r.x - r.w * 0.3; x < r.x + r.w * 0.25; x += 2.2) for (const o of [-2.4, 2.4]) if (rnd() < 0.8 && inR(x, r.z + o)) props.push({ t: 'pew', x, z: r.z + o, ry: (rnd() - 0.5) * 0.3 }); if (inR(r.x + r.w * 0.36, r.z)) props.push({ t: 'altar', x: r.x + r.w * 0.36, z: r.z }); }
+        if (name === 'crypt' || r.type === 'side' || r.quiet) for (let k = 0; k < (r.quiet ? 6 : 3); k++) { const p = spot(r, 0.32); if (p) { props.push({ t: 'sarco', x: p[0], z: p[1], ry: rnd() < 0.5 ? 0 : Math.PI / 2 }); if (name === 'crypt' && !r.quiet && rnd() < 0.4) spawns.push({ x: p[0] + 1.4, z: p[1], room: r.i, dormant: true }); } }
+        if (r.type !== 'entry') props.push({ t: 'statue', x: r.x, z: r.z - r.d / 2 + 2.2 });
+        if (r.quiet) for (let k = 0; k < 8; k++) { const p = spot(r, 0.4); if (p) props.push({ t: 'bonepile', x: p[0], z: p[1] }); }
+      } else if (V === 'caverns') {
+        for (let k = 0; k < Ri(4, 8); k++) { const p = spot(r, 0.42); if (p) for (let q = 0; q < Ri(1, 3); q++) props.push({ t: 'stalag', x: p[0] + R(-1.2, 1.2), z: p[1] + R(-1.2, 1.2), s: R(0.5, 1.3) }); }
+        for (let k = 0; k < (r.quiet ? 8 : 3); k++) { const p = spot(r, 0.38); if (p) props.push({ t: rnd() < 0.55 ? 'mushroom' : 'roots', x: p[0], z: p[1] }); }
+        if (name === 'mine') { if (r.type === 'main' && rnd() < 0.7) { const p = spot(r, 0.3); if (p) props.push({ t: 'cart', x: p[0], z: p[1], ry: rnd() * 3 }); } for (let k = 0; k < Ri(1, 2); k++) { const p = spot(r, 0.45); if (p) props.push({ t: 'vein', x: p[0], z: p[1] }); } }
+      } else {
+        for (let k = 0; k < 4; k++) { const x = r.x + R(-r.w * 0.42, r.w * 0.42), z = r.z + (rnd() < 0.5 ? -1 : 1) * r.d * 0.44; if (inR(x, z)) props.push({ t: 'wallfrag', x, z, len: R(2, 5) }); }
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = r.x + sx * r.w * 0.36, z = r.z + sz * r.d * 0.36; if (inR(x, z)) props.push({ t: rnd() < 0.5 ? 'brokenpillar' : 'pillar', x, z }); }
+        if (r.type !== 'entry') props.push({ t: 'statue', x: r.x, z: r.z - r.d * 0.25 });
+      }
+      for (let k = 0; k < 4; k++) { const p = spot(r, 0.42); if (p) props.push({ t: 'bones', x: p[0], z: p[1] }); }
+      for (let k = 0; k < (r.type === 'vault' ? 4 : 2); k++) { const p = spot(r, 0.42); if (p) urns.push({ x: p[0], z: p[1], room: r.i }); }
+      if (r.type !== 'vault') { const p = spot(r, 0.15); if (p) props.push({ t: 'brazier', x: p[0], z: p[1] }); }
+      if (r.quiet && rnd() < 0.6) { const p = spot(r, 0.1); if (p) shrines.push({ x: p[0], z: p[1] }); }
+      // who lives here
+      if (r.type === 'main' && !r.quiet) {
+        const champ = rnd() < 0.45, n = champ ? Ri(2, 3) : Ri(2, 4), c = spot(r, 0.25) || [r.x, r.z];
+        if (champ) spawns.push({ x: c[0], z: c[1], room: r.i, champ: true });
+        for (let k = 0; k < n; k++) { const p = champ ? [c[0] + R(-3, 3), c[1] + R(-3, 3)] : spot(r, 0.35); if (p && inR(p[0], p[1])) spawns.push({ x: p[0], z: p[1], room: r.i }); }
+      }
+      if (r.type === 'side') { const p = spot(r, 0.2); if (p) spawns.push({ x: p[0], z: p[1], room: r.i }); if (!r.lever) { const q = spot(r, 0.2); if (q) chests.push({ x: q[0], z: q[1], elite: false }); } }
+      if (r.type === 'vault') chests.push({ x: r.x, z: r.z, elite: false, vault: true });
+    }
+    // the reward chamber's keeper, hoard and fires
+    { const [dx, dz] = reward.dais; chests.push({ x: dx, z: dz, elite: true }); spawns.push({ x: dx - reward.ux * 5, z: dz - reward.uz * 5, room: reward.i, boss: true });
+      for (const s of [-1, 1]) props.push({ t: 'brazier', x: dx - reward.uz * 3.5 * s, z: dz + reward.ux * 3.5 * s }); }
+    if (leverRoom && gate) levers.push({ x: leverRoom.x, z: leverRoom.z, gate: 'mid' });
+    else if (gate) { const r = main[gateAt - 1]; levers.push({ x: r.x - r.w * 0.3, z: r.z, gate: 'mid' }); }
+    // plates on the open passages
+    for (const L of links) if (L.tag === 'main' && L !== gL && L.pts.length > 40 && rnd() < 0.65) { const p = L.pts[Math.floor(L.pts.length * R(0.35, 0.65))]; if (inR(p.x, p.z)) plates.push({ x: p.x, z: p.z }); }
+    // drop props, urns and plates that landed off the floor
+    const ok = o => inR(o.x, o.z);
+    return { V, F, H, WA, BL, rooms, links, props: props.filter(o => o.t === 'rubble' || o.t === 'wallfrag' ? true : ok(o)), spawns: spawns.filter(ok), chests: chests.filter(ok), plates: plates.filter(ok), barriers, levers: levers.filter(ok), urns: urns.filter(ok), shrines: shrines.filter(ok), main, reward, entry, gateAt, lane, gate, sgate, crack, vault, leverRoom, name };
   }
 
   // ---------------------------------------------------------------- is the route sound?
-  // With every gate shut the reward must be out of reach while the lever is not; with the middle gate open, the reward must be reachable.
+  // With every barrier shut the reward must be out of reach while the lever is not; with the gate open, the reward must be reachable.
   function sound(pl) {
-    const { F } = pl, I = (x, z) => z * TN + x, gateT = id => new Set(pl.gates.filter(g => !id || g.id === id).flatMap(g => g.tiles.map(t => I(t[0], t[1]))));
-    const flood = blocked => { const seen = new Uint8Array(TN * TN), s0 = pl.rooms[0], q = [[s0.cx, s0.cz]]; seen[I(s0.cx, s0.cz)] = 1;
-      while (q.length) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = z + dz, k = I(a, b); if (a < 0 || b < 0 || a >= TN || b >= TN || seen[k] || !F[k] || blocked.has(k)) continue; seen[k] = 1; q.push([a, b]); } }
+    if (!pl.gate || !pl.levers.length) return false;
+    const { F, BL } = pl, flood = open => { const seen = new Uint8Array(N * N), e = pl.entry, q = [[Math.floor(e.x), Math.floor(e.z)]]; seen[I(q[0][0], q[0][1])] = 1;
+      while (q.length) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = z + dz, k = I(a, b); if (a < 0 || b < 0 || a >= N || b >= N || seen[k] || !F[k] || (BL[k] && BL[k] !== open)) continue; seen[k] = 1; q.push([a, b]); } }
       return seen; };
-    const rw = pl.reward, lever = pl.levers.find(l => l.gate === 'mid'); if (!lever || !pl.gates.find(g => g.id === 'mid')) return false;
-    const shut = flood(gateT(null)); if (shut[I(rw.cx, rw.cz)] || !shut[I(lever.x, lever.z)]) return false;
-    const midOpen = flood(gateT('short')); return !!midOpen[I(rw.cx, rw.cz)];
+    const rw = pl.reward, lv = pl.levers[0], at = (x, z) => I(Math.floor(x), Math.floor(z));
+    const shut = flood(0); if (shut[at(rw.x, rw.z)] || !shut[at(lv.x, lv.z)]) return false;
+    if (pl.vault && shut[at(pl.vault.x, pl.vault.z)] && pl.crack) return false;
+    const open = flood(1); return !!open[at(rw.x, rw.z)];
   }
+
   // ---------------------------------------------------------------- build the meshes
   D.build = function (scene, seed, kind, slot, layoutName) {
-    const W = GW.World, st = STYLE[kind] || STYLE.tomb, rnd = GW.rand(seed);
-    const name = layoutName || st.layouts[Math.floor(rnd() * st.layouts.length)];
+    const W = GW.World, st = STYLE[kind] || STYLE.tomb, r0n = GW.rand(seed);
+    const name = layoutName || st.layouts[Math.floor(r0n() * st.layouts.length)];
     let pl = null;
-    for (let tries = 0; tries < 10; tries++) {   // regenerate until the gate really guards the way (and the shortcut doesn't slip round it)
-      pl = plan(rnd, kind, name);
-      if (sound(pl)) break;
-      // try the gate on the corridor into the reward chamber instead
-      const c2 = pl.corridors.find(c => c.tag === 'main' && c.b === pl.reward), g = pl.gates.find(q => q.id === 'mid');
-      if (c2 && g && c2.tiles.length > 3) { const mid = c2.tiles[Math.floor(c2.tiles.length * 0.5)]; g.tiles = c2.tiles.filter(t => Math.max(Math.abs(t[0] - mid[0]), Math.abs(t[1] - mid[1])) <= 1); g.h = pl.H[mid[1] * TN + mid[0]]; if (sound(pl)) break; }
-    }
-    const { F, H, WA, ST } = pl;
-    const ox = X0 + slot * 400, oz = 0, at = (tx, tz) => [ox + tx * TILE + TILE / 2, oz + tz * TILE + TILE / 2];
-    const I = (x, z) => z * TN + x, isF = (x, z) => x >= 0 && z >= 0 && x < TN && z < TN && F[I(x, z)] > 0;
-    const lv = { kind, name, title: D.LAYOUTS[name], rooms: pl.rooms, meshes: [], cols: [], lights: [], flames: [], inter: [], at, floor: F, gates: [], plates: pl.plates.map(p => ({ x: at(p.x, p.z)[0], z: at(p.x, p.z)[1], y: p.h })) };
+    for (let t = 0; t < 14; t++) { pl = plan(seed + t * 7919, kind, name, t >= 10); if (sound(pl)) break; }
+    const { F, H, WA, BL, V } = pl, rnd = GW.rand(seed + 5);
+    const ox = X0 + slot * 400, oz = 0, isF = (x, z) => x >= 0 && z >= 0 && x < N && z < N && F[I(x, z)] > 0;
+    const lv = { kind, name, look: V, title: D.LAYOUTS[name], rooms: pl.rooms.map(r => Object.assign(r, { cx: r.x, cz: r.z })), meshes: [], cols: [], lights: [], flames: [], inter: [], floor: F, N, ox, oz, gates: [], cracks: [], urns: [],
+      plates: pl.plates.map(p => ({ x: ox + p.x, z: oz + p.z, y: 0 })), seen: new Uint8Array((N / 2) * (N / 2)) };
+    lv.at = (x, z) => [ox + x, oz + z];
     const add = m => { scene.add(m); lv.meshes.push(m); return m; };
-    // heights: bilinear over tile centres (walls take the nearest floor's height so edges don't dip)
-    const Hf = new Float32Array(TN * TN);
-    for (let z = 0; z < TN; z++) for (let x = 0; x < TN; x++) { if (isF(x, z)) { Hf[I(x, z)] = H[I(x, z)]; continue; } let s = 0, n = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (isF(x + dx, z + dz)) { s += H[I(x + dx, z + dz)]; n++; } Hf[I(x, z)] = n ? s / n : 0; }
-    const hT = (x, z) => Hf[I(GW.clamp(x, 0, TN - 1), GW.clamp(z, 0, TN - 1))];
-    lv.heightAt = (x, z) => { const fx = (x - ox) / TILE - 0.5, fz = (z - oz) / TILE - 0.5, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
-      return GW.lerp(GW.lerp(hT(i, j), hT(i + 1, j), tx), GW.lerp(hT(i, j + 1), hT(i + 1, j + 1), tx), tz); };
-    lv.inWater = (x, z) => { const i = Math.floor((x - ox) / TILE), j = Math.floor((z - oz) / TILE); return i >= 0 && j >= 0 && i < TN && j < TN && !isNaN(WA[I(i, j)]); };
-    // ---- floor: one quad per walkable tile at its height (corner heights shared, so slopes and stairs join), stair steps drawn on top
-    { const Pp = [], U = [], idx = [], cornerH = (cx, cz) => { let s = 0, n = 0; for (const [dx, dz] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const x = cx + dx, z = cz + dz; if (isF(x, z)) { s += H[I(x, z)]; n++; } } return n ? s / n : 0; };
-      for (let z = 0; z < TN; z++) for (let x = 0; x < TN; x++) { if (!isF(x, z)) continue; const b = Pp.length / 3;
-        for (const [cx, cz] of [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]]) { const sh = ST[I(x, z)] ? cornerH(cx, cz) : H[I(x, z)]; Pp.push(ox + cx * TILE, sh, oz + cz * TILE); U.push(cx * 1.1, cz * 1.1); }
-        idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+    // heights: walls take the nearest floor's height so edges don't dip
+    const Hf = new Float32Array(N * N);
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { if (isF(x, z)) { Hf[I(x, z)] = H[I(x, z)]; continue; } let s = 0, n = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (isF(x + dx, z + dz)) { s += H[I(x + dx, z + dz)]; n++; } Hf[I(x, z)] = n ? s / n : 0; }
+    const hT = (x, z) => Hf[I(GW.clamp(x, 0, N - 1), GW.clamp(z, 0, N - 1))];
+    lv.heightAt = (x, z) => { const fx = x - ox - 0.5, fz = z - oz - 0.5, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j; return GW.lerp(GW.lerp(hT(i, j), hT(i + 1, j), tx), GW.lerp(hT(i, j + 1), hT(i + 1, j + 1), tx), tz); };
+    lv.inWater = (x, z) => { const i = Math.floor(x - ox), j = Math.floor(z - oz); return i >= 0 && j >= 0 && i < N && j < N && !isNaN(WA[I(i, j)]); };
+    lv.plates.forEach(p => { p.y = lv.heightAt(p.x, p.z); });
+    // ---- floor (shared corner heights so ramps are smooth)
+    { const Pp = [], U = [], idx = [], ch = (cx, cz) => { let s = 0, n = 0; for (const [dx, dz] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (isF(cx + dx, cz + dz)) { s += H[I(cx + dx, cz + dz)]; n++; } return n ? s / n : 0; };
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { if (!isF(x, z)) continue; const b = Pp.length / 3; for (const [cx, cz] of [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]]) { Pp.push(ox + cx, ch(cx, cz), oz + cz); U.push(cx * 0.55, cz * 0.55); } idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Pp, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(idx); g.computeVertexNormals();
       { const na = g.attributes.normal.array; for (let i = 1; i < na.length; i += 3) if (na[i] < 0) { na[i - 1] *= -1; na[i] *= -1; na[i + 1] *= -1; } }
       add(new THREE.Mesh(g, GW.mat(Object.assign({ side: THREE.DoubleSide }, st.floor)))); }
-    // stair treads: thin lips across stair tiles so they read as steps
-    { const trim = GW.mat(st.trim), tread = new THREE.BoxGeometry(TILE, 0.12, 0.25);
-      for (let z = 0; z < TN; z++) for (let x = 0; x < TN; x++) if (ST[I(x, z)] && isF(x, z)) { const [wx, wz] = at(x, z); for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(tread, trim), dz = -0.66 + k * 0.66; m.position.set(wx, lv.heightAt(wx, wz + dz) + 0.05, wz + dz); add(m); } } }
-    // ---- water: still teal sheets over the flooded tiles
-    { const Pp = [], idx = [];
-      for (let z = 0; z < TN; z++) for (let x = 0; x < TN; x++) { const y = WA[I(x, z)]; if (isNaN(y)) continue; const b = Pp.length / 3; Pp.push(ox + x * TILE, y, oz + z * TILE, ox + (x + 1) * TILE, y, oz + z * TILE, ox + x * TILE, y, oz + (z + 1) * TILE, ox + (x + 1) * TILE, y, oz + (z + 1) * TILE); idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
-      if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Pp, 3)); g.setIndex(idx); g.computeVertexNormals();
-        add(new THREE.Mesh(g, GW.mat({ id: ID.WATER, color: 0x1e5a66, emissive: 0x08262c, side: THREE.DoubleSide }))); } }
-    // ---- walls: every solid tile touching the floor, tall enough to hide the lowest floor beside it
-    { const walls = [];
-      for (let z = 0; z < TN; z++) for (let x = 0; x < TN; x++) { if (F[I(x, z)]) continue; let near = false, lo = 99; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (isF(x + dx, z + dz)) { near = true; lo = Math.min(lo, H[I(x + dx, z + dz)]); } if (near) walls.push([x, z, lo]); }
-      const wg = new THREE.BoxGeometry(TILE, 1, TILE); wg.translate(0, 0.5, 0);
-      const im = new THREE.InstancedMesh(wg, GW.mat(Object.assign({ side: THREE.DoubleSide }, st.wall)), walls.length), m4 = new THREE.Matrix4(), col = new THREE.Color();
-      walls.forEach(([x, z, lo], i) => { const [wx, wz] = at(x, z), hgt = 3.4 + rnd() * 1.4; m4.makeScale(1, hgt + 1.5, 1); m4.setPosition(wx, lo - 1.5, wz); im.setMatrixAt(i, m4); im.setColorAt(i, col.setScalar(0.78 + rnd() * 0.35)); lv.cols.push(W.addCollider(wx, wz, 1.25, 'dwall')); });
-      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); add(im); W.occluders.push(im); }
-    // ---- props
-    const trim = GW.mat(st.trim), wood = GW.mat({ id: ID.PLANKS, tex: 2, color: 0x5a4030, fill: 0.06 }), bone = GW.mat({ id: ID.BONE, color: 0xd8d0b8 }), iron = GW.mat({ id: ID.METAL, color: 0x4a4e58, rim: 0.4 });
-    const fireM = GW.mat({ id: ID.FIRE, color: 0, emissive: 0xffa040, unlit: true });
-    const flame = (x, y, z, s, light) => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.16 * s, 0.55 * s, 5), fireM); f.position.set(x, y, z); add(f); const fe = { m: f, s: rnd() * 10, base: 1 }; W.flames.push(fe); lv.flames.push(fe); if (light !== false) lv.lights.push(W.lights.add(x, y + 0.4, z, new THREE.Color(1.0, 0.55, 0.22), 9, 0.8)); };
-    const kitAt = (n, x, y, z, s, ry, tint) => { const g = W.kitGroup(n, s, tint); g.position.set(x, y, z); g.rotation.y = ry || 0; add(g); return g; };
-    for (const p of pl.props) {
-      const [x, z] = at(p.x, p.z), y = p.h;
-      if (p.t === 'pillar') { const r = p.big ? 0.75 : 0.5, c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 6, 10), trim); c.position.set(x, y + 3 - 1, z); add(c);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(r * 2.6, 0.4, r * 2.6), trim); cap.position.set(x, y + 0.2, z); add(cap); lv.cols.push(W.addCollider(x, z, r + 0.15, 'dwall')); }
-      else if (p.t === 'sarco') { kitAt('kit_crypt', x, y, z, 0.55, p.ry, new THREE.Color(0.7, 0.7, 0.75)); lv.cols.push(W.addCollider(x, z, 0.9, 'dwall')); }
-      else if (p.t === 'pew') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 3.4), wood); m.position.set(x, y + 0.22, z); m.rotation.y = p.ry; add(m); lv.cols.push(W.addCollider(x, z - 1, 0.4, 'dwall'), W.addCollider(x, z + 1, 0.4, 'dwall')); }
-      else if (p.t === 'altar') { const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 3.0), trim); m.position.set(x, y + 0.5, z); add(m); flame(x, y + 1.25, z - 1, 0.5, false); flame(x, y + 1.25, z + 1, 0.5); lv.cols.push(W.addCollider(x, z, 1.1, 'dwall')); }
-      else if (p.t === 'stalag') { kitAt('kit_rock_c', x, y - 0.1, z, p.s, rnd() * 6, new THREE.Color(0.75, 0.73, 0.7)); lv.cols.push(W.addCollider(x, z, 0.6 * p.s + 0.3, 'dwall')); }
-      else if (p.t === 'cart') { kitAt('kit_cart', x, y, z, 0.9, p.ry); lv.cols.push(W.addCollider(x, z, 1.1, 'dwall')); }
-      else if (p.t === 'vein') { const g = new THREE.Group(), cm = GW.mat({ id: ID.RUNE, color: 0, emissive: 0xc89a60, unlit: true }); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), cm); m.position.set(x + (rnd() - 0.5) * 1.2, y + 0.6 + rnd() * 1.4, z + (rnd() - 0.5) * 1.2); g.add(m); } add(g); }
-      else if (p.t === 'rubble') kitAt('kit_rock_a', x, y - 0.05, z, 0.35 + rnd() * 0.3, rnd() * 6, new THREE.Color(0.7, 0.7, 0.72));
-      else if (p.t === 'bones') { for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.5 + rnd() * 0.3), bone); m.position.set(x + (rnd() - 0.5) * 0.8, y + 0.04, z + (rnd() - 0.5) * 0.8); m.rotation.y = rnd() * 3; add(m); } const sk = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), bone); sk.position.set(x, y + 0.12, z); add(sk); }
-      else if (p.t === 'brazier') { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.32, 0.9, 8), iron); b.position.set(x, y + 0.45, z); add(b); flame(x, y + 1.15, z, 1.3); lv.cols.push(W.addCollider(x, z, 0.55, 'dwall')); }
-      else if (p.t === 'ledge') { const m = new THREE.Mesh(new THREE.BoxGeometry(TILE, 1.0, TILE), trim); m.position.set(x, y + 0.5, z); add(m); }
-    }
-    // mine: timber frames across the tunnels
-    if (name === 'mine') for (const c of pl.corridors) for (let k = 2; k < c.tiles.length; k += 6) { const [tx, tz] = c.tiles[k], [x, z] = at(tx, tz), y = H[I(tx, tz)];
-      const bm = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.3, 0.3), wood); bm.position.set(x, y + 2.8, z); add(bm); for (const sd of [-1.6, 1.6]) { const po = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.8, 0.28), wood); po.position.set(x + sd, y + 1.4, z); add(po); } }
-    // torches on room walls (more in the bigger rooms)
-    const pm = GW.mat({ id: ID.WOOD, color: 0x4a3420 });
-    for (const r of pl.rooms) {
-      const n = Math.max(1, Math.round((r.type === 'side' ? 1 : 2) * st.torch + rnd()));
-      for (let k = 0; k < n; k++) {
-        const side = Math.floor(rnd() * 4), tx = side < 2 ? r.x0 + 1 + Math.floor(rnd() * Math.max(1, r.x1 - r.x0 - 1)) : (side === 2 ? r.x0 : r.x1), tz = side >= 2 ? r.z0 + 1 + Math.floor(rnd() * Math.max(1, r.z1 - r.z0 - 1)) : (side === 0 ? r.z0 : r.z1);
-        const [x, z] = at(tx, tz), y = H[I(tx, tz)] || r.h;
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.8, 5), pm); pole.position.set(x, y + 0.9, z); add(pole); flame(x, y + 2.05, z, 1);
+    // ---- instancing helper
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), col = new THREE.Color();
+    const inst = (geo, mat, list) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => { e3.set(o.rx || 0, o.ry || 0, o.rz || 0); q4.setFromEuler(e3); m4.compose(v3.set(o.x, o.y, o.z), q4, s3.set(o.sx, o.sy, o.sz)); im.setMatrixAt(i, m4); im.setColorAt(i, col.setScalar(o.c || 1)); }); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); add(im); return im; };
+    const trim = GW.mat(st.trim), unitBox = new THREE.BoxGeometry(1, 1, 1);
+    // ---- steps: where the floor climbs steeply, treads across the slope so it reads as a stair
+    { const tr = [];
+      for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { if (!isF(x, z) || !isNaN(WA[I(x, z)]) || (x + z) % 2) continue; if (!isF(x + 1, z) || !isF(x - 1, z) || !isF(x, z + 1) || !isF(x, z - 1)) continue;
+        const gx = (H[I(x + 1, z)] - H[I(x - 1, z)]) / 2, gz = (H[I(x, z + 1)] - H[I(x, z - 1)]) / 2, g = Math.hypot(gx, gz); if (g < 0.22) continue;
+        tr.push({ x: ox + x + 0.5, y: H[I(x, z)] + 0.03, z: oz + z + 0.5, sx: 1.5, sy: 0.09, sz: 0.22, ry: Math.atan2(gx, gz) + Math.PI / 2, c: 1.15 }); }
+      inst(unitBox, trim, tr); }
+    // ---- water
+    { const Pp = [], idx = []; for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const y = WA[I(x, z)]; if (isNaN(y) || !isF(x, z)) continue; const b = Pp.length / 3; Pp.push(ox + x, y, oz + z, ox + x + 1, y, oz + z, ox + x, y, oz + z + 1, ox + x + 1, y, oz + z + 1); idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+      if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Pp, 3)); g.setIndex(idx); g.computeVertexNormals(); add(new THREE.Mesh(g, GW.mat({ id: ID.WATER, color: 0x1e5a66, emissive: 0x08262c, side: THREE.DoubleSide }))); } }
+    // ---- borders
+    const nearLo = (x, z, r) => { let lo = 99, any = false; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (isF(x + dx, z + dz)) { any = true; lo = Math.min(lo, H[I(x + dx, z + dz)]); } return any ? lo : null; };
+    const wallMat = GW.mat(Object.assign({ side: THREE.DoubleSide }, st.wall));
+    if (V !== 'abyss') {
+      const blocks = [];
+      for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { if (F[I(x, z)]) continue; const lo1 = nearLo(x, z, 1), lo2 = lo1 === null ? nearLo(x, z, 2) : lo1; if (lo2 === null) continue;
+        const ring = lo1 === null ? 2 : 1, wx = ox + x + 0.5, wz = oz + z + 0.5;
+        // camera-side walls (floor just north of them) are cut down low, Diablo-style, so they never hide the hero
+        const cut = !isF(x, z + 1) && (isF(x, z - 1) || isF(x - 1, z - 1) || isF(x + 1, z - 1) || (ring === 2 && (isF(x, z - 2) || isF(x - 1, z - 2) || isF(x + 1, z - 2))));
+        if (V === 'halls') { const broken = ring === 1 && rnd() < 0.14, hh = cut ? 0.5 + rnd() * 0.9 : broken ? 0.8 + rnd() * 1.6 : 3.6 + rnd() * 2.0 + (ring === 2 ? 1 : 0);
+          blocks.push({ x: wx + (rnd() - 0.5) * 0.45, y: lo2 - 1.5 + (hh + 1.5) / 2, z: wz + (rnd() - 0.5) * 0.45, sx: 1.05 + rnd() * 0.35, sy: hh + 1.5, sz: 1.05 + rnd() * 0.35, ry: (rnd() - 0.5) * 0.3, c: 0.6 + rnd() * 0.5 }); }
+        else if (ring === 1 || rnd() < 0.5) { const s = 1.1 + rnd() * 1.1, sy = cut ? s * (0.5 + rnd() * 0.4) : s * (1.4 + rnd() * 1.6); blocks.push({ x: wx + (rnd() - 0.5) * 0.6, y: cut ? lo2 - 0.2 : lo2 + s * (0.6 + rnd()), z: wz + (rnd() - 0.5) * 0.6, sx: s, sy, sz: s, rx: rnd() * 3, ry: rnd() * 3, rz: rnd() * 3, c: 0.7 + rnd() * 0.45 }); }
+        if (ring === 1) lv.cols.push(W.addCollider(wx, wz, 0.75, 'dwall'));
       }
+      const geo = V === 'halls' ? unitBox : (() => { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, r2 = GW.rand(seed); for (let i = 0; i < p.count; i++) { const k = 0.78 + r2() * 0.4; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; })();
+      const im = inst(geo, wallMat, blocks); if (im) W.occluders.push(im);
+    } else {
+      // the floor's rim breaks off into cliffs that fall into darkness; a lip of loose stones marks the drop
+      const skirt = [], lip = [], deep = [];
+      for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+        let n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) n += F[I(x + dx, z + dz)];
+        if (F[I(x, z)] && n < 4) { const h = H[I(x, z)], dep = 3 + rnd() * 9; skirt.push({ x: ox + x + 0.5 + (rnd() - 0.5) * 0.3, y: h - dep / 2 - 0.02, z: oz + z + 0.5 + (rnd() - 0.5) * 0.3, sx: 1.05, sy: dep, sz: 1.05, ry: (rnd() - 0.5) * 0.3, c: 0.6 + rnd() * 0.35 }); }
+        else if (!F[I(x, z)] && n) { const lo = nearLo(x, z, 1); if (rnd() < 0.2) lip.push({ x: ox + x + 0.5, y: lo + 0.15, z: oz + z + 0.5, sx: 0.5 + rnd() * 0.5, sy: 0.3 + rnd() * 0.4, sz: 0.5 + rnd() * 0.5, ry: rnd() * 3, c: 0.8 }); lv.cols.push(W.addCollider(ox + x + 0.5, oz + z + 0.5, 0.6, 'dwall')); }
+      }
+      for (let k = 0; k < 60; k++) { const x = 10 + rnd() * (N - 20), z = 10 + rnd() * (N - 20); if (isF(Math.floor(x), Math.floor(z))) continue; const r = 1.5 + rnd() * 2.5; deep.push({ x: ox + x, y: -16 - rnd() * 14 + Math.min(0, pl.reward.h), z: oz + z, sx: r, sy: 18, sz: r, c: 0.35 + rnd() * 0.2 }); }
+      inst(unitBox, wallMat, skirt); inst(unitBox, trim, lip); inst(new THREE.CylinderGeometry(1, 1.1, 1, 8), wallMat, deep);
     }
-    // ---- gates (portcullises) and their levers
-    for (const gt of pl.gates) {
-      const grp = new THREE.Group(); const ws = gt.tiles.map(t => at(t[0], t[1])); const cx = ws.reduce((s, q) => s + q[0], 0) / ws.length, cz = ws.reduce((s, q) => s + q[1], 0) / ws.length;
+    // ---- props
+    const wood = GW.mat({ id: ID.PLANKS, tex: 2, color: 0x5a4030, fill: 0.06 }), bone = GW.mat({ id: ID.BONE, color: 0xd8d0b8 }), iron = GW.mat({ id: ID.METAL, color: 0x4a4e58, rim: 0.4 }), clay = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x8a6a4e, fill: 0.05 }), cloth = GW.mat({ id: ID.CLOTH, color: 0x6a2228, side: THREE.DoubleSide });
+    const fireM = GW.mat({ id: ID.FIRE, color: 0, emissive: 0xffa040, unlit: true }), shroom = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x58c8a8, unlit: true }), root = GW.mat({ id: ID.WOOD, color: 0x3e3226 });
+    const flame = (x, y, z, s, light) => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.16 * s, 0.55 * s, 5), fireM); f.position.set(x, y, z); add(f); const fe = { m: f, s: rnd() * 10, base: 1 }; W.flames.push(fe); lv.flames.push(fe); if (light !== false) lv.lights.push(W.lights.add(x, y + 0.4, z, new THREE.Color(1.0, 0.55, 0.22), 13, 0.8)); };
+    const kit = (n, x, y, z, s, ry, tint) => { const g = W.kitGroup(n, s, tint); g.position.set(x, y, z); g.rotation.y = ry || 0; add(g); return g; };
+    const box = (w, h, d, mat, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry || 0; add(m); return m; };
+    for (const p of pl.props) {
+      const x = ox + p.x, z = oz + p.z, y = lv.heightAt(x, z);
+      if (p.t === 'pillar') { const r = p.big ? 0.8 : 0.6, c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 7, 10), trim); c.position.set(x, y + 2.5, z); add(c); box(r * 2.7, 0.4, r * 2.7, trim, x, y + 0.2, z); lv.cols.push(W.addCollider(x, z, r + 0.2, 'dwall')); }
+      else if (p.t === 'brokenpillar') { const hh = 1 + rnd() * 2, c = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.66, hh, 10), trim); c.position.set(x, y + hh / 2, z); c.rotation.z = (rnd() - 0.5) * 0.2; add(c); box(1.6, 0.4, 1.6, trim, x, y + 0.2, z); const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 2.6, 10), trim); dr.rotation.z = Math.PI / 2; dr.rotation.y = rnd() * 6; dr.position.set(x + 1.6, y + 0.55, z + 0.8); add(dr); lv.cols.push(W.addCollider(x, z, 0.8, 'dwall')); }
+      else if (p.t === 'sarco') { kit('kit_crypt', x, y, z, 0.55, p.ry, new THREE.Color(0.7, 0.7, 0.75)); lv.cols.push(W.addCollider(x, z, 0.9, 'dwall')); }
+      else if (p.t === 'statue') { box(1.6, 1.0, 1.6, trim, x, y + 0.5, z); kit('kit_grave_obelisk', x, y + 1.0, z, 1.1, 0, new THREE.Color(0.8, 0.8, 0.85)); lv.cols.push(W.addCollider(x, z, 1.0, 'dwall')); }
+      else if (p.t === 'rubble') { if (!isF(Math.floor(p.x), Math.floor(p.z))) continue; for (let k = 0; k < 3; k++) kit('kit_rock_a', x + (rnd() - 0.5) * 1.4, y - 0.1, z + (rnd() - 0.5) * 1.4, p.s * (0.4 + rnd() * 0.5), rnd() * 6, new THREE.Color(0.7, 0.7, 0.74)); }
+      else if (p.t === 'stalag') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.45 * p.s, 2.6 * p.s, 6), trim); c.position.set(x, y + 1.2 * p.s, z); c.rotation.y = rnd() * 6; add(c); lv.cols.push(W.addCollider(x, z, 0.4 * p.s + 0.2, 'dwall')); }
+      else if (p.t === 'mushroom') { for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12 + rnd() * 0.12, 6, 4, 0, 6.3, 0, 1.6), shroom); m.position.set(x + (rnd() - 0.5), y + 0.12, z + (rnd() - 0.5)); add(m); } lv.lights.push(W.lights.add(x, y + 0.6, z, new THREE.Color(0.25, 0.7, 0.6), 6, 0.2)); }
+      else if (p.t === 'roots') { for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2.4, 4), root); m.position.set(x + (rnd() - 0.5) * 1.5, y + 0.2, z + (rnd() - 0.5) * 1.5); m.rotation.set(Math.PI / 2 - 0.15, rnd() * 6, 0); add(m); } }
+      else if (p.t === 'bones') { for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.5 + rnd() * 0.3), bone); m.position.set(x + (rnd() - 0.5) * 0.9, y + 0.04, z + (rnd() - 0.5) * 0.9); m.rotation.y = rnd() * 3; add(m); } const sk = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), bone); sk.position.set(x, y + 0.12, z); add(sk); }
+      else if (p.t === 'bonepile') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 7, 5, 0, 6.3, 0, 1.4), bone); m.scale.set(1, 0.5, 1); m.position.set(x, y, z); add(m); for (let k = 0; k < 4; k++) { const sk = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), bone); sk.position.set(x + (rnd() - 0.5) * 1.2, y + 0.35 + rnd() * 0.15, z + (rnd() - 0.5) * 1.2); add(sk); } lv.cols.push(W.addCollider(x, z, 0.8, 'dwall')); }
+      else if (p.t === 'brazier') { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.32, 0.9, 8), iron); b.position.set(x, y + 0.45, z); add(b); flame(x, y + 1.15, z, 1.3); lv.cols.push(W.addCollider(x, z, 0.55, 'dwall')); }
+      else if (p.t === 'wallfrag') { if (!isF(Math.floor(p.x), Math.floor(p.z))) continue; const n = Math.ceil(p.len); for (let k = 0; k < n; k++) { const hh = 0.6 + rnd() * 2.6, fx = x - n / 2 + k + 0.5; if (!isF(Math.floor(fx - ox), Math.floor(p.z))) continue; box(1, hh, 0.8, trim, fx, lv.heightAt(fx, z) + hh / 2, z, (rnd() - 0.5) * 0.1); lv.cols.push(W.addCollider(fx, z, 0.5, 'dwall')); } }
+      else if (p.t === 'pew') { const m = box(0.5, 0.45, 3.0, wood, x, y + 0.22, z, p.ry); void m; lv.cols.push(W.addCollider(x, z - 0.9, 0.4, 'dwall'), W.addCollider(x, z + 0.9, 0.4, 'dwall')); }
+      else if (p.t === 'altar') { box(1.4, 1.0, 3.2, trim, x, y + 0.5, z); flame(x, y + 1.25, z - 1.1, 0.5, false); flame(x, y + 1.25, z + 1.1, 0.5); lv.cols.push(W.addCollider(x, z, 1.2, 'dwall')); }
+      else if (p.t === 'cart') { kit('kit_cart', x, y, z, 0.9, p.ry); lv.cols.push(W.addCollider(x, z, 1.1, 'dwall')); }
+      else if (p.t === 'vein') { const g = new THREE.Group(), cm = GW.mat({ id: ID.RUNE, color: 0, emissive: 0xc89a60, unlit: true }); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), cm); m.position.set(x + (rnd() - 0.5) * 1.2, y + 0.4 + rnd() * 1.0, z + (rnd() - 0.5) * 1.2); g.add(m); } add(g); kit('kit_rock_c', x, y - 0.1, z, 0.7, rnd() * 6, new THREE.Color(0.6, 0.58, 0.55)); lv.cols.push(W.addCollider(x, z, 0.9, 'dwall')); }
+    }
+    // mine: timber frames along the tunnels
+    if (name === 'mine') for (const L of pl.links) for (let k = 8; k < L.pts.length - 8; k += 22) { const p = L.pts[k], q = L.pts[k + 2], a = Math.atan2(q.x - p.x, q.z - p.z), x = ox + p.x, z = oz + p.z, y = lv.heightAt(x, z), hw = Math.min(2.6, p.w / 2);
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.4, 0.3, 0.3), wood); bm.position.set(x, y + 2.8, z); bm.rotation.y = a; add(bm);
+      for (const sd of [-1, 1]) { const po = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.8, 0.28), wood); po.position.set(x + Math.cos(a) * hw * sd, y + 1.4, z - Math.sin(a) * hw * sd); add(po); } }
+    // torches, banners and chains along the walls: walk the rim and drop one every so often
+    { let acc = 0;
+      for (let z = 2; z < N - 2; z++) for (let x = 2; x < N - 2; x++) { if (!isF(x, z) || BL[I(x, z)]) continue; let wx = 0, wz = 0, n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!isF(x + dx, z + dz)) { wx += dx; wz += dz; n++; } if (n !== 1 || wz > 0) continue;   // not on the cut-down camera side
+        if (((x * 7 + z * 13) % 97) / 97 > (V === 'abyss' ? 0.1 : 0.13)) continue; acc++;
+        const px = ox + x + 0.5 + wx * 0.2, pz = oz + z + 0.5 + wz * 0.2, y = H[I(x, z)];
+        if (V === 'halls' && acc % 3 === 0) { const b = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.2), cloth); b.position.set(px + wx * 0.45, y + 2.6, pz + wz * 0.45); b.rotation.y = Math.atan2(-wx, -wz); add(b); continue; }
+        if (V === 'halls' && acc % 5 === 1) { for (let k = 0; k < 2; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 4), iron); c.position.set(px + wx * 0.4 + (k - 0.5) * 0.6 * Math.abs(wz), y + 2.6, pz + wz * 0.4 + (k - 0.5) * 0.6 * Math.abs(wx)); add(c); } continue; }
+        if (acc % 2) continue;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.8, 5), root); pole.position.set(px, y + 0.9, pz); add(pole); flame(px, y + 2.05, pz, 1);
+      } }
+    // ---- barriers: portcullises and the cracked wall
+    for (const b of pl.barriers) {
+      const x = ox + b.x, z = oz + b.z, nx = -b.dz, nz = b.dx, grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = Math.atan2(b.dx, b.dz);
+      let lo = 99, hi = -99; for (let a = -b.w / 2; a <= b.w / 2; a += 0.25) if (isF(Math.floor(b.x + nx * a), Math.floor(b.z + nz * a))) { lo = Math.min(lo, a); hi = Math.max(hi, a); }
+      if (lo > hi) { lo = -b.w / 2; hi = b.w / 2; }
       const cols = [];
-      for (const [x, z] of ws) { for (let k = 0; k < 3; k++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.2, 0.1), iron); bar.position.set(x - 0.66 + k * 0.66, gt.h + 1.6, z); grp.add(bar); } const cr = new THREE.Mesh(new THREE.BoxGeometry(TILE, 0.12, 0.12), iron); cr.position.set(x, gt.h + 1.2, z); grp.add(cr); cols.push(W.addCollider(x, z, 1.1, 'dgate')); }
-      add(grp);
-      const g = { id: gt.id, mesh: grp, cols, open: false, x: cx, z: cz, fromFar: gt.fromFar, lane: gt.lane ? at(gt.lane[0], gt.lane[1]) : null };
-      lv.gates.push(g); lv.cols.push(...cols);
-      lv.inter.push({ type: 'dgate', gate: g, x: cx, z: cz, r: 2.6, label: gt.fromFar ? 'A barred gate' : 'A portcullis bars the way' });
+      if (b.kind === 'gate') {
+        for (let a = lo; a <= hi + 0.01; a += 0.5) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.4, 0.1), iron); bar.position.set(a, b.h + 1.7, 0); grp.add(bar); }
+        for (const yy of [1.1, 2.6]) { const cr = new THREE.Mesh(new THREE.BoxGeometry(hi - lo + 0.3, 0.12, 0.12), iron); cr.position.set((lo + hi) / 2, b.h + yy, 0); grp.add(cr); }
+        for (const s of [lo - 0.4, hi + 0.4]) { const po = new THREE.Mesh(new THREE.BoxGeometry(0.6, 4.2, 0.6), trim); po.position.set(s, b.h + 2.1, 0); grp.add(po); }
+      } else {
+        for (let a = lo; a <= hi + 0.01; a += 0.8) for (let yy = 0; yy < 3.6; yy += 0.75) { const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.7, 0.7), trim); st2.position.set(a + (rnd() - 0.5) * 0.1, b.h + yy + 0.35, (rnd() - 0.5) * 0.12); st2.rotation.y = (rnd() - 0.5) * 0.15; grp.add(st2); }
+        const crackM = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x2a2018, unlit: true }); for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.75), crackM); c.position.set((lo + hi) / 2 + (rnd() - 0.5) * 2, b.h + 0.8 + k * 0.6, 0); c.rotation.z = (rnd() - 0.5) * 1.2; grp.add(c); }
+      }
+      for (let a = lo; a <= hi + 0.01; a += 0.8) cols.push(W.addCollider(x + nx * a, z + nz * a, 0.55, b.kind === 'gate' ? 'dgate' : 'dwall'));
+      add(grp); lv.cols.push(...cols);
+      if (b.kind === 'gate') { const g = { id: b.id === 1 ? 'mid' : 'short', mesh: grp, cols, open: false, x, z, fromFar: !!b.fromFar, lane: b.lane ? [ox + b.lane[0], oz + b.lane[1]] : null };
+        lv.gates.push(g); lv.inter.push({ type: 'dgate', gate: g, x, z, r: 3.0, label: g.fromFar ? 'A barred gate' : 'A portcullis bars the way' }); }
+      else { const c = { mesh: grp, cols, broken: false, x, z }; lv.cracks.push(c); lv.inter.push({ type: 'dcrack', crack: c, x, z, r: 3.0, label: 'A cracked wall: break it' }); }
     }
-    for (const lvr of pl.levers) if (lvr.gate === 'mid' || pl.gates.some(g => g.id === lvr.gate)) {
-      const [x, z] = at(lvr.x, lvr.z), y = lvr.h, base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), trim); base.position.set(x, y + 0.3, z); add(base);
+    for (const lvr of pl.levers) {
+      const x = ox + lvr.x, z = oz + lvr.z, y = lv.heightAt(x, z), base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), trim); base.position.set(x, y + 0.3, z); add(base);
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 5), iron); arm.position.set(x, y + 0.85, z); arm.rotation.z = 0.6; add(arm);
-      lv.inter.push({ type: 'dlever', gate: lvr.gate, arm, x, z, r: 2.0, label: lvr.short ? 'Pull the lever (a way back to the entrance)' : 'Pull the lever' });
+      lv.inter.push({ type: 'dlever', gate: lvr.gate, arm, x, z, r: 2.0, label: 'Pull the lever' });
     }
-    // ---- what the game places: start, reward, spawns, chests
-    const r0 = pl.rooms[0], rw = pl.reward;
-    lv.start = at(r0.x0 + 2, r0.cz); lv.startY = r0.h;
-    // the way out: an arch in the entry room's back wall, steps climbing into pale daylight
-    { const paleStone = GW.mat({ id: ID.MASONRY, tex: 8, color: 0xb0bcc8, emissive: 0x18222c, fill: 0.08 }); const [ax, az] = at(r0.x0, r0.cz), y = r0.h, wx = ax - TILE * 0.5 + 0.3;
-      for (const sd of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.0, 0.7), trim); pil.position.set(wx + 0.2, y + 2.0, az + sd * 2.1); add(pil); }
-      const lin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 5.0), trim); lin.position.set(wx + 0.2, y + 4.2, az); add(lin);
-      for (let k = 0; k < 4; k++) { const stp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3 * (k + 1), 3.4), paleStone); stp.position.set(wx + 1.6 - k * 0.5, y + 0.15 * (k + 1), az); add(stp); }
-      const sky = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.4), GW.mat({ id: ID.RUNE, color: 0, emissive: 0x3a5a78, unlit: true, side: THREE.DoubleSide })); sky.rotation.x = -Math.PI / 2; sky.position.set(wx + 3.4, y + 0.04, az); add(sky);
-      lv.lights.push(W.lights.add(wx + 1.5, y + 2.4, az, new THREE.Color(0.55, 0.72, 0.95), 12, 1.0)); }
-    lv.end = at(rw.daisX || rw.cx, rw.cz); lv.endY = rw.h2 !== undefined ? rw.h2 : rw.h;
-    lv.spawns = pl.spawns.map(s => ({ x: at(s.x, s.z)[0], z: at(s.x, s.z)[1], room: s.room, dormant: !!s.dormant, boss: !!s.boss }));
-    lv.chests = pl.chests.map(c => ({ x: at(c.x, c.z)[0], z: at(c.x, c.z)[1], elite: c.elite, y: c.h }));
+    // urns to smash, a shrine to kneel at
+    for (const u of pl.urns) { const x = ox + u.x, z = oz + u.z, y = lv.heightAt(x, z), g = new THREE.Group(); for (let k = 0; k < 2 + Math.floor(rnd() * 2); k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.6, 7), clay); m.position.set((rnd() - 0.5) * 0.9, y + 0.3, (rnd() - 0.5) * 0.9); g.add(m); } g.position.set(x, 0, z); add(g); const it = { type: 'durn', mesh: g, x, z, r: 1.5, label: 'Smash the urns' }; lv.urns.push(it); lv.inter.push(it); }
+    for (const s of pl.shrines) { const x = ox + s.x, z = oz + s.z, y = lv.heightAt(x, z); box(1.2, 1.1, 1.2, trim, x, y + 0.55, z); const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), GW.mat({ id: ID.RUNE, color: 0, emissive: 0xb050ff, unlit: true })); gem.position.set(x, y + 1.6, z); add(gem); W.flames.push({ m: gem, s: 2, base: 1 }); lv.lights.push(W.lights.add(x, y + 1.6, z, new THREE.Color(0.6, 0.3, 0.9), 8, 0.3)); lv.cols.push(W.addCollider(x, z, 0.8, 'dwall')); lv.inter.push({ type: 'dshrine', gem, x, z, r: 2.2, label: 'Kneel at the shrine' }); }
+    // ---- the way out: pale steps against the entry chamber's back wall, daylight spilling on the floor
+    const e = pl.entry; let ex = Math.floor(e.x); while (ex > 2 && isF(ex - 1, Math.floor(e.z))) ex--;
+    { const paleStone = GW.mat({ id: ID.MASONRY, tex: 8, color: 0xb0bcc8, emissive: 0x18222c, fill: 0.08 }), ax = ox + ex, az = oz + Math.floor(e.z) + 0.5, y = H[I(ex, Math.floor(e.z))];
+      for (let k = 0; k < 4; k++) box(0.5, 0.3 * (k + 1), 3.4, paleStone, ax + 1.6 - k * 0.5, y + 0.15 * (k + 1), az);
+      for (const sd of [-1, 1]) box(0.7, 4.0, 0.7, trim, ax + 0.2, y + 2.0, az + sd * 2.1);
+      box(0.9, 0.7, 5.0, trim, ax + 0.2, y + 4.2, az);
+      const sky = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.4), GW.mat({ id: ID.RUNE, color: 0, emissive: 0x3a5a78, unlit: true, side: THREE.DoubleSide })); sky.rotation.x = -Math.PI / 2; sky.position.set(ax + 3.7, y + 0.04, az); add(sky);
+      lv.lights.push(W.lights.add(ax + 1.8, y + 2.4, az, new THREE.Color(0.55, 0.72, 0.95), 14, 1.0));
+      lv.start = [ax + 3.7, az]; lv.startY = y; }
+    const rw = pl.reward; lv.end = [ox + rw.dais[0], oz + rw.dais[1]]; lv.endY = lv.heightAt(lv.end[0], lv.end[1]);
+    lv.spawns = pl.spawns.map(s => ({ x: ox + s.x, z: oz + s.z, room: s.room, dormant: !!s.dormant, boss: !!s.boss, champ: !!s.champ }));
+    lv.chests = pl.chests.map(c => ({ x: ox + c.x, z: oz + c.z, elite: c.elite, vault: !!c.vault, y: lv.heightAt(ox + c.x, oz + c.z) }));
+    lv.pl = pl;
     lv.inter.forEach(it => W.interact.push(it));
     D.cur = lv;
     return lv;
   };
   // open a gate: the bars slide up into the ceiling and stop blocking
   D.openGate = function (lv, id) { const g = lv.gates.find(q => q.id === id); if (!g || g.open) return false; g.open = true; g.cols.forEach(GW.World.removeCollider); g.raise = 0; return g; };
-  D.update = function (lv, dt) { if (!lv) return; for (const g of lv.gates) if (g.open && g.raise < 3.2) { g.raise = Math.min(3.2, g.raise + dt * 2.4); g.mesh.position.y = g.raise; } };
+  D.breakCrack = function (lv, c) { if (c.broken) return false; c.broken = true; c.cols.forEach(GW.World.removeCollider); c.fall = 0; return true; };
+  D.update = function (lv, dt) { if (!lv) return;
+    for (const g of lv.gates) if (g.open && g.raise < 3.4) { g.raise = Math.min(3.4, g.raise + dt * 2.4); g.mesh.position.y = g.raise; }
+    for (const c of lv.cracks) if (c.broken && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 1.5); c.mesh.children.forEach((m, k) => { m.position.y -= dt * (2 + (k % 5)) * (m.position.y > 0.2 ? 1 : 0); m.rotation.x += dt * ((k % 3) - 1); }); if (c.fall >= 1) c.mesh.visible = false; } };
+  // explored cells for the map (2 m resolution)
+  D.reveal = function (lv, x, z, r) { const S = N / 2, cx = (x - lv.ox) / 2, cz = (z - lv.oz) / 2, rr = r / 2; for (let j = Math.max(0, Math.floor(cz - rr)); j <= Math.min(S - 1, cz + rr); j++) for (let i = Math.max(0, Math.floor(cx - rr)); i <= Math.min(S - 1, cx + rr); i++) if ((i - cx) * (i - cx) + (j - cz) * (j - cz) < rr * rr) lv.seen[j * S + i] = 1; };
+  D.cellFloor = (lv, i, j) => { const F = lv.floor; return F[I(i * 2, j * 2)] || F[I(i * 2 + 1, j * 2)] || F[I(i * 2, j * 2 + 1)] || F[I(i * 2 + 1, j * 2 + 1)]; };
   D.destroy = function (scene, lv) {
     const W = GW.World;
     lv.meshes.forEach(m => { scene.remove(m); if (m.isInstancedMesh) m.dispose(); const k = W.occluders.indexOf(m); if (k >= 0) W.occluders.splice(k, 1); });
     lv.cols.forEach(W.removeCollider); lv.lights.forEach(l => W.lights.remove(l));
-    W.flames = W.flames.filter(f => !lv.flames.includes(f));
+    W.flames = W.flames.filter(f => !lv.flames.includes(f) && !lv.meshes.includes(f.m));
     W.interact = W.interact.filter(it => !lv.inter.includes(it));
     if (D.cur === lv) D.cur = null;
   };
-  D.TILE = TILE;
+  D.TILE = 1;
+  D._plan = plan; D._sound = sound;
 })();
 
 </script>
@@ -10476,6 +10544,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     G.pushGrass(1 + (G.enemies.indexOf(this) % 5), this.pos.x, this.pos.z, this.radius * 1.4);
   };
   Enemy.prototype.moveTo = function (tx, tz, speed, dt) {
+    speed *= this.spdK || 1;
     const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz);
     if (d < 0.05) return d;
     const a = Math.atan2(dx, dz);
@@ -10507,6 +10576,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (half < Math.PI && Math.abs(GW.angDiff(this.yaw, Math.atan2(dx, dz))) > half) return false;
     this.didHit = true;
     const parried = G.hurtPlayer(dmg * (this.dmgMul || 1), this.pos, Object.assign({ src: this }, opts));
+    if (this.leech && !parried) this.hp = Math.min(this.maxHp, this.hp + dmg * (this.dmgMul || 1) * this.leech);
     if (this.T.onHit && parried !== 'parry' && parried !== 'block') this.T.onHit(G, this);
     return true;
   };
@@ -12352,13 +12422,37 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   $('dialog').addEventListener('pointerdown', e => { e.stopPropagation(); UI.dialogAdvance(); });
 
   // ---------------- minimap ----------------
+  // dungeons: the map fills in as you explore (minimap, and M for the whole floor)
+  const dmap = { open: false, c: null };
+  UI.toggleDMap = function (on) {
+    if (!dmap.c) { const c = document.createElement('canvas'); c.id = 'dmap'; c.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0.82;z-index:40;display:none'; document.body.appendChild(c); dmap.c = c; }
+    dmap.open = on === undefined ? !dmap.open : on; dmap.c.style.display = dmap.open ? 'block' : 'none';
+  };
+  UI.dmapOpen = () => dmap.open;
+  UI.drawDMap = function (g, G, cx, cz, span, size, full) {
+    const lv = G.dungeon.lv, D = GW.Dungeon, S = lv.N / 2, P = G.player, k = size / span, to = (x, z) => [(x - cx) * k + size / 2, (z - cz) * k + size / 2];
+    g.clearRect(0, 0, size, size); if (!full) { g.fillStyle = '#000'; g.fillRect(0, 0, size, size); }
+    const i0 = Math.max(0, Math.floor((cx - span / 2 - lv.ox) / 2)), i1 = Math.min(S - 1, Math.ceil((cx + span / 2 - lv.ox) / 2)), j0 = Math.max(0, Math.floor((cz - span / 2 - lv.oz) / 2)), j1 = Math.min(S - 1, Math.ceil((cz + span / 2 - lv.oz) / 2));
+    g.fillStyle = full ? 'rgba(150,160,180,0.55)' : '#4a5060';
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (lv.seen[j * S + i] && D.cellFloor(lv, i, j)) { const [x, y] = to(lv.ox + i * 2, lv.oz + j * 2); g.fillRect(x, y, Math.ceil(2 * k), Math.ceil(2 * k)); }
+    const seenAt = (x, z) => { const i = Math.floor((x - lv.ox) / 2), j = Math.floor((z - lv.oz) / 2); return i >= 0 && j >= 0 && i < S && j < S && lv.seen[j * S + i]; };
+    g.font = 'bold ' + (full ? 14 : 10) + 'px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const mark = (x, z, ch, colr) => { if (!seenAt(x, z)) return; const [px, py] = to(x, z); if (px < 0 || py < 0 || px > size || py > size) return; g.fillStyle = colr; g.fillText(ch, px, py); };
+    mark(lv.start[0], lv.start[1], '⇧', '#6ab8ff');
+    for (const gt of lv.gates) mark(gt.x, gt.z, gt.open ? '·' : '#', gt.open ? '#808890' : '#ff7050');
+    for (const it of lv.inter) { if (it.type === 'dlever') mark(it.x, it.z, '/', '#ffd070'); else if (it.type === 'chest' && !G.opened[it.id]) mark(it.x, it.z, '■', '#ffcf6a'); else if (it.type === 'dstairs') mark(it.x, it.z, '⇡', '#ffd070'); else if (it.type === 'dshrine' && !it.used) mark(it.x, it.z, '✶', '#c890ff'); }
+    for (const e of G.enemies) if (e.alive && e.dungeon && !e.sleep && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 24) mark(e.pos.x, e.pos.z, e.elite ? 'Ω' : '·', e.elite ? '#ff9040' : '#d04040');
+    const [px, py] = to(P.pos.x, P.pos.z); g.save(); g.translate(px, py); g.rotate(-P.visYaw + Math.PI); g.fillStyle = '#fff'; g.fillText('▲', 0, 0); g.restore();
+    if (full) { g.fillStyle = '#c8ccd8'; g.font = '12px monospace'; g.fillText((lv.title || '').toLowerCase() + '  ·  M to close', size / 2, size - 12); }
+  };
   let mapImg = null;
   UI.initMinimap = function () { /* the world map is drawn the first time it is opened */ };
   UI.drawMinimap = function (G) {
     const c = $('minimap'), g = c.getContext('2d'), P = G.player;
     const span = 80; // world units shown
     g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
-    if (G.dungeon) { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); return; }
+    if (G.dungeon) { if (G.dungeon.lv && G.dungeon.lv.seen) { UI.drawDMap(g, G, P.pos.x, P.pos.z, 110, 128); if (dmap.open) { const C = dmap.c, S = Math.min(window.innerWidth, window.innerHeight) * 0.86; if (C.width !== Math.round(S)) { C.width = C.height = Math.round(S); } const lv = G.dungeon.lv, half = lv.N / 2; UI.drawDMap(C.getContext('2d'), G, lv.ox + half, lv.oz + half, lv.N, C.width, true); } }
+      else { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); } return; }
     const LM = GW.World.getLocalMap(); g.imageSmoothingEnabled = false;
     // heading-up: turn the whole map so the way you face points to the top (the corners need a wider patch)
     const rot = UI.settings.mmRotate ? P.visYaw - Math.PI : 0;
@@ -13642,6 +13736,13 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     G.enemies.push(e); return e;
   };
 
+  // dungeon champions: an elite with a named affix that leads a pack
+  const AFFIX = [['Swift', e => { e.spdK = 1.4; }], ['Stout', e => { e.maxHp = e.hp = Math.round(e.maxHp * 1.6); e.model.scale.multiplyScalar(1.12); }], ['Fierce', e => { e.dmgMul *= 1.35; }], ['Warded', e => { e.wardK = 0.65; }], ['Vampiric', e => { e.leech = 0.25; }]];
+  G.makeChampion = function (e, R) {
+    const a = AFFIX[Math.floor((R ? R() : Math.random()) * AFFIX.length)];
+    e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.dmgMul *= 1.25; e.model.scale.multiplyScalar(1.2); a[1](e);
+    e.title = a[0] + ' ' + e.T.name + ' · champion · lv ' + (e.lvl || 1); e.champ = a[0];
+  };
   // ---------------- game flow ----------------
   function startGame(cont) {
     GWAudio.init();
@@ -13848,6 +13949,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   G.hitEnemy = function (e, dmg, o) {
     o = o || {};
     if (!e.alive) return;
+    if (e.wardK) dmg *= e.wardK; if (G.shrineDmg > 0) dmg *= 1.3;
     const P = G.player, ws = P.ws;
     if (e.T.boss && (!G.bossActive || (G.curBoss && G.curBoss !== e && e.type !== 'warden'))) return;
     if (e.type === 'husk' && QUESTS[G.stage].id !== 'wake' && e.hp <= dmg) { /* husks keep standing after the tutorial */ }
@@ -14017,7 +14119,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     else if (e.T.boss) bossDefeated(e);
   }
   function gainXP(n) {
-    const P = G.player; n = Math.round(n);
+    const P = G.player; if (G.shrineXp > 0) n *= 1.5; n = Math.round(n);
     P.xp += n;
     UI.float('+' + n + ' xp', P.pos, { color: '#d8b25a', size: 10, y: 2.6, life: 1.1 });
     while (P.xp >= P.need()) {
@@ -14163,7 +14265,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   // ---------------- interaction ----------------
   function nearestInteract() {
     const P = G.player; let best = null, bd = 1e9;
-    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
+    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dcrack' && it.crack.broken) || ((it.type === 'durn' || it.type === 'dshrine') && it.used) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
     return best;
   }
   function doInteract(it) {
@@ -14201,6 +14303,18 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       if (mine) { GW.Dungeon.openGate(G.dungeon.lv, g.id); GWAudio.sfx('anvil'); G.shake(0.2); it.label = 'An open gate'; UI.toast('You lift the bar. The way back to the entrance is open.', 2.6); }
       else UI.toast(g.fromFar ? 'Barred from the other side. It must open from beyond.' : 'A portcullis. There must be a lever somewhere.', 2.4); }
     else if (it.type === 'dstairs') fade(() => buildFloor(G.dungeon.floor + 1));
+    else if (it.type === 'dcrack') { if (GW.Dungeon.breakCrack(G.dungeon.lv, it.crack)) { it.label = ''; GWAudio.sfx('slam'); G.shake(0.45); G.parts.spark.burst(it.x, G.player.pos.y + 1, it.z, 40, 5, 0xb0a890, 1, 1.2, -6, 2); UI.toast('The wall crumbles. A hidden vault lies beyond.', 2.8); gainXP(40 + G.dungeon.lvl * 6); } }
+    else if (it.type === 'durn') { it.used = true; it.mesh.visible = false; GWAudio.sfx('slam'); G.parts.spark.burst(it.x, G.player.pos.y + 0.5, it.z, 18, 3, 0xb08a60, 0.6, 0.8, -6, 1.5);
+      const r = Math.random(), lv0 = G.dungeon.lvl, at = new V3(it.x, G.player.pos.y, it.z);
+      if (r < 0.55) give('shards', 3 + Math.floor(Math.random() * (4 + lv0)));
+      else if (r < 0.75) spawnPickup('kindling', 'kindling', at, G.player.pos.y);
+      else if (r < 0.85) { const rk = Object.keys(GW.Forge.RUNES); spawnPickup('rune', rk[Math.floor(Math.random() * rk.length)], at, G.player.pos.y); }
+      else UI.toast('Only dust.', 1.2); }
+    else if (it.type === 'dshrine') { it.used = true; it.gem.visible = false; const P = G.player, k = Math.floor(Math.random() * 3);
+      GWAudio.sfx('quest'); G.glyphRing(it.x, P.pos.y + 0.5, it.z, 0.6, 18, '✶·*', '#c890ff', 4, 0.8, 18);
+      if (k === 0) { P.hp = P.maxHp; P.flasks = P.maxFlasks; UI.banner('mended, flasks filled', 'SHRINE OF THE QUIET DEAD', 2.6, '#c890ff'); }
+      else if (k === 1) { G.shrineDmg = 90; UI.banner('your blows hit harder for a while', 'SHRINE OF WRATH', 2.6, '#ff9a6a'); }
+      else { G.shrineXp = 90; UI.banner('every kill teaches more for a while', 'SHRINE OF MEMORY', 2.6, '#8ad0ff'); } }
   }
   // ---------------- dungeons: caves and Castle Dunmaer are separate levels ----------------
   G.dungeon = null;
@@ -14237,10 +14351,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       const e = G.spawnEnemy(pool[Math.floor(R() * pool.length)], sp.x, sp.z, { x: sp.x, z: sp.z }, false, d.lvl + f + (sp.boss ? 1 : 0), sp.boss);
       e.dungeon = true; d.enemies.push(e);
       if (sp.dormant) { e.sleep = true; e.aggro = false; }
+      if (sp.champ) G.makeChampion(e, R);
     }
     // lesser chests in the side rooms
-    lv.chests.forEach((c, k) => { if (c.elite) return; const id = d.id + ':' + f + ':side' + k; if (G.opened[id]) return;
-      W.interact.push(it0 = { type: 'chest', x: c.x, z: c.z, r: 1.6, label: 'Open the chest', id, poi: { seed: d.seed + f * 13 + k, lvl: d.lvl + f, type: 'chest' } }); lv.inter.push(it0);
+    lv.chests.forEach((c, k) => { if (c.elite) return; const id = d.id + ':' + f + ':' + (c.vault ? 'vault' : 'side') + k; if (G.opened[id]) return;
+      W.interact.push(it0 = { type: 'chest', x: c.x, z: c.z, r: 1.6, label: c.vault ? 'Open the hidden chest' : 'Open the chest', id, poi: { seed: d.seed + f * 13 + k, lvl: d.lvl + f + (c.vault ? 1 : 0), type: c.vault ? 'elite' : 'chest' } }); lv.inter.push(it0);
       const bx = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.6), GW.mat({ id: ID.PLANKS, tex: 2, color: 0x8a6438 })); bx.position.set(c.x, c.y + 0.28, c.z); G.scene.add(bx); lv.meshes.push(bx); });
     const top = f >= d.floors - 1, [ex, ez] = lv.end, [sx, sz] = lv.start;
     const glow = (x, z, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 24).rotateX(-Math.PI / 2), GW.mat({ id: ID.RUNE, color: 0, emissive: col, unlit: true, side: THREE.DoubleSide })); m.position.set(x, GW.World.heightAt(x, z) + 0.05, z); G.scene.add(m); lv.meshes.push(m); lv.lights.push(W.lights.add(x, 1.5, z, new THREE.Color(col).multiplyScalar(0.8), 6, 0.3)); };
@@ -14263,6 +14378,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   }
   G.enterLevel = def => enterLevel(def); G.leaveLevel = s2 => leaveLevel(s2); G.doInteract = it => doInteract(it);   // for tests and tools
   function leaveLevel(silent) {
+    if (UI.dmapOpen()) UI.toggleDMap(false);
     const d = G.dungeon; if (!d) return;
     clearFloor(); (G.hiddenWorld || []).forEach(o => { o.visible = true; }); G.hiddenWorld = null;
     G.dungeon = null;
@@ -14270,7 +14386,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   }
   G.dungeonTick = function (dt) {
     const d = G.dungeon; if (!d || !d.lv) return; const lv = d.lv, P = G.player;
-    GW.Dungeon.update(lv, dt);
+    GW.Dungeon.update(lv, dt); GW.Dungeon.reveal(lv, P.pos.x, P.pos.z, 16);
+    if (G.shrineDmg > 0) G.shrineDmg -= dt; if (G.shrineXp > 0) G.shrineXp -= dt;
     for (const e of d.enemies) if (e.alive && e.sleep && e.distTo(P.pos) < 7) {   // the dead rise from their niches
       e.sleep = false; e.aggro = true; G.glyphRing(e.pos.x, e.pos.y + 0.6, e.pos.z, 0.5, 14, '†·%', '#a8b8d8', 3, 0.7, 14); GWAudio.sfx('howl'); UI.float('RISES', e.pos, { color: '#a8b8d8', size: 12, y: 2.6, life: 1 });
     }
@@ -14723,7 +14840,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       else if (G.state === 'paused') togglePause(false);
     }
     UI.tick(dt);
-    if (pressed.map && (G.state === 'play' || UI.mapOpen()) && !UI.inDialog()) UI.toggleMap(G);
+    if (pressed.map && G.dungeon && G.state === 'play' && !UI.inDialog()) UI.toggleDMap();
+    else if (pressed.map && (G.state === 'play' || UI.mapOpen()) && !UI.inDialog()) UI.toggleMap(G);
     if (pressed.inv && (G.state === 'play' || UI.invOpen()) && !UI.inDialog()) UI.toggleInv(G);
     if (pressed.book && (G.state === 'play' || UI.bookOpen()) && !UI.inDialog()) UI.toggleBook(G);
     if (UI.bookOpen()) for (let i = 0; i < 4; i++) if (pressed['a' + (i + 1)]) { UI.bookPick(G, i); pressed['a' + (i + 1)] = false; }
@@ -14892,7 +15010,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const S = UI.settings, mode = S.time || 'cycle';
     if (G.dungeon) {   // underground: only torchlight
       // each layout has its own cold light (the cistern teal, the crypt blue, the mine warm), the torches stay warm on top
-      const LU = GW.LU, nm = G.dungeon.lv ? G.dungeon.lv.name : 'crypt', TINT = { crypt: [0.22, 0.26, 0.34], flooded: [0.2, 0.3, 0.34], pillared: [0.26, 0.27, 0.32], cavern: [0.25, 0.24, 0.24], descent: [0.24, 0.24, 0.3], mine: [0.28, 0.24, 0.2], chapel: [0.26, 0.26, 0.3] }[nm] || [0.24, 0.26, 0.3];
+      const LU = GW.LU, nm = G.dungeon.lv ? G.dungeon.lv.name : 'crypt', TINT = { crypt: [0.27, 0.31, 0.4], flooded: [0.25, 0.35, 0.4], pillared: [0.31, 0.32, 0.37], cavern: [0.31, 0.29, 0.28], descent: [0.27, 0.29, 0.37], mine: [0.33, 0.29, 0.24], chapel: [0.31, 0.31, 0.36] }[nm] || [0.28, 0.3, 0.35];
       LU.uAmb.value.setRGB(TINT[0], TINT[1], TINT[2]); LU.uMoonCol.value.setRGB(TINT[0] * 1.3, TINT[1] * 1.3, TINT[2] * 1.35); LU.uFogCol.value.setRGB(0, 0, 0); LU.uDayLight.value = 0.85;
       if (GW.World.skyDome) GW.World.skyDome.visible = false; return;
     }

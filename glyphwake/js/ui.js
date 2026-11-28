@@ -417,13 +417,37 @@
   $('dialog').addEventListener('pointerdown', e => { e.stopPropagation(); UI.dialogAdvance(); });
 
   // ---------------- minimap ----------------
+  // dungeons: the map fills in as you explore (minimap, and M for the whole floor)
+  const dmap = { open: false, c: null };
+  UI.toggleDMap = function (on) {
+    if (!dmap.c) { const c = document.createElement('canvas'); c.id = 'dmap'; c.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:0.82;z-index:40;display:none'; document.body.appendChild(c); dmap.c = c; }
+    dmap.open = on === undefined ? !dmap.open : on; dmap.c.style.display = dmap.open ? 'block' : 'none';
+  };
+  UI.dmapOpen = () => dmap.open;
+  UI.drawDMap = function (g, G, cx, cz, span, size, full) {
+    const lv = G.dungeon.lv, D = GW.Dungeon, S = lv.N / 2, P = G.player, k = size / span, to = (x, z) => [(x - cx) * k + size / 2, (z - cz) * k + size / 2];
+    g.clearRect(0, 0, size, size); if (!full) { g.fillStyle = '#000'; g.fillRect(0, 0, size, size); }
+    const i0 = Math.max(0, Math.floor((cx - span / 2 - lv.ox) / 2)), i1 = Math.min(S - 1, Math.ceil((cx + span / 2 - lv.ox) / 2)), j0 = Math.max(0, Math.floor((cz - span / 2 - lv.oz) / 2)), j1 = Math.min(S - 1, Math.ceil((cz + span / 2 - lv.oz) / 2));
+    g.fillStyle = full ? 'rgba(150,160,180,0.55)' : '#4a5060';
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (lv.seen[j * S + i] && D.cellFloor(lv, i, j)) { const [x, y] = to(lv.ox + i * 2, lv.oz + j * 2); g.fillRect(x, y, Math.ceil(2 * k), Math.ceil(2 * k)); }
+    const seenAt = (x, z) => { const i = Math.floor((x - lv.ox) / 2), j = Math.floor((z - lv.oz) / 2); return i >= 0 && j >= 0 && i < S && j < S && lv.seen[j * S + i]; };
+    g.font = 'bold ' + (full ? 14 : 10) + 'px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const mark = (x, z, ch, colr) => { if (!seenAt(x, z)) return; const [px, py] = to(x, z); if (px < 0 || py < 0 || px > size || py > size) return; g.fillStyle = colr; g.fillText(ch, px, py); };
+    mark(lv.start[0], lv.start[1], '⇧', '#6ab8ff');
+    for (const gt of lv.gates) mark(gt.x, gt.z, gt.open ? '·' : '#', gt.open ? '#808890' : '#ff7050');
+    for (const it of lv.inter) { if (it.type === 'dlever') mark(it.x, it.z, '/', '#ffd070'); else if (it.type === 'chest' && !G.opened[it.id]) mark(it.x, it.z, '■', '#ffcf6a'); else if (it.type === 'dstairs') mark(it.x, it.z, '⇡', '#ffd070'); else if (it.type === 'dshrine' && !it.used) mark(it.x, it.z, '✶', '#c890ff'); }
+    for (const e of G.enemies) if (e.alive && e.dungeon && !e.sleep && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 24) mark(e.pos.x, e.pos.z, e.elite ? 'Ω' : '·', e.elite ? '#ff9040' : '#d04040');
+    const [px, py] = to(P.pos.x, P.pos.z); g.save(); g.translate(px, py); g.rotate(-P.visYaw + Math.PI); g.fillStyle = '#fff'; g.fillText('▲', 0, 0); g.restore();
+    if (full) { g.fillStyle = '#c8ccd8'; g.font = '12px monospace'; g.fillText((lv.title || '').toLowerCase() + '  ·  M to close', size / 2, size - 12); }
+  };
   let mapImg = null;
   UI.initMinimap = function () { /* the world map is drawn the first time it is opened */ };
   UI.drawMinimap = function (G) {
     const c = $('minimap'), g = c.getContext('2d'), P = G.player;
     const span = 80; // world units shown
     g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
-    if (G.dungeon) { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); return; }
+    if (G.dungeon) { if (G.dungeon.lv && G.dungeon.lv.seen) { UI.drawDMap(g, G, P.pos.x, P.pos.z, 110, 128); if (dmap.open) { const C = dmap.c, S = Math.min(window.innerWidth, window.innerHeight) * 0.86; if (C.width !== Math.round(S)) { C.width = C.height = Math.round(S); } const lv = G.dungeon.lv, half = lv.N / 2; UI.drawDMap(C.getContext('2d'), G, lv.ox + half, lv.oz + half, lv.N, C.width, true); } }
+      else { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); } return; }
     const LM = GW.World.getLocalMap(); g.imageSmoothingEnabled = false;
     // heading-up: turn the whole map so the way you face points to the top (the corners need a wider patch)
     const rot = UI.settings.mmRotate ? P.visYaw - Math.PI : 0;

@@ -744,6 +744,13 @@
     G.enemies.push(e); return e;
   };
 
+  // dungeon champions: an elite with a named affix that leads a pack
+  const AFFIX = [['Swift', e => { e.spdK = 1.4; }], ['Stout', e => { e.maxHp = e.hp = Math.round(e.maxHp * 1.6); e.model.scale.multiplyScalar(1.12); }], ['Fierce', e => { e.dmgMul *= 1.35; }], ['Warded', e => { e.wardK = 0.65; }], ['Vampiric', e => { e.leech = 0.25; }]];
+  G.makeChampion = function (e, R) {
+    const a = AFFIX[Math.floor((R ? R() : Math.random()) * AFFIX.length)];
+    e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.dmgMul *= 1.25; e.model.scale.multiplyScalar(1.2); a[1](e);
+    e.title = a[0] + ' ' + e.T.name + ' · champion · lv ' + (e.lvl || 1); e.champ = a[0];
+  };
   // ---------------- game flow ----------------
   function startGame(cont) {
     GWAudio.init();
@@ -950,6 +957,7 @@
   G.hitEnemy = function (e, dmg, o) {
     o = o || {};
     if (!e.alive) return;
+    if (e.wardK) dmg *= e.wardK; if (G.shrineDmg > 0) dmg *= 1.3;
     const P = G.player, ws = P.ws;
     if (e.T.boss && (!G.bossActive || (G.curBoss && G.curBoss !== e && e.type !== 'warden'))) return;
     if (e.type === 'husk' && QUESTS[G.stage].id !== 'wake' && e.hp <= dmg) { /* husks keep standing after the tutorial */ }
@@ -1119,7 +1127,7 @@
     else if (e.T.boss) bossDefeated(e);
   }
   function gainXP(n) {
-    const P = G.player; n = Math.round(n);
+    const P = G.player; if (G.shrineXp > 0) n *= 1.5; n = Math.round(n);
     P.xp += n;
     UI.float('+' + n + ' xp', P.pos, { color: '#d8b25a', size: 10, y: 2.6, life: 1.1 });
     while (P.xp >= P.need()) {
@@ -1265,7 +1273,7 @@
   // ---------------- interaction ----------------
   function nearestInteract() {
     const P = G.player; let best = null, bd = 1e9;
-    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
+    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dcrack' && it.crack.broken) || ((it.type === 'durn' || it.type === 'dshrine') && it.used) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
     return best;
   }
   function doInteract(it) {
@@ -1303,6 +1311,18 @@
       if (mine) { GW.Dungeon.openGate(G.dungeon.lv, g.id); GWAudio.sfx('anvil'); G.shake(0.2); it.label = 'An open gate'; UI.toast('You lift the bar. The way back to the entrance is open.', 2.6); }
       else UI.toast(g.fromFar ? 'Barred from the other side. It must open from beyond.' : 'A portcullis. There must be a lever somewhere.', 2.4); }
     else if (it.type === 'dstairs') fade(() => buildFloor(G.dungeon.floor + 1));
+    else if (it.type === 'dcrack') { if (GW.Dungeon.breakCrack(G.dungeon.lv, it.crack)) { it.label = ''; GWAudio.sfx('slam'); G.shake(0.45); G.parts.spark.burst(it.x, G.player.pos.y + 1, it.z, 40, 5, 0xb0a890, 1, 1.2, -6, 2); UI.toast('The wall crumbles. A hidden vault lies beyond.', 2.8); gainXP(40 + G.dungeon.lvl * 6); } }
+    else if (it.type === 'durn') { it.used = true; it.mesh.visible = false; GWAudio.sfx('slam'); G.parts.spark.burst(it.x, G.player.pos.y + 0.5, it.z, 18, 3, 0xb08a60, 0.6, 0.8, -6, 1.5);
+      const r = Math.random(), lv0 = G.dungeon.lvl, at = new V3(it.x, G.player.pos.y, it.z);
+      if (r < 0.55) give('shards', 3 + Math.floor(Math.random() * (4 + lv0)));
+      else if (r < 0.75) spawnPickup('kindling', 'kindling', at, G.player.pos.y);
+      else if (r < 0.85) { const rk = Object.keys(GW.Forge.RUNES); spawnPickup('rune', rk[Math.floor(Math.random() * rk.length)], at, G.player.pos.y); }
+      else UI.toast('Only dust.', 1.2); }
+    else if (it.type === 'dshrine') { it.used = true; it.gem.visible = false; const P = G.player, k = Math.floor(Math.random() * 3);
+      GWAudio.sfx('quest'); G.glyphRing(it.x, P.pos.y + 0.5, it.z, 0.6, 18, '✶·*', '#c890ff', 4, 0.8, 18);
+      if (k === 0) { P.hp = P.maxHp; P.flasks = P.maxFlasks; UI.banner('mended, flasks filled', 'SHRINE OF THE QUIET DEAD', 2.6, '#c890ff'); }
+      else if (k === 1) { G.shrineDmg = 90; UI.banner('your blows hit harder for a while', 'SHRINE OF WRATH', 2.6, '#ff9a6a'); }
+      else { G.shrineXp = 90; UI.banner('every kill teaches more for a while', 'SHRINE OF MEMORY', 2.6, '#8ad0ff'); } }
   }
   // ---------------- dungeons: caves and Castle Dunmaer are separate levels ----------------
   G.dungeon = null;
@@ -1339,10 +1359,11 @@
       const e = G.spawnEnemy(pool[Math.floor(R() * pool.length)], sp.x, sp.z, { x: sp.x, z: sp.z }, false, d.lvl + f + (sp.boss ? 1 : 0), sp.boss);
       e.dungeon = true; d.enemies.push(e);
       if (sp.dormant) { e.sleep = true; e.aggro = false; }
+      if (sp.champ) G.makeChampion(e, R);
     }
     // lesser chests in the side rooms
-    lv.chests.forEach((c, k) => { if (c.elite) return; const id = d.id + ':' + f + ':side' + k; if (G.opened[id]) return;
-      W.interact.push(it0 = { type: 'chest', x: c.x, z: c.z, r: 1.6, label: 'Open the chest', id, poi: { seed: d.seed + f * 13 + k, lvl: d.lvl + f, type: 'chest' } }); lv.inter.push(it0);
+    lv.chests.forEach((c, k) => { if (c.elite) return; const id = d.id + ':' + f + ':' + (c.vault ? 'vault' : 'side') + k; if (G.opened[id]) return;
+      W.interact.push(it0 = { type: 'chest', x: c.x, z: c.z, r: 1.6, label: c.vault ? 'Open the hidden chest' : 'Open the chest', id, poi: { seed: d.seed + f * 13 + k, lvl: d.lvl + f + (c.vault ? 1 : 0), type: c.vault ? 'elite' : 'chest' } }); lv.inter.push(it0);
       const bx = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.6), GW.mat({ id: ID.PLANKS, tex: 2, color: 0x8a6438 })); bx.position.set(c.x, c.y + 0.28, c.z); G.scene.add(bx); lv.meshes.push(bx); });
     const top = f >= d.floors - 1, [ex, ez] = lv.end, [sx, sz] = lv.start;
     const glow = (x, z, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 24).rotateX(-Math.PI / 2), GW.mat({ id: ID.RUNE, color: 0, emissive: col, unlit: true, side: THREE.DoubleSide })); m.position.set(x, GW.World.heightAt(x, z) + 0.05, z); G.scene.add(m); lv.meshes.push(m); lv.lights.push(W.lights.add(x, 1.5, z, new THREE.Color(col).multiplyScalar(0.8), 6, 0.3)); };
@@ -1365,6 +1386,7 @@
   }
   G.enterLevel = def => enterLevel(def); G.leaveLevel = s2 => leaveLevel(s2); G.doInteract = it => doInteract(it);   // for tests and tools
   function leaveLevel(silent) {
+    if (UI.dmapOpen()) UI.toggleDMap(false);
     const d = G.dungeon; if (!d) return;
     clearFloor(); (G.hiddenWorld || []).forEach(o => { o.visible = true; }); G.hiddenWorld = null;
     G.dungeon = null;
@@ -1372,7 +1394,8 @@
   }
   G.dungeonTick = function (dt) {
     const d = G.dungeon; if (!d || !d.lv) return; const lv = d.lv, P = G.player;
-    GW.Dungeon.update(lv, dt);
+    GW.Dungeon.update(lv, dt); GW.Dungeon.reveal(lv, P.pos.x, P.pos.z, 16);
+    if (G.shrineDmg > 0) G.shrineDmg -= dt; if (G.shrineXp > 0) G.shrineXp -= dt;
     for (const e of d.enemies) if (e.alive && e.sleep && e.distTo(P.pos) < 7) {   // the dead rise from their niches
       e.sleep = false; e.aggro = true; G.glyphRing(e.pos.x, e.pos.y + 0.6, e.pos.z, 0.5, 14, '†·%', '#a8b8d8', 3, 0.7, 14); GWAudio.sfx('howl'); UI.float('RISES', e.pos, { color: '#a8b8d8', size: 12, y: 2.6, life: 1 });
     }
@@ -1825,7 +1848,8 @@
       else if (G.state === 'paused') togglePause(false);
     }
     UI.tick(dt);
-    if (pressed.map && (G.state === 'play' || UI.mapOpen()) && !UI.inDialog()) UI.toggleMap(G);
+    if (pressed.map && G.dungeon && G.state === 'play' && !UI.inDialog()) UI.toggleDMap();
+    else if (pressed.map && (G.state === 'play' || UI.mapOpen()) && !UI.inDialog()) UI.toggleMap(G);
     if (pressed.inv && (G.state === 'play' || UI.invOpen()) && !UI.inDialog()) UI.toggleInv(G);
     if (pressed.book && (G.state === 'play' || UI.bookOpen()) && !UI.inDialog()) UI.toggleBook(G);
     if (UI.bookOpen()) for (let i = 0; i < 4; i++) if (pressed['a' + (i + 1)]) { UI.bookPick(G, i); pressed['a' + (i + 1)] = false; }
@@ -1994,7 +2018,7 @@
     const S = UI.settings, mode = S.time || 'cycle';
     if (G.dungeon) {   // underground: only torchlight
       // each layout has its own cold light (the cistern teal, the crypt blue, the mine warm), the torches stay warm on top
-      const LU = GW.LU, nm = G.dungeon.lv ? G.dungeon.lv.name : 'crypt', TINT = { crypt: [0.22, 0.26, 0.34], flooded: [0.2, 0.3, 0.34], pillared: [0.26, 0.27, 0.32], cavern: [0.25, 0.24, 0.24], descent: [0.24, 0.24, 0.3], mine: [0.28, 0.24, 0.2], chapel: [0.26, 0.26, 0.3] }[nm] || [0.24, 0.26, 0.3];
+      const LU = GW.LU, nm = G.dungeon.lv ? G.dungeon.lv.name : 'crypt', TINT = { crypt: [0.27, 0.31, 0.4], flooded: [0.25, 0.35, 0.4], pillared: [0.31, 0.32, 0.37], cavern: [0.31, 0.29, 0.28], descent: [0.27, 0.29, 0.37], mine: [0.33, 0.29, 0.24], chapel: [0.31, 0.31, 0.36] }[nm] || [0.28, 0.3, 0.35];
       LU.uAmb.value.setRGB(TINT[0], TINT[1], TINT[2]); LU.uMoonCol.value.setRGB(TINT[0] * 1.3, TINT[1] * 1.3, TINT[2] * 1.35); LU.uFogCol.value.setRGB(0, 0, 0); LU.uDayLight.value = 0.85;
       if (GW.World.skyDome) GW.World.skyDome.visible = false; return;
     }

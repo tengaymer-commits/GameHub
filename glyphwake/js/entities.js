@@ -695,6 +695,7 @@
     G.pushGrass(1 + (G.enemies.indexOf(this) % 5), this.pos.x, this.pos.z, this.radius * 1.4);
   };
   Enemy.prototype.moveTo = function (tx, tz, speed, dt) {
+    speed *= this.spdK || 1;
     const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz);
     if (d < 0.05) return d;
     const a = Math.atan2(dx, dz);
@@ -726,6 +727,7 @@
     if (half < Math.PI && Math.abs(GW.angDiff(this.yaw, Math.atan2(dx, dz))) > half) return false;
     this.didHit = true;
     const parried = G.hurtPlayer(dmg * (this.dmgMul || 1), this.pos, Object.assign({ src: this }, opts));
+    if (this.leech && !parried) this.hp = Math.min(this.maxHp, this.hp + dmg * (this.dmgMul || 1) * this.leech);
     if (this.T.onHit && parried !== 'parry' && parried !== 'block') this.T.onHit(G, this);
     return true;
   };
