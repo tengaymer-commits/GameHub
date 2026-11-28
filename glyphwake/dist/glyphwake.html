@@ -505,6 +505,9 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
     <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option><option value="3">Extreme (very strong PC)</option></select>
   </label>
   <label>Minimap <select id="o-mmrot"><option value="0">North up · your arrow turns</option><option value="1">Heading up · the map turns</option></select></label>
+  <label>Characters <select id="o-adots"><option value="1">Source look: dark body, lit dots</option><option value="0">Classic: full glyphs</option></select></label>
+  <label>Minimap shows <select id="o-mmspan"><option value="60">60 m (close)</option><option value="80">80 m</option><option value="130">130 m</option><option value="200">200 m (far)</option><option value="320">320 m</option></select></label>
+  <label>Guide spirit to nearby finds <input type="checkbox" id="o-guide" /></label>
   <label>Discovery notices <select id="o-disc"><option value="0">Off</option><option value="1">Small</option><option value="1.3">Normal</option><option value="1.7">Large</option><option value="2.2">Huge</option></select></label>
   <label>Show FPS <input type="checkbox" id="o-fps" /></label>
   <label>Weather (rain, snow, ash) <input type="checkbox" id="o-weather" /></label>
@@ -6194,7 +6197,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   // ---------- post pipeline ----------
   const ASCII_F = `
     uniform sampler2D tScene; uniform sampler2D tAtlas;
-    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
+    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform float uActorDots; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
     vec2 CS;
     uniform vec4 uSet[32]; uniform vec4 uSet2[32]; uniform vec4 uSet3[32];
     varying vec2 vUv;
@@ -6295,6 +6298,22 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           v = max(v, 0.55);
         }
       }
+      if (actor && uActorDots > 0.5) {
+        // source look: a near-black body; light picks out rows of small bright dots (mail keeps its woven letters),
+        // the cloth keeps its colour in the dots, and a thin pale line traces the silhouette
+        float vv = clamp(pow(clamp(lum(c) * S.y, 0.0, 1.0), 0.85) * 1.3, 0.0, 1.0);
+        float aL = actorAt(cell + vec2(-1.0, 0.0)), aR = actorAt(cell + vec2(1.0, 0.0)), aU = actorAt(cell + vec2(0.0, 1.0)), aD = actorAt(cell + vec2(0.0, -1.0));
+        float mx2 = max(max(c.r, c.g), c.b); vec3 hue2 = c / max(mx2, 0.03);
+        vec3 col2 = mix(hue2, vec3(1.0), 0.5 + 0.3 * vv); float g2 = 0.0;
+        if (aL + aR + aU + aD < 3.5) {
+          vec2 gg = vec2(aR - aL, aU - aD); float ix = dot(gg, gg) < 0.1 ? 4.0 : mod(floor(atan(gg.y, gg.x) / 3.14159265 * 4.0 + 0.5), 4.0);
+          g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, cuv.y / 33.0)).r * (0.55 + 0.4 * vv); col2 = vec3(0.86, 0.89, 0.96);
+        } else if (vv > 0.38) {
+          if (id == 16) g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r;
+          else { vec2 dd = abs(cuv - vec2(0.5, 0.45)); float sz = 0.07 + 0.15 * vv; g2 = 1.0 - smoothstep(sz, sz + 0.06, max(dd.x, dd.y * 0.85)); }
+        }
+        gl_FragColor = vec4(c * 0.22 + g2 * col2 * (0.25 + vv * 0.95) * (1.0 + 0.3 * uActorPop), 1.0); return;
+      }
       float gm = texture2D(tAtlas, vec2((idx + cuv.x) / 16.0, (32.0 - row + cuv.y) / 33.0)).r;
       float mx = max(max(c.r, c.g), c.b);
       vec3 hue = c / max(mx, 0.03);
@@ -6359,7 +6378,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const setC = SETS.map(s => new THREE.Vector4(s.jit || 0.16, s.pat || 0, s.scen || 0, s.letters || 0));
     this.setA = setA;
     this.asciiMat = new THREE.ShaderMaterial({
-      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 }, uGrassMix: { value: 0 }, uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
+      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 }, uActorDots: { value: 1 }, uGrassMix: { value: 0 }, uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
         uTime: LU.uTime, uSet: { value: setA }, uSet2: { value: setB }, uSet3: { value: setC } },
       vertexShader: QUAD_V, fragmentShader: ASCII_F, depthTest: false, depthWrite: false,
     });
@@ -9184,10 +9203,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     g.setIndex(idx);
     const push = Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0));
     const m = new THREE.ShaderMaterial({
-      uniforms: Object.assign({ uWorldGrass: { value: 0 }, uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
+      uniforms: Object.assign({ uInnerC: { value: new THREE.Vector2() }, uInnerS: { value: 0 }, uWorldGrass: { value: 0 }, uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
       side: THREE.DoubleSide,
       vertexShader: `attribute vec3 aOff; attribute vec2 aV;
-        uniform float uWorldGrass; uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+        uniform vec2 uInnerC; uniform float uInnerS; uniform float uWorldGrass; uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
         varying vec3 vW; varying vec3 vCol; varying float vT; varying float vSpeck; varying float vAc; varying vec2 vGl;
         float gh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -9199,6 +9218,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           float sd = fract(aOff.z + uShift.x * 0.0137);
           float ed = max(abs(wp.x - uCenter.x), abs(wp.y - uCenter.y)) / uSize;
           float edgeF = 1.0 - smoothstep(0.42, 0.5, ed);
+          if (uInnerS > 0.0) edgeF *= smoothstep(0.42, 0.5, max(abs(wp.x - uInnerC.x), abs(wp.y - uInnerC.y)) / uInnerS);   // the far ring fills only what the near patch leaves
           float vis = step(fract(sd * 7.31), min(1.0, m.g * 1.35));
           float fA = vn(wp * 0.035), fB = vn(wp * 0.11 + 7.0);
           // mostly short turf; tall grass only in scattered patches
@@ -9313,7 +9333,13 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const gf = new THREE.BufferGeometry(); for (const k in g.attributes) gf.setAttribute(k, g.attributes[k]); gf.setIndex(g.index);
     gf.setDrawRange(0, Math.floor(count / 5) * 9);
     const flowers = new THREE.Mesh(gf, fm); flowers.frustumCulled = false; flowers.layers.set(1); flowers.renderOrder = -4.9; scene.add(flowers);
-    return { mesh, mat: m, push, turf };
+    // the far ring: the same blades over a much wider square, empty where the near patch already grows, so the meadow runs on
+    const farU = { uCenter: { value: new THREE.Vector2() }, uSize: { value: 600 }, uInnerS: { value: 1 } };
+    const mkFar = (turfV, order, shift) => { const u = Object.assign({}, m.uniforms, farU, { uTurf: { value: turfV } }); if (shift) u.uShift = { value: shift };
+      const mt = new THREE.ShaderMaterial({ uniforms: u, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, side: m.side, depthTest: false, depthWrite: false });
+      const me = new THREE.Mesh(g, mt); me.frustumCulled = false; me.layers.set(1); me.renderOrder = order; scene.add(me); return me; };
+    const far = [mkFar(0, -5.05), mkFar(1, -5.65)];
+    return { mesh, mat: m, push, turf, far, farU };
   }
 
   function buildFireflies(scene) {
@@ -10420,7 +10446,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (input.swap && (this.state === 'move' || this.state === 'block')) this.swapArms(G);
     if (this.wardT > 0) this.wardT -= dt;
     if (this.wardT > 0) for (let k = 0; k < 6; k++) { const a = G.t * 2.6 + k / 6 * Math.PI * 2;   // the ward's sigils circle you
-      G.hitGlyphs.push({ x: this.pos.x + Math.cos(a) * 1.1, y: this.pos.y + 1.0 + Math.sin(G.t * 3 + k) * 0.25, z: this.pos.z + Math.sin(a) * 1.1, still: true, t: 0, life: 0.05, ch: k % 2 ? '◇' : '⛨', col: '#8ab8ff', size: 15 }); }
+      G.hitGlyphs.push({ x: this.pos.x + Math.cos(a) * 1.1, y: this.pos.y + 1.0 + Math.sin(G.t * 3 + k) * 0.25, z: this.pos.z + Math.sin(a) * 1.1, still: true, t: 0, once: true, life: 1, ch: k % 2 ? '◇' : '⛨', col: '#8ab8ff', size: 15 }); }
     if (this.state !== 'skill' && !this.model.visible && this.state !== 'dead') this.model.visible = true; if (this.mightT > 0) this.mightT -= dt;
     if (input.potion) this.queued = 'potion';
 
@@ -11330,7 +11356,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     begin(e, c) { e.jt = { x: c.P.pos.x, z: c.P.pos.z }; e.j0 = { x: e.pos.x, z: e.pos.z }; c.G.telegraph({ shape: 'circle', x: e.jt.x, z: e.jt.z, r: 4.5, dur: 0.9 }); GWAudio.sfx('roar'); },
     special(e, c) {
       const { G, P } = c, k = GW.clamp((e.t - 0.35) / 0.55, 0, 1);
-      e.pos.x = GW.lerp(e.j0.x, e.jt.x, k); e.pos.z = GW.lerp(e.j0.z, e.jt.z, k);
+      if (e.jt) { e.pos.x = GW.lerp(e.j0.x, e.jt.x, k); e.pos.z = GW.lerp(e.j0.z, e.jt.z, k); }   // after the slam lands the leap is over
       if (k >= 1 && !e.didHit) {
         e.didHit = true; e.jt = null; G.shake(1.0); GWAudio.sfx('slam'); G.parts.dust.burst(e.pos.x, e.pos.y + 0.3, e.pos.z, 40, 8, 0x8a8070, 0.9, 1.5, -4, 2);
         if (e.distTo(P.pos) < 4.8) G.hurtPlayer(30 * (e.dmgMul || 1), e.pos, { heavy: true });
@@ -12553,9 +12579,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
               gi = idx; bright = 0.35 + 0.75 * lum;
             }
           }
-          if (gi < 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          // under the letters, the form itself in soft shade (per pixel): the piece reads as a solid in 3D
+          vec4 px = texture2D(tSrc, vU); vec3 body = uTint * (0.025 + 0.16 * pow(px.r, 1.6)) * px.a;
+          if (gi < 0.0) { gl_FragColor = vec4(body, 1.0); return; }
           float g = texture2D(tAtlas, vec2((gi + cuv.x) / uNC, cuv.y)).r;
-          gl_FragColor = vec4(uTint * g * bright, 1.0);
+          gl_FragColor = vec4(body + uTint * g * bright, 1.0);
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -13069,7 +13097,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   UI.initMinimap = function () { /* the world map is drawn the first time it is opened */ };
   UI.drawMinimap = function (G) {
     const c = $('minimap'), g = c.getContext('2d'), P = G.player;
-    const span = 80; // world units shown
+    const span = UI.settings.mmSpan || 80; // world units shown (a setting)
     g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
     if (G.dungeon) { if (G.dungeon.lv && G.dungeon.lv.seen) { UI.drawDMap(g, G, P.pos.x, P.pos.z, 110, 128); if (dmap.open) { const C = dmap.c, S = Math.min(window.innerWidth, window.innerHeight) * 0.86; if (C.width !== Math.round(S)) { C.width = C.height = Math.round(S); } const lv = G.dungeon.lv, half = lv.N / 2; UI.drawDMap(C.getContext('2d'), G, lv.ox + half, lv.oz + half, lv.N, C.width, true); } }
       else { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); } return; }
@@ -13146,6 +13174,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const see = $('o-see'); see.value = String(S.seeMode !== undefined ? S.seeMode : 2); see.onchange = () => { S.seeMode = +see.value; UI.saveSettings(); };
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
     const mmr = $('o-mmrot'); if (mmr) { mmr.value = S.mmRotate ? '1' : '0'; mmr.onchange = () => { S.mmRotate = mmr.value === '1'; UI.saveSettings(); }; }
+    { const e3 = $('o-guide'); if (e3) { e3.checked = S.guide !== false; e3.onchange = () => { S.guide = e3.checked; UI.saveSettings(); }; } }
+    { const e1 = $('o-adots'); if (e1) { e1.value = String(S.actorDots !== undefined ? S.actorDots : 1); e1.onchange = () => { S.actorDots = +e1.value; UI.saveSettings(); }; } }
+    { const e2 = $('o-mmspan'); if (e2) { e2.value = String(S.mmSpan || 80); e2.onchange = () => { S.mmSpan = +e2.value; UI.saveSettings(); }; } }
     const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };
     const fpsEl = $('o-fps'); fpsEl.checked = S.showFps !== false; fpsEl.onchange = () => { S.showFps = fpsEl.checked; UI.saveSettings(); };
@@ -14289,12 +14320,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const cx = fxCx, W = fxCv.width, H = fxCv.height, dpr = W / innerWidth;
     cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = `bold ${Math.round(13 * dpr)}px ui-monospace, Menlo, monospace`; cx.globalCompositeOperation = 'lighter';
     G.hitGlyphs = G.hitGlyphs.filter(g => {
-      g.t += dt; if (g.t > g.life) return false;
+      if (g.once) { if (g.drawn) return false; g.drawn = true; } else { g.t += dt; if (g.t > g.life) return false; }
       if (g.follow) { g.x = g.follow.x; g.y = g.follow.y; g.z = g.follow.z; }
       else if (!g.still) { g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; if (!g.ng) g.vy -= 12 * dt; else { g.vx *= 1 - 2.5 * dt; g.vz *= 1 - 2.5 * dt; g.vy *= 1 - 2.5 * dt; } }
       _hg.set(g.x, g.y, g.z).project(G.camera); if (_hg.z > 1) return true;
       if (g.t < 0) return true;
-      const k = g.t / g.life;
+      const k = g.once ? 0 : g.t / g.life;
       if (g.size) cx.font = `bold ${Math.round(g.size * (g.pop ? 1 + 0.6 * Math.sin(Math.min(1, k * 2) * Math.PI) : 1) * dpr)}px ui-monospace, Menlo, monospace`;
       cx.globalAlpha = 1 - k; cx.fillStyle = g.col; cx.fillText(g.ch, (_hg.x * 0.5 + 0.5) * W, (-_hg.y * 0.5 + 0.5) * H);
       if (g.size) cx.font = `bold ${Math.round(13 * dpr)}px ui-monospace, Menlo, monospace`;
@@ -15046,6 +15077,33 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     G.dungeon = null;
     if (!silent) { const P = G.player; P.place(d.back.x, d.back.z); G.snapCam = true; GW.World._streamBudget = 99; GW.World.dataWindow(d.back.x, d.back.z, true); GW.World.terrainRefresh(true, d.back.x, d.back.z); }
   }
+  // ---- the guide: a little drift of glyphs (like Tsushima's golden bird) that flies ahead toward an unfound place nearby ----
+  const GUIDE_G = ['✦', '˚', '·', '*', '·'], GUIDE_COL = ['#ffe9a8', '#ffd56a', '#ffc860', '#fff0c0', '#e8b850'];
+  G.guide = null;
+  G.guideTick = function (dt) {
+    const P = G.player, S = UI.settings; if (S.guide === false || G.dungeon || G.state !== 'play') { G.guide = null; return; }
+    const fight = G.enemies.some(e => e.alive && e.aggro && e.distTo(P.pos) < 25);
+    let g = G.guide;
+    if (g && (G.poiSeen[g.p.id] || Math.hypot(g.p.x - P.pos.x, g.p.z - P.pos.z) > 320)) { g = G.guide = null; }
+    if (!g && !fight && (G._guideCd = (G._guideCd || 0) - dt) <= 0) {
+      G._guideCd = 3; let best = null, bd = 230;
+      for (const p of GW.World.poisNear(P.pos.x, P.pos.z, 230)) { if (p.type === 'ambush' || G.poiSeen[p.id]) continue; const d = Math.hypot(p.x - P.pos.x, p.z - P.pos.z); if (d > 40 && d < bd) { bd = d; best = p; } }
+      if (best) g = G.guide = { p: best, x: P.pos.x, z: P.pos.z, y: P.pos.y + 2.4, trail: [], t: 0 };
+    }
+    if (!g) return;
+    g.t += dt;
+    // fly ahead of the hero toward the find, but never too far: it waits, circling, until you follow
+    const dxp = g.p.x - P.pos.x, dzp = g.p.z - P.pos.z, dp = Math.hypot(dxp, dzp) || 1, lead = Math.min(GW.clamp((UI.settings.zoom || 1.3) * 4.2, 4.5, 14), dp);
+    const tx = P.pos.x + dxp / dp * lead + Math.sin(g.t * 1.7) * 1.6, tz = P.pos.z + dzp / dp * lead + Math.cos(g.t * 1.3) * 1.6;
+    const k = Math.min(1, dt * (fight ? 1 : 2.2)); g.x += (tx - g.x) * k; g.z += (tz - g.z) * k;
+    g.y += (GW.World.groundY(g.x, g.z) + 2.2 + Math.sin(g.t * 3.1) * 0.5 - g.y) * Math.min(1, dt * 3);
+    g.trail.unshift([g.x, g.y, g.z]); if (g.trail.length > 26) g.trail.length = 26;
+    const fade = fight ? 0.35 : 1;
+    for (let i = 0; i < g.trail.length; i += 5) { const q = g.trail[i], j = i / 5;
+      G.hitGlyphs.push({ x: q[0], y: q[1] - j * 0.05, z: q[2], still: true, once: true, t: 0, life: 1, ch: GUIDE_G[j % GUIDE_G.length], col: GUIDE_COL[j % GUIDE_COL.length], size: Math.round((16 - j * 2) * fade) }); }
+    if (Math.random() < dt * 6) G.parts.spark.emit(g.x, g.y, g.z, (Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.4, 0.5, 0.9, 0xffd060, 0);
+    if (dp < 14) { G.glyphRing(g.p.x, GW.World.groundY(g.p.x, g.p.z) + 1, g.p.z, 0.5, 14, '✦˚·', '#ffe08a', 4, 0.8, 16); G.guide = null; G._guideCd = 20; }
+  };
   G.dungeonTick = function (dt) {
     const d = G.dungeon; if (!d || !d.lv) return; const lv = d.lv, P = G.player;
     GW.Dungeon.update(lv, dt); GW.Dungeon.reveal(lv, P.pos.x, P.pos.z, 16);
@@ -15433,6 +15491,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false ? 0 : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
+      G.R.asciiMat.uniforms.uActorDots.value = v('actorDots', 1);
       GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = 0;   // with a real lens the ASCII reads well to the horizon; the painterly band stays off
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
@@ -15513,7 +15572,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       const span = Math.max(x1 - x0, z1 - z0), need = GW.clamp(span / 0.84, 50, 260);   // the blades fade out past 0.42 of the patch from its centre
       gu.uSize.value = Math.max(gu.uSize.value, need);
       G.grassCenter = { x: GW.clamp((x0 + x1) / 2, camLook.x - gu.uSize.value * 0.3, camLook.x + gu.uSize.value * 0.3), z: GW.clamp((z0 + z1) / 2, camLook.z - gu.uSize.value * 0.3, camLook.z + gu.uSize.value * 0.3) }; }
-    GW.World.terrainMat.uniforms.uFarGrass.value = gu.uSize.value * 0.4;
+    { const Gr = GW.World.grass; if (Gr.farU) {   // far ring around the near patch: up to ~1.2 km across when zoomed far out
+        const fs = GW.clamp(gu.uSize.value * 3.2, 220, 1200), on = !G.dungeon && gu.uSize.value > 60;
+        Gr.farU.uSize.value = fs; Gr.farU.uCenter.value.set(G.grassCenter.x, G.grassCenter.z); Gr.far.forEach(m => { m.visible = on; });
+        gu.uInnerC.value.set(G.grassCenter.x, G.grassCenter.z); gu.uInnerS.value = 0; Gr.far[0].material.uniforms.uInnerC.value.set(G.grassCenter.x, G.grassCenter.z);
+        Gr.far.forEach(m => { m.material.uniforms.uInnerC.value.set(G.grassCenter.x, G.grassCenter.z); m.material.uniforms.uInnerS.value = gu.uSize.value; }); } }
+    GW.World.terrainMat.uniforms.uFarGrass.value = gu.uSize.value * 3.0;
     GW.World.updateSky(C);
   }
   const _gv = new V3();
@@ -15637,14 +15701,14 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
             UI.toast('<span style="color:#ff8a7a">debug</span> movement reset · ' + bad, 12); }
           const g = G._lastGood || G.respawn || GW.World.L.start; P.pos.set(g.x, GW.World.heightAt(g.x, g.z), g.z); if (P.vel) P.vel.set(0, 0, 0); if (P.mvel) { P.mvel.x = 0; P.mvel.z = 0; } P.state = 'move'; G.snapCam = true;
         } else G._lastGood = { x: P.pos.x, z: P.pos.z };
-        for (const e of G.enemies) if (!e.sleep) e.update(sdt, G);
+        for (const e of G.enemies) if (!e.sleep) { try { e.update(sdt, G); } catch (err) { if (!e._errd) { e._errd = true; console.error('enemy update', e.type, err); } if (e.setState) e.setState('chase'); } }   // one broken foe must never freeze the world
         for (const n of G.npcs) n.update(sdt, G);
         updateProjectiles(sdt); updateBoulders(sdt); updatePickups(sdt);
         G.telegraphs = G.telegraphs.filter(t => { t.update(sdt); return !t.done; });
         // tutorial hints + boss trigger + zones
         world(sdt);
         // respawn timers
-        updateSpawns(sdt); G.updateOwnFires(sdt); towerDoor(); G.updateHorse(sdt); tickPlayerDots(sdt); G.questTick(); G.dungeonTick(sdt); G.pzUpdate(); G.landmarkFx(sdt);
+        updateSpawns(sdt); G.updateOwnFires(sdt); towerDoor(); G.updateHorse(sdt); tickPlayerDots(sdt); G.questTick(); G.dungeonTick(sdt); G.guideTick(sdt); G.pzUpdate(); G.landmarkFx(sdt);
         if (frame % 15 === 0) explore();
         if (frame % 20 === 7) poiTick();
         if (G.t % 10 < sdt) G.enemies = G.enemies.filter(e => e.alive || !e.temp || G.t - (e.diedAt || 0) < 8 || (G.scene.remove(e.model), G.scene.remove(e.shadow), false));
