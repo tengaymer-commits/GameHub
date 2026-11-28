@@ -277,6 +277,13 @@ The route is checked at build time, so the gates can't be walked around.
 The minimap draws the parts of the floor you've explored. Press M underground for the whole floor (gates, levers, chests, shrines, the exit). The exit is a lit stairway in the entry chamber. The compass shows the exit (⇧) and the next floor's stairs (⇡), and once the last chest is taken the arrow points the way out.
 
 ## Settings worth knowing
+- **Third person** (Settings → Control):
+  - a low camera behind the knight;
+  - click the game to capture the mouse, then move it to look;
+  - WASD runs where you look, left click strikes ahead and right click blocks;
+  - the wheel sets the distance, and Esc gives the mouse back.
+  
+  In this mode the ground is drawn as a smooth tint that fades into a sky-coloured haze, so the far land reads at a low angle. Dungeons stay top-down.
 - **Alt** holds the HUD and minimap up for 8 s after you let go.
 - **Minimap turns with your heading** and **Minimap always visible** are in Settings.
 
