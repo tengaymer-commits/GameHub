@@ -9052,7 +9052,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           vec4 m = texture2D(tMap, (wp - uMapC) / uMapSpan + 0.5);
           float sd = fract(aOff.z + uShift.x * 0.0137);
           float ed = max(abs(wp.x - uCenter.x), abs(wp.y - uCenter.y)) / uSize;
-          float edgeF = 1.0 - smoothstep(0.34, 0.5, ed);
+          float edgeF = 1.0 - smoothstep(0.42, 0.5, ed);
           float vis = step(fract(sd * 7.31), min(1.0, m.g * 1.35));
           float fA = vn(wp * 0.035), fB = vn(wp * 0.11 + 7.0);
           // mostly short turf; tall grass only in scattered patches
@@ -15063,11 +15063,19 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       G._prevVP = (G._prevVP || new THREE.Matrix4()).multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse);
     }
     // keep the grass patch centred a little ahead of the view, not on the hero
-    const ahead2 = gu.uSize.value * (pitch < 0.75 ? 0.28 : 0.12);
+    // fit the grass patch to what the camera actually sees: cast the screen's corners onto the ground (capped for
+    // low, horizon-ward views) and centre a square that covers them, whatever the window's shape or zoom
+    { C.updateMatrixWorld(); const gy = camLook.y; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) {
+        _gv.set(u, v, 0.5).unproject(C).sub(C.position).normalize(); let t = _gv.y < -0.05 ? (gy - C.position.y) / _gv.y : 1e9; t = Math.min(t, 140);
+        const px = C.position.x + _gv.x * t, pz = C.position.z + _gv.z * t; x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz); }
+      const span = Math.max(x1 - x0, z1 - z0), need = GW.clamp(span / 0.84, 50, 260);   // the blades fade out past 0.42 of the patch from its centre
+      gu.uSize.value = Math.max(gu.uSize.value, need);
+      G.grassCenter = { x: GW.clamp((x0 + x1) / 2, camLook.x - gu.uSize.value * 0.3, camLook.x + gu.uSize.value * 0.3), z: GW.clamp((z0 + z1) / 2, camLook.z - gu.uSize.value * 0.3, camLook.z + gu.uSize.value * 0.3) }; }
     GW.World.terrainMat.uniforms.uFarGrass.value = gu.uSize.value * 0.4;
-    G.grassCenter = { x: camLook.x - sy * ahead2, z: camLook.z - cy * ahead2 };
     GW.World.updateSky(C);
   }
+  const _gv = new V3();
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new V3(0, 1, 0), 0), ndc = new THREE.Vector2(), hit = new V3();
   function aimPoint() {
     if (I.touch || !I.mouse.used) return null;

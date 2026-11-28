@@ -2133,7 +2133,7 @@
           vec4 m = texture2D(tMap, (wp - uMapC) / uMapSpan + 0.5);
           float sd = fract(aOff.z + uShift.x * 0.0137);
           float ed = max(abs(wp.x - uCenter.x), abs(wp.y - uCenter.y)) / uSize;
-          float edgeF = 1.0 - smoothstep(0.34, 0.5, ed);
+          float edgeF = 1.0 - smoothstep(0.42, 0.5, ed);
           float vis = step(fract(sd * 7.31), min(1.0, m.g * 1.35));
           float fA = vn(wp * 0.035), fB = vn(wp * 0.11 + 7.0);
           // mostly short turf; tall grass only in scattered patches
