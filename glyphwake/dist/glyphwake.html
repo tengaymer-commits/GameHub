@@ -5857,7 +5857,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     uDayLight: { value: 1.0 },
     uDetail: { value: 1.0 },
     uShadowSoft: { value: 1.25 }, uShadowStr: { value: 1.0 }, uPlayerW: { value: new THREE.Vector3(0, -999, 0) },
-    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
+    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uTPFar: { value: 0 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
     uShadowMap: { value: null },
     uShadowMat: { value: new THREE.Matrix4() },
     uShadowOn: { value: 0 },
@@ -5869,7 +5869,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
 
   const LIGHT_GLSL = `
     #include <packing>
-    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uTPFar; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
     uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}]; uniform int uLN;
     uniform vec3 uCam; uniform float uFog; uniform float uFogStart; uniform float uTime; uniform vec3 uFogCol; uniform float uDayLight; uniform float uDetail; uniform sampler2D uHeightMap; uniform float uWorldSize; uniform float uShadowSoft; uniform float uShadowStr; uniform vec3 uPlayerW;
     uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform vec2 uShadowTexel; uniform float uDepthPass;
@@ -6145,6 +6145,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       }
       if (uFarGrass > 0.0) col += gTint * gGlyph * (0.45 + 0.55 * gShadow + max(L - uAmb - uMoonCol, vec3(0.0)) * 1.5);
       float outId = uId;
+      // third person: past a ragged distance band, draw the scene as shaded paint (the ground's raw mode), not letters
+      if (uTPFar > 0.0 && uId > 0.5 && uId != 23.0 && uId != 24.0 && uId != 25.0 && length(vW - cameraPosition) > uTPFar + th(floor(gl_FragCoord.xy / 4.0)) * 18.0) outId = 1.0;
       if (uNoFog < 0.5) col = uUnlit > 0.5 ? col * fogAt(vW) : applyFog(col, vW);
       col = mix(col, vec3(0.5, 0.52, 0.56), xEdge * 0.85);   // cut wall tops read as a light floor-plan outline
       col = mix(col, col * 0.22 + vec3(0.08, 0.1, 0.14), xGhost);
@@ -6934,6 +6936,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   // the hand-made Vale is laid out at VS× its original spacing (structures keep their size): more room to learn the basics
   const VS = 4.4;    // site spacing
   const VSC = 2.2;
+  // trees at their true size beside a 1.9 m knight: oaks 9-14 m, pines 10-15 m (were 5-9 m), seen from the shoulder
+  const TREE_K = 1.55, TREE_RE = /kit_(oak|pine|deadtree)/;
   const BS = 1.6, KS = BS * 1.4;   // KS: Greymoss Keep, a little grander than the other buildings    // enterable buildings (keeps, chapels, towers) at a believable size next to the hero; colliders and floors follow   // the densely hand-scattered heart of the Vale (beyond it the streamed countryside takes over)
   const L = {
     start: { x: 0.0, z: 343.2 },
@@ -7991,6 +7995,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     return g;
   }
   function kitTree(name, x, z, s) {
+    if (TREE_RE.test(name)) s *= TREE_K;
     if (!_kitBatch) return;
     const y = W.heightAt(x, z) - 0.05, ry = _kitRnd() * 6.28;
     kitParts(name).forEach((p, i) => _kitBatch.add('kit_' + name + i, p.geo, kitMat(p.mn), _kitPlace(x, y, z, ry, s), new THREE.Color(1, 1, 1).multiplyScalar(0.82 + _kitRnd() * 0.3)));
@@ -8486,6 +8491,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const place = (x, y, z, ry, s) => { q.setFromAxisAngle(up, ry); m4.compose(v3.set(x, y, z), q, s3.set(s, s, s)); return m4; };
     const kit = (name, x, z, s, col, bio, tint) => {
+      if (TREE_RE.test(name)) s *= TREE_K;
       const y = W.heightAt(x, z) - 0.05, ry = rnd() * 6.28;
       kitParts(name).forEach((p, i) => batch.add(name + i + bio, p.geo, kitMatB(p.mn, bio), place(x, y, z, ry, s), tint || new THREE.Color(1, 1, 1).multiplyScalar(0.82 + rnd() * 0.3)));
       if (col) cols.push(W.addCollider(x, z, col * s, 'tree'));
@@ -9040,10 +9046,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     g.setIndex(idx);
     const push = Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0));
     const m = new THREE.ShaderMaterial({
-      uniforms: Object.assign({ uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
+      uniforms: Object.assign({ uWorldGrass: { value: 0 }, uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
       side: THREE.DoubleSide,
       vertexShader: `attribute vec3 aOff; attribute vec2 aV;
-        uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+        uniform float uWorldGrass; uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
         varying vec3 vW; varying vec3 vCol; varying float vT; varying float vSpeck; varying float vAc; varying vec2 vGl;
         float gh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -9101,6 +9107,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           bool speck = uTurf > 1.5 && vis * edgeF > 0.5 && fract(sd * 97.13) < uFlowers * uFlowerK * (0.045 + 0.17 * smoothstep(0.5, 0.85, vn(wp * 0.18 + 21.0)));
           float L2 = speck ? uLineW * 11.5 * uSpeckK : lenPx;
           float wpx = speck ? uLineW * 3.9 * uSpeckK : uLineW;
+          if (uWorldGrass > 0.5) {   // third person: real-sized blades (about half a metre) standing up from the ground, dandelions to match
+            vec2 upv = (cu.xy / cu.w - cr.xy / cr.w) / uPx; float ppm = length(upv) / 0.5;
+            if (length(upv) > 0.01) dir = normalize(mix(normalize(upv), dir, 0.3 + 0.4 * flatK));
+            L2 = speck ? 0.16 * ppm : (lenPx / max(uLen, 1.0)) * 0.5 * ppm;
+            wpx = speck ? 0.06 * ppm : clamp(0.012 * ppm, 0.6, 5.0) * uLineW;
+          }
           if (speck) dir = vec2(0.0, 1.0);
           vec4 cp = cr;
           float sx = aV.x, st = t;
@@ -10259,6 +10271,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     // buffer inputs
     if (input.attack) this.queued = 'attack';
     if (input.roll) this.queued = 'roll';
+    // jumping: from the ground, with a little stamina; a strike while high in the air becomes a plunge
+    if (input.jump && !this.air && (this.state === 'move' || this.state === 'block') && this.st >= 8 && !(this.horse && this.horse.ridden)) {
+      this.air = true; this.vy = 8.2; this.st -= 8; this.stDelay = 0.5; this.state = 'move'; GWAudio.sfx('roll', 1.3); G.parts.dust.burst(this.pos.x, this.pos.y + 0.1, this.pos.z, 8, 2, 0x6a6458, 0.5, 1.0, 0);
+    }
+    if (input.attack && this.air && this.pos.y - (this._gy || this.pos.y) > 1.0 && !this.plunge) { this.plunge = true; this.vy = Math.min(this.vy, -6); }
     for (const k of ['a1', 'a2', 'a3', 'a4']) if (input[k]) this.queued = k;
     if (input.swap && (this.state === 'move' || this.state === 'block')) this.swapArms(G);
     if (this.wardT > 0) this.wardT -= dt;
@@ -10435,8 +10452,18 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     }
     const la = W.levelAt(this.pos.x, this.pos.z, this.floor || 0);
     this.floor = la.lv;
-    const gy = la.y, falling = gy < this.pos.y - 0.6;
-    this.pos.y += (gy - this.pos.y) * Math.min(1, dt * (falling ? 6 : 18));
+    const gy = la.y; this._gy = gy;
+    if (!this.air && gy < this.pos.y - 1.4) { this.air = true; this.vy = 0; }   // walked off a ledge: fall
+    if (this.air) {
+      this.vy -= 24 * dt; this.pos.y += this.vy * dt;
+      if (this.pos.y <= gy) {   // landing
+        const fall = -this.vy; this.pos.y = gy; this.air = false;
+        if (this.plunge) { this.plunge = false; G.shake(0.45); GWAudio.sfx('slam'); G.parts.dust.burst(this.pos.x, gy + 0.2, this.pos.z, 30, 6, 0x8a8070, 0.8, 1.3, -4, 2);
+          for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 3.0 + e.radius) G.hitEnemy(e, this.ws.dmg * 2.2, { heavy: true, from: this.pos, brk: 2.5 }); }
+        else if (fall > 15 && !G.dungeon) { const dmg = Math.round((fall - 15) * 7); G.hurtPlayer(dmg, this.pos, { dot: true }); G.ui.float('FALL', this.pos, { color: '#ff9a7a', size: 12, y: 2.4 }); }
+        else if (fall > 5) G.parts.dust.burst(this.pos.x, gy + 0.1, this.pos.z, 6, 2, 0x6a6458, 0.5, 1.0, 0);
+      }
+    } else { const falling = gy < this.pos.y - 0.6; this.pos.y += (gy - this.pos.y) * Math.min(1, dt * (falling ? 6 : 18)); }
     this.animate(dt);
     // trail
     const tip = new V3(), base = new V3();
@@ -10456,6 +10483,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       if (!e.alive || this.hitSet.has(e)) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
       if (d > range + e.radius) continue;
+      if ((e.hoverY || 0) > 1.6 && this.pos.y + 2.6 < GW.World.groundY(e.pos.x, e.pos.z) + e.hoverY) continue;   // out of reach overhead
       const a = Math.atan2(dx, dz);
       if (Math.abs(GW.angDiff(this.yaw, a)) > cone && d > e.radius + 0.4) continue;
       this.hitSet.add(e);
@@ -10931,7 +10959,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     },
     ai(e, c) {
       const { dt, G, P, dP, slow } = c;
-      e.light.p.set(e.pos.x, e.pos.y + 1.6, e.pos.z);
+      e.light.p.set(e.pos.x, e.pos.y + 1.6 + (e.hoverY || 0), e.pos.z);
       if (!e.aggro) { e.wander(c, 3); return; }
       e.face(P.pos, dt, 6);
       switch (e.state) {
@@ -10941,7 +10969,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
             // sometimes a fan of three (more often when you hide behind a block)
             const a0 = Math.atan2(P.pos.x - e.pos.x, P.pos.z - e.pos.z), n = Math.random() < (P.state === 'block' ? 0.6 : 0.3) ? 3 : 1;
             for (let k = 0; k < n; k++) { const a = a0 + (k - (n - 1) / 2) * 0.24;
-              G.spawnProjectile({ from: 'enemy', x: e.pos.x, y: e.pos.y + 1.6, z: e.pos.z, vx: Math.sin(a) * 10.5, vz: Math.cos(a) * 10.5, r: 0.45, dmg: TYPES.wisp.dmg * (e.dmgMul || 1) * (n > 1 ? 0.7 : 1), color: e.T.projCol || 0xa070ff, life: 2.6, homing: n > 1 ? 0.4 : 1.2, src: e }); }
+              G.spawnProjectile({ from: 'enemy', x: e.pos.x, y: e.pos.y + 1.6 + (e.hoverY || 0), z: e.pos.z, vx: Math.sin(a) * 10.5, vz: Math.cos(a) * 10.5, r: 0.45, dmg: TYPES.wisp.dmg * (e.dmgMul || 1) * (n > 1 ? 0.7 : 1), color: e.T.projCol || 0xa070ff, life: 2.6, homing: n > 1 ? 0.4 : 1.2, src: e }); }
             GWAudio.sfx('cast'); e.setState('chase'); e.cool = 2.4 + Math.random() * 1.2;
           }
           break;
@@ -10967,7 +10995,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     },
     anim(e, dt, c) {
       const bob = Math.sin(e.t * 2.4 + e.offset) * 0.25;
-      e.core.position.y = 1.6 + bob; e.shellM.position.y = 1.6 + bob;
+      // third person: wisps ride high in the air and dive low to loose their bolts (strike them as they come down, or shoot)
+      const tp = GW.UI && GW.UI.settings.control === 'third' && !c.G.dungeon, want = !tp ? 0 : e.state === 'cast' || e.state === 'stagger' ? 0.4 : 3.4;
+      e.hoverY = (e.hoverY || 0) + (want - (e.hoverY || 0)) * Math.min(1, dt * (want < (e.hoverY || 0) ? 4 : 1.5));
+      e.core.position.y = 1.6 + bob + e.hoverY; e.shellM.position.y = 1.6 + bob + e.hoverY;
       e.shellM.rotation.set(e.t * 1.3, e.t * 0.9, 0);
       const k = e.state === 'cast' ? 1 + e.t * 2.5 : 1;
       e.core.scale.setScalar(k * (0.9 + 0.1 * Math.sin(e.t * 9)));
@@ -12192,7 +12223,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     keys: {}, pressed: {}, mouse: { x: 0, y: 0, ndcX: 0, ndcY: 0, down: false, right: false, used: false },
     stick: { x: 0, y: 0, id: null, ox: 0, oy: 0 }, touch: false, holdAttack: false, lastAttackRepeat: 0,
   };
-  const KEYMAP = { Space: 'roll', KeyH: 'horse', Digit1: 'a1', Digit2: 'a2', Digit3: 'a3', Digit4: 'a4', KeyB: 'book', KeyX: 'swap', KeyQ: 'potion', KeyE: 'interact', KeyF: 'fire', KeyR: 'potion', KeyJ: 'attack', KeyK: 'roll', KeyC: 'gear', KeyI: 'inv', KeyM: 'map' };
+  const KEYMAP = { Space: 'roll', KeyH: 'horse', Digit1: 'a1', Digit2: 'a2', Digit3: 'a3', Digit4: 'a4', KeyB: 'book', KeyX: 'swap', KeyQ: 'potion', KeyE: 'interact', KeyF: 'fire', KeyR: 'potion', KeyJ: 'attack', KeyK: 'roll', KeyC: 'gear', KeyI: 'inv', KeyM: 'map', KeyT: 'lock', AltLeft: 'roll2', AltRight: 'roll2' };
   I.press = function (a) { I.pressed[a] = true; };
   I.consume = function () { const p = I.pressed; I.pressed = {}; return p; };
   UI.mouseLook = () => false;
@@ -12214,11 +12245,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     UI.mouseLook = () => document.pointerLockElement === cv;
     document.addEventListener('pointerlockchange', () => { const ch = $('xhair') || (() => { const d = document.createElement('div'); d.id = 'xhair'; d.textContent = '+'; document.body.appendChild(d); return d; })(); ch.style.display = UI.mouseLook() ? 'block' : 'none'; });
     document.addEventListener('mousemove', e => { if (!UI.mouseLook() || game.state !== 'play') return; const S = UI.settings, k = S.mouseSens || 1;
-      S.camYaw = ((S.camYaw || 0) - e.movementX * 0.0026 * k) % (Math.PI * 2); S.tpPitch = GW.clamp((S.tpPitch !== undefined ? S.tpPitch : 0.2) + e.movementY * 0.0021 * k, -0.15, 0.95); });
+      S.camYaw = ((S.camYaw || 0) - e.movementX * 0.0026 * k) % (Math.PI * 2); S.tpPitch = GW.clamp((S.tpPitch !== undefined ? S.tpPitch : 0.34) + e.movementY * 0.0021 * k, -0.15, 0.95); });
     cv.addEventListener('mousedown', e => { if (e.button === 0 && UI.settings.control === 'third' && game.state === 'play' && !game.dungeon && !UI.mouseLook() && cv.requestPointerLock) { cv.requestPointerLock(); e.stopImmediatePropagation(); } }, true);
     // hold the middle button and drag: orbit (left/right) and tilt (up/down) the camera
     let orbit = null, lastMid = 0;
     cv.addEventListener('mousedown', e => {
+      if (e.button === 1 && UI.mouseLook()) { e.preventDefault(); I.press('lock'); return; }
       if (e.button !== 1 || game.state !== 'play') return;
       e.preventDefault();
       const now = performance.now();
@@ -14444,7 +14476,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(o.r * 0.7, 1), GW.mat({ id: ID.FIRE, color: 0, emissive: o.color, unlit: true }));
     m.position.set(o.x, o.y, o.z); m.layers.set(1); G.scene.add(m);
     const light = GW.World.lights.add(o.x, o.y, o.z, new THREE.Color(o.color).multiplyScalar(0.9), 6, 0.3);
-    G.projectiles.push(Object.assign({ pos: new V3(o.x, o.y, o.z), vel: new V3(o.vx, 0, o.vz), m, light, age: 0 }, o));
+    const vel = new V3(o.vx, o.vy || 0, o.vz), hs = Math.hypot(o.vx, o.vz) || 1;
+    if (o.from === 'player' && G.aim3 && UI.mouseLook()) { const hd = Math.max(1, Math.hypot(G.aim3.x - o.x, G.aim3.z - o.z)); vel.y = GW.clamp(hs * (G.aim3.y - o.y) / hd, -hs * 0.9, hs * 0.9); }
+    else if (o.from === 'enemy') { const P = G.player, dy = P.pos.y + 1.2 - o.y, hd = Math.max(1, Math.hypot(P.pos.x - o.x, P.pos.z - o.z)); if (Math.abs(dy) > 0.6) vel.y = GW.clamp(hs * dy / hd, -hs * 0.8, hs * 0.8); }
+    G.projectiles.push(Object.assign({ pos: new V3(o.x, o.y, o.z), m, light, age: 0 }, o, { vel }));
   };
   G.spawnBoulder = function (sx, sy, sz, tx, tz, flight, dmg) {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), GW.mat({ id: ID.STONE, color: 0x8a90a0, rim: 0.4 }));
@@ -14977,7 +15012,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   }
   function updateCamera(dt, title) {
     const C = G.camera, P = G.player;
-    const fovN = G.R.aspect < 0.8 ? 50 : 42, flatLens = UI.settings.lens !== 'normal' || title;
+    const fovN = UI.settings.control === 'third' && !G.dungeon && !title ? 62 : G.R.aspect < 0.8 ? 50 : 42, flatLens = (UI.settings.lens !== 'normal' || title) && !(UI.settings.control === 'third' && !G.dungeon && !title);   // third person always uses a real perspective lens
     const fovF = G.R.aspect < 0.8 ? 2.4 : 2;   // near-orthographic: no parallax, so pixel snapping holds for every depth
     C.aspect = G.R.aspect; C.fov = flatLens ? fovF : fovN; C.updateProjectionMatrix();
     const lensK = flatLens ? Math.tan(fovN * Math.PI / 360) / Math.tan(fovF * Math.PI / 360) : 1;
@@ -14999,7 +15034,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     let D = (portrait ? 16.5 : 16) * (TP ? GW.clamp((UI.settings.zoom || 1.3) * 0.45, 0.35, 0.9) : (UI.settings.zoom || 1.3));
     if (G.bossActive) D *= 1.2;
     GW.LU.uFogStart.value = D * lensK + (D * 2.5 + 10) * VD;
-    if (!G.dungeon && TP) { GW.LU.uFog.value = 0.0028 / Math.max(1, VD * 0.8); GW.LU.uFogStart.value = 60; if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
+    if (!G.dungeon && TP) { GW.LU.uFog.value = 0.0016 / Math.max(1, VD * 0.8); GW.LU.uFogStart.value = 90; if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
     else if (!G.dungeon) { GW.LU.uFog.value = 0.012 / Math.max(1, VD * 1.4); if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
     if (G._vd !== VD) { G._vd = VD; GW.World.setViewDistance(VD); }
     // close up the glyphs grow so the letters read; far out they shrink into a dense texture
@@ -15015,7 +15050,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false ? 0 : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
-      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0;
+      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = 0;   // with a real lens the ASCII reads well to the horizon; the painterly band stays off
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
       GW.LU.uXray.value = md === 0 ? 0 : ([1, 2, 5].includes(md) ? (G.heroInside ? 1 : 0) : (G.heroInside || G.heroHidden ? 1 : 0)); }
@@ -15024,7 +15059,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       const W = GW.World; if (md === 6 && !G._heroLamp && W.lights) G._heroLamp = W.lights.add(0, -999, 0, new THREE.Color(1.0, 0.62, 0.3), 6, 0.6);
       if (G._heroLamp) { if (md === 6) G._heroLamp.p.set(G.player.pos.x, G.player.pos.y + 2.2, G.player.pos.z); else { W.lights.remove(G._heroLamp); G._heroLamp = null; } } GW.LU.uSwirl.value = S0.swirl !== undefined ? S0.swirl : 0.25; }
     const gu0 = GW.World.grass.mat.uniforms;
-    gu0.uSpeckK.value = GW.clamp(Math.pow(18 / D, 0.85), 0.3, 1.15);   // dandelions keep their size in the world as you zoom
+    gu0.uSpeckK.value = GW.clamp(Math.pow(18 / D, 0.85), 0.3, 1.15); gu0.uWorldGrass.value = TP ? 1 : 0;   // dandelions keep their size in the world as you zoom
     const gs = UI.settings.grassSize || 1;   // match the title-screen look: ~26 px straws, ~2.5 px wide (CSS px)
     gu0.uPx.value.set(2 / G.R.W, 2 / G.R.H); gu0.uLineW.value = 0.8 * gs * G.R.dpr * Math.min(1.5, Math.sqrt(gz)); gu0.uLen.value = 20 * gs * G.R.dpr * Math.min(1.6, Math.sqrt(gz));
     const gu = GW.World.grass.mat.uniforms;
@@ -15037,7 +15072,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       const a = GW.angDiff(camFwd, h), w = TP ? 1 : Math.pow(Math.max(0, Math.cos(a)), 1.5);
       S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
-    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.2, -0.15, 0.95) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
+    if (TP && G.lockT) { const T = G.lockT, want = Math.atan2(P.pos.x - T.pos.x, P.pos.z - T.pos.z); S.camYaw = (S.camYaw || 0) + GW.angDiff(S.camYaw || 0, want) * Math.min(1, dt * 6); }
+    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.34, -0.15, 0.95) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
     const po = portrait ? 2.6 : 0;
@@ -15088,7 +15124,17 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   const _gv = new V3();
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new V3(0, 1, 0), 0), ndc = new THREE.Vector2(), hit = new V3();
   function aimPoint() {
-    if (UI.mouseLook()) { const C = G.camera, P = G.player; C.getWorldDirection(_gv); _gv.y = 0; _gv.normalize(); return new V3(P.pos.x + _gv.x * 6, P.pos.y + 0.9, P.pos.z + _gv.z * 6); }
+    if (UI.mouseLook()) {
+      const C = G.camera, P = G.player, W = GW.World;
+      if (G.lockT && G.lockT.alive) { const T = G.lockT; G.aim3 = new V3(T.pos.x, T.pos.y + (T.hoverY || 0) + (T.T.flying ? 1.6 : 1.0), T.pos.z); return G.aim3.clone(); }
+      C.getWorldDirection(_gv); const o = C.position; let hitP = null;
+      for (let t = 2; t < 140 && !hitP; t += 0.6) { const x = o.x + _gv.x * t, y = o.y + _gv.y * t, z = o.z + _gv.z * t;
+        for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - x, e.pos.z - z) < e.radius + 0.5 && Math.abs(e.pos.y + (e.hoverY || 0) + (e.T.flying ? 1.6 : 1.0) - y) < 1.3) { hitP = new V3(x, y, z); break; }
+        if (!hitP && y < W.heightAt(x, z)) hitP = new V3(x, W.heightAt(x, z) + 0.2, z); }
+      G.aim3 = hitP || new V3(o.x + _gv.x * 140, o.y + _gv.y * 140, o.z + _gv.z * 140);
+      return new V3(G.aim3.x, P.pos.y + 0.9, G.aim3.z);
+    }
+    G.aim3 = null;
     if (I.touch || !I.mouse.used) return null;
     ndc.set(I.mouse.x / window.innerWidth * 2 - 1, -(I.mouse.y / window.innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, G.camera);
@@ -15115,6 +15161,15 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       else if (G.state === 'paused') togglePause(false);
     }
     UI.tick(dt);
+    if (pressed.lock && G.state === 'play' && UI.settings.control === 'third') {   // soft lock-on: the nearest foe in front of the camera
+      if (G.lockT) G.lockT = null;
+      else { const P = G.player, cy0 = UI.settings.camYaw || 0; let best = null, bs = 1e9;
+        for (const e of G.enemies) { if (!e.alive || e.type === 'husk') continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > 32) continue;
+          const a = Math.abs(GW.angDiff(cy0 + Math.PI, Math.atan2(dx, dz))); if (a > 1.2) continue; const sc = d * (1 + a * 2); if (sc < bs) { bs = sc; best = e; } }
+        G.lockT = best; if (!best) UI.toast('Nothing to lock on to', 1); }
+    }
+    if (G.lockT && (!G.lockT.alive || G.lockT.distTo(G.player.pos) > 40 || UI.settings.control !== 'third')) G.lockT = null;
+    if (G.lockT) { const T = G.lockT, lp = T.pos.clone(); lp.y += (T.hoverY || 0) + T.T.radius * 2 + (T.T.flying ? 2.6 : 2.0); UI.label('lockon', '◎', lp, 'name', '#ff7050'); }
     if (pressed.map && G.dungeon && G.state === 'play' && !UI.inDialog()) UI.toggleDMap();
     else if (pressed.map && (G.state === 'play' || UI.mapOpen()) && !UI.inDialog()) UI.toggleMap(G);
     if (pressed.inv && (G.state === 'play' || UI.invOpen()) && !UI.inDialog()) UI.toggleInv(G);
@@ -15164,7 +15219,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         const mv = { x: mv0.x * cs + mv0.z * sn, z: -mv0.x * sn + mv0.z * cs };
         const aim = aimPoint();
         input = { mx: mv.x, mz: mv.z, aim, aimHeld: I.mouse.down,
-          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, roll: pressed.roll,
+          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, roll: UI.settings.control === 'third' && !G.dungeon ? pressed.roll2 : pressed.roll, jump: UI.settings.control === 'third' && !G.dungeon ? pressed.roll : pressed.jump,
           swap: pressed.swap, a1: pressed.a1, a2: pressed.a2, a3: pressed.a3, a4: pressed.a4, potion: pressed.potion, sprint: !!(I.keys.ShiftLeft || I.keys.ShiftRight) };
         if (P.horse && P.horse.ridden) { input.attackHeld = input.block = false; input.swap = input.attack = input.roll = input.a1 = input.a2 = input.a3 = input.a4 = input.potion = false; }
         const it = nearestInteract();
@@ -15369,12 +15424,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       p.pos.addScaledVector(p.vel, dt);
       p.m.position.copy(p.pos); p.m.rotation.y += dt * 6; p.light.p.copy(p.pos);
       if (Math.random() < 0.8) G.parts.spark.emit(p.pos.x, p.pos.y, p.pos.z, (Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5), 0.35, 1, p.color, 0);
-      let boom = p.age > p.life || W.blocked(p.pos.x, p.pos.z, 0.2);
+      let boom = p.age > p.life || W.blocked(p.pos.x, p.pos.z, 0.2) || (p.vel.y < -0.01 && p.pos.y < W.heightAt(p.pos.x, p.pos.z) + 0.05);
       if (p.from === 'enemy') {
         if (Math.hypot(P.pos.x - p.pos.x, P.pos.z - p.pos.z) < p.r + 0.45) { G.hurtPlayer(p.dmg, p.pos, {}); boom = true; if (p.web) { P.webbed = 2.4; UI.toast('Webbed!', 1.2); } if (p.src && p.src.T.onHit && P.iframe <= 0) p.src.T.onHit(G, p.src); }
         if (boom && p.web) G.webBurst(p.pos.x, p.pos.z);
       } else {
-        for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < p.r + e.radius) {
+        for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < p.r + e.radius && Math.abs(p.pos.y - (e.pos.y + (e.hoverY || 0) + (e.T.flying ? 1.6 : 1.0))) < 1.5 + p.r) {
           if (p.pierce) { p.hitSet = p.hitSet || new Set(); if (!p.hitSet.has(e)) { p.hitSet.add(e); G.hitEnemy(e, p.dmg, { proj: true, from: p.pos, brk: 1.4 }); if (p.chill && e.alive) e.status.slow = p.chill; } continue; }
           if (!p.aoe) G.hitEnemy(e, p.dmg, { proj: true, from: p.pos, brk: p.brk }); boom = true; break; }
       }

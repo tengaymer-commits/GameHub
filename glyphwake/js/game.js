@@ -1772,7 +1772,7 @@
   }
   function updateCamera(dt, title) {
     const C = G.camera, P = G.player;
-    const fovN = G.R.aspect < 0.8 ? 50 : 42, flatLens = UI.settings.lens !== 'normal' || title;
+    const fovN = UI.settings.control === 'third' && !G.dungeon && !title ? 62 : G.R.aspect < 0.8 ? 50 : 42, flatLens = (UI.settings.lens !== 'normal' || title) && !(UI.settings.control === 'third' && !G.dungeon && !title);   // third person always uses a real perspective lens
     const fovF = G.R.aspect < 0.8 ? 2.4 : 2;   // near-orthographic: no parallax, so pixel snapping holds for every depth
     C.aspect = G.R.aspect; C.fov = flatLens ? fovF : fovN; C.updateProjectionMatrix();
     const lensK = flatLens ? Math.tan(fovN * Math.PI / 360) / Math.tan(fovF * Math.PI / 360) : 1;
@@ -1810,7 +1810,7 @@
     G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false ? 0 : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
-      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = UI.settings.control === 'third' && !G.dungeon ? 70 : 0;
+      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = 0;   // with a real lens the ASCII reads well to the horizon; the painterly band stays off
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
       GW.LU.uXray.value = md === 0 ? 0 : ([1, 2, 5].includes(md) ? (G.heroInside ? 1 : 0) : (G.heroInside || G.heroHidden ? 1 : 0)); }
@@ -1833,7 +1833,7 @@
       S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
     if (TP && G.lockT) { const T = G.lockT, want = Math.atan2(P.pos.x - T.pos.x, P.pos.z - T.pos.z); S.camYaw = (S.camYaw || 0) + GW.angDiff(S.camYaw || 0, want) * Math.min(1, dt * 6); }
-    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.2, -0.15, 0.95) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
+    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.34, -0.15, 0.95) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
     const po = portrait ? 2.6 : 0;

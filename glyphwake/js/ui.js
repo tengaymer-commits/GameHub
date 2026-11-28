@@ -32,7 +32,7 @@
     UI.mouseLook = () => document.pointerLockElement === cv;
     document.addEventListener('pointerlockchange', () => { const ch = $('xhair') || (() => { const d = document.createElement('div'); d.id = 'xhair'; d.textContent = '+'; document.body.appendChild(d); return d; })(); ch.style.display = UI.mouseLook() ? 'block' : 'none'; });
     document.addEventListener('mousemove', e => { if (!UI.mouseLook() || game.state !== 'play') return; const S = UI.settings, k = S.mouseSens || 1;
-      S.camYaw = ((S.camYaw || 0) - e.movementX * 0.0026 * k) % (Math.PI * 2); S.tpPitch = GW.clamp((S.tpPitch !== undefined ? S.tpPitch : 0.2) + e.movementY * 0.0021 * k, -0.15, 0.95); });
+      S.camYaw = ((S.camYaw || 0) - e.movementX * 0.0026 * k) % (Math.PI * 2); S.tpPitch = GW.clamp((S.tpPitch !== undefined ? S.tpPitch : 0.34) + e.movementY * 0.0021 * k, -0.15, 0.95); });
     cv.addEventListener('mousedown', e => { if (e.button === 0 && UI.settings.control === 'third' && game.state === 'play' && !game.dungeon && !UI.mouseLook() && cv.requestPointerLock) { cv.requestPointerLock(); e.stopImmediatePropagation(); } }, true);
     // hold the middle button and drag: orbit (left/right) and tilt (up/down) the camera
     let orbit = null, lastMid = 0;
