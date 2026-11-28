@@ -1438,7 +1438,7 @@
     if (p.cache) { const a = R() * Math.PI * 2, d = 45 + R() * 35; o.dig = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d }; }
     return o;
   };
-  function buildUnique(p, kit, ring, R, bio, chest, inter) {
+  function buildUnique(p, kit, ring, R, bio, chest, inter, piece, cols) {
     const X = p.x, Z = p.z, grey = new THREE.Color(0.85, 0.83, 0.8);
     if (p.kind === 'giant') {   // a giant's bones: a long ribcage of arches, a skull, a sword stuck in the ground
       for (let k = 0; k < 7; k++) { kit('kit_arch', X - 14 + k * 4.2, Z + Math.sin(k * 0.7) * 0.8, 1.6 - Math.abs(k - 3) * 0.08, 0.7, bio, new THREE.Color(0.92, 0.9, 0.84)); }
@@ -1458,15 +1458,50 @@
       kit('kit_rock_b', X, Z, 3.4, 2.8, bio, new THREE.Color(0.7, 0.68, 0.66)); kit('kit_pillar_a', X - 9, Z + 4, 2.2, 0.8, bio, grey); kit('kit_pillar_b', X + 9, Z + 5, 2.4, 0.9, bio, grey);
       kit('kit_rock_c', X + 6, Z - 7, 1.8, 1.3, bio, grey); kit('kit_rock_c', X - 7, Z - 6, 1.6, 1.2, bio, grey); chest(X, Z + 6);
     } else if (p.kind === 'saltship') {   // a ship run aground in the salt, a long way from any sea
-      for (let k = 0; k < 6; k++) kit('kit_crate', X - 7 + k * 2.6, Z + Math.sin(k) * 0.4, 1.4, 0.8, bio, new THREE.Color(0.75, 0.6, 0.45));
-      kit('kit_pillar_a', X, Z, 2.4, 0.5, bio, new THREE.Color(0.6, 0.48, 0.36)); kit('kit_cart', X + 9, Z + 3, 1.2, 1.0, bio); for (let k = 0; k < 4; k++) kit('kit_barrel', X - 8 + k * 1.1, Z + 4, 1, 0.35, bio);
-      chest(X + 2, Z + 4);
+      const ry = piece ? buildWreck(X, Z, R, bio, piece, cols) : 0, px = Math.sin(ry), pz = Math.cos(ry), ax = Math.cos(ry), az = -Math.sin(ry);   // p: off the beam, a: along the keel
+      if (!piece) for (let k = 0; k < 6; k++) kit('kit_crate', X - 7 + k * 2.6, Z, 1.4, 0.8, bio);
+      // spilled cargo off the low side, and the chest the crew left
+      for (let k = 0; k < 3; k++) kit('kit_barrel', X + px * 7.5 + ax * (3 + k * 1.3), Z + pz * 7.5 + az * (3 + k * 1.3), 1, 0.35, bio);
+      kit('kit_crate', X + px * 8 - ax * 2, Z + pz * 8 - az * 2, 1.1, 0.5, bio, new THREE.Color(0.75, 0.6, 0.45));
+      ring(9, 17, (x, z) => kit('kit_rock_b', x, z, 0.5 + R() * 0.6, 0.6, bio, new THREE.Color(1.05, 1.02, 0.95)));   // salt crusted up round the hull
+      chest(X + px * 7 - ax * 5, Z + pz * 7 - az * 5);
     } else if (p.kind === 'frostgate') {   // a gate of arches through the drifts, leading nowhere
       for (let k = 0; k < 5; k++) kit('kit_arch', X, Z - 12 + k * 6, 1.7, 0, bio, new THREE.Color(0.85, 0.92, 1.05));
       ring(8, 9, (x, z) => kit('kit_rock_b', x, z, 0.7 + R() * 0.5, 0.7, bio, new THREE.Color(0.9, 0.95, 1.05))); chest(X + 4, Z);
     }
   }
-  function buildPOI(p, kit, cols, inter) {
+  // a wrecked carrack: keel, curved planked sides, ribs bare at the broken stern, a snapped mast and a rag of sail;
+  // heeled over on its side and half sunk into the salt
+  function buildWreck(X, Z, R, bio, piece, cols) {
+    const L = 24, B = 7, Dp = 4.2, ry = R() * Math.PI * 2, heel = 0.32, sink = 1.3, y0 = W.heightAt(X, Z) - sink;
+    const base = new THREE.Matrix4().compose(new THREE.Vector3(X, y0, Z), new THREE.Quaternion().setFromEuler(new THREE.Euler(heel, ry, 0.04, 'YXZ')), new THREE.Vector3(1, 1, 1));
+    const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const put = (shape, x, y, z, rx, ryy, rz, sx, sy, sz, col) => { e.set(rx, ryy, rz); q.setFromEuler(e); const m = new THREE.Matrix4().compose(v.set(x, y, z), q, sc.set(sx, sy, sz)); piece(shape, base.clone().multiply(m), col, bio); };
+    const wood = t => new THREE.Color(0.55 + 0.12 * t, 0.42 + 0.08 * t, 0.3 + 0.05 * t), half = u => Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.55);   // u 0 bow .. 1 stern
+    put('box', 0, 0.2, 0, 0, 0, 0, L * 0.98, 0.5, 0.6, wood(0.2));                                     // keel
+    const N = 14;
+    for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, x = -L / 2 + u * L, w = B / 2 * half(Math.min(u, 0.85) / 0.85 * 0.92 + 0.04), seg = L / N + 0.1;
+      const broken = u > 0.78;                                                                            // the stern is staved in: bare ribs
+      for (let r = 0; r < 5; r++) { const t = r / 4, hh = 0.4 + t * Dp, ww = w * (0.35 + 0.65 * Math.sin(t * 1.4 + 0.2) / Math.sin(1.6)), ang = (1 - t) * 0.9;
+        if (broken && r > 0 && R() < 0.75) continue;
+        for (const sd of [-1, 1]) { if (broken && sd > 0 && R() < 0.5) continue; put('box', x, hh, sd * ww, sd * ang, 0, 0, seg, 0.95, 0.18, wood(R())); } }
+      if (i % 2 === 0 || broken) for (const sd of [-1, 1]) put('box', x, Dp * 0.55, sd * w * 0.82, sd * 0.35, 0, 0, 0.22, Dp * 1.15, 0.22, wood(0.1));   // ribs
+      if (!broken && R() < 0.8) put('box', x, Dp + 0.2, 0, 0, 0, 0, seg, 0.14, w * 1.7, wood(0.6 + R() * 0.3));          // deck planks, some missing
+    }
+    put('box', -L / 2 - 2.8, Dp * 0.85, 0, 0, 0, 0.45, 6.5, 0.35, 0.35, wood(0.3));                       // bowsprit
+    put('box', -L / 2 + 0.6, Dp * 0.7, 0, 0, 0, 0, 1.6, 1.8, B * 0.42, wood(0.4));                       // the bow's stem
+    put('box', L * 0.3, Dp + 0.9, 0, 0, 0, 0, 3.6, 1.6, B * 0.75, wood(0.2));                            // the sterncastle's stump
+    put('cyl', -2, Dp + 4.4, 0, 0.05, 0, 0.12, 0.6, 8.6, 0.6, wood(0.15));                               // main mast, snapped
+    put('cyl', -6.5, Dp + 1.3, 0, 0, 0, -0.2, 0.45, 2.6, 0.45, wood(0.15));                              // fore mast stump
+    put('cyl', 3, Dp + 5.4, -2.2, 1.35, 0.4, 0, 0.28, 7.5, 0.28, wood(0.25));                            // a yard hanging off the side
+    put('box', 2.4, Dp + 3.8, -2.6, 0.1, 0.35, 0.18, 0.06, 3.6, 4.2, new THREE.Color(0.78, 0.74, 0.64));  // what is left of the sail
+    put('cyl', 9, 0.6, 4.6, 1.5, 0.2, 0, 0.5, 9, 0.5, wood(0.1));                                        // the fallen mizzen in the salt
+    // colliders along the hull, following its heading
+    const cx = Math.cos(ry), sz2 = -Math.sin(ry);
+    for (let k = -5; k <= 5; k++) { const t = k / 5 * (L / 2 - 2); cols.push(W.addCollider(X + cx * t, Z + sz2 * t, 2.6 - Math.abs(k) * 0.12, 'tree')); }
+    return ry;
+  }
+  function buildPOI(p, kit, cols, inter, piece) {
     const R = GW.rand(p.seed + 1), bio = p.region, ring = (n, r, fn) => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + R() * 0.5; fn(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, a); } };
     const chest = (x, z) => { kit('kit_crate', x, z, 0.9, 0.5, bio, new THREE.Color(0.9, 0.7, 0.4)); inter.push({ type: 'chest', x, z, r: 1.8, label: 'Open the chest', id: 'poi:' + p.id, poi: p }); };
     switch (p.type) {
@@ -1505,7 +1540,7 @@
         kit('kit_rock_b', p.x, p.z - 1.5, 1.8, 1.6, bio);
         kit('kit_arch', p.x, p.z + 4.0, 1.45, 0, bio, new THREE.Color(0.55, 0.52, 0.5));
         inter.push({ type: 'cave', x: p.x, z: p.z + 5.2, r: 3.0, label: 'Enter the cave', poi: p }); break;
-      case 'unique': buildUnique(p, kit, ring, R, bio, chest, inter); break;
+      case 'unique': buildUnique(p, kit, ring, R, bio, chest, inter, piece, cols); break;
       case 'waystation': {   // broken pillars and arches round a plaza, the road running through; a waystone at its heart
         const grey = new THREE.Color(0.85, 0.84, 0.82);
         for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = p.x + Math.cos(a) * 14, z = p.z + Math.sin(a) * 14;
@@ -1577,6 +1612,9 @@
       kitParts(name).forEach((p, i) => batch.add(name + i + bio, p.geo, kitMatB(p.mn, bio), place(x, y, z, ry, s), tint || new THREE.Color(1, 1, 1).multiplyScalar(0.82 + rnd() * 0.3)));
       if (col) cols.push(W.addCollider(x, z, col * s, 'tree'));
     };
+    const U_BOX = W._uBox || (W._uBox = new THREE.BoxGeometry(1, 1, 1)), U_CYL = W._uCyl || (W._uCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 8)), U_PLANE = W._uPl || (W._uPl = new THREE.PlaneGeometry(1, 1));
+    const woodMn = kitParts('kit_crate')[0].mn;
+    const piece = (shape, m4, color, bio) => batch.add('pc_' + shape + (bio || ''), shape === 'cyl' ? U_CYL : shape === 'plane' ? U_PLANE : U_BOX, kitMatB(woodMn, bio), m4, color);
     const nat = (name, x, z, s, col) => {
       const y = W.heightAt(x, z) - 0.05 * s, ry = rnd() * 6.28;
       natParts(name).forEach((p, i) => batch.add('nat_' + name + i, p.geo, natMat(p.mn), place(x, y, z, ry, s), new THREE.Color(1, 1, 1).multiplyScalar(0.85 + rnd() * 0.3)));
@@ -1584,7 +1622,7 @@
     };
     const x0 = ci * CHK, z0 = cj * CHK, inter = [];
     // points of interest whose centre lies in this chunk
-    for (const p of W.poisNear(x0 + CHK / 2, z0 + CHK / 2, CHK)) if (!p.vale && p.x >= x0 && p.x < x0 + CHK && p.z >= z0 && p.z < z0 + CHK) buildPOI(p, (n, x, z, s, col, bio, tint) => kit(n, x, z, s, col, bio, tint), cols, inter);
+    for (const p of W.poisNear(x0 + CHK / 2, z0 + CHK / 2, CHK)) if (!p.vale && p.x >= x0 && p.x < x0 + CHK && p.z >= z0 && p.z < z0 + CHK) buildPOI(p, (n, x, z, s, col, bio, tint) => kit(n, x, z, s, col, bio, tint), cols, inter, piece);
     // ore veins: a boulder studded with glowing crystals in the ore's colour (own RNG, so the scatter below is unchanged)
     const veinGroups = [];
     { const vr = GW.rand(((ci * 3571 + cj * 92821) >>> 0) % 2147483646 + 7), F = GW.Forge;
