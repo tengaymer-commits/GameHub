@@ -13,6 +13,8 @@
   // the hand-made Vale is laid out at VS× its original spacing (structures keep their size): more room to learn the basics
   const VS = 4.4;    // site spacing
   const VSC = 2.2;
+  // trees at their true size beside a 1.9 m knight: oaks 9-14 m, pines 10-15 m (were 5-9 m), seen from the shoulder
+  const TREE_K = 1.55, TREE_RE = /kit_(oak|pine|deadtree)/;
   const BS = 1.6, KS = BS * 1.4;   // KS: Greymoss Keep, a little grander than the other buildings    // enterable buildings (keeps, chapels, towers) at a believable size next to the hero; colliders and floors follow   // the densely hand-scattered heart of the Vale (beyond it the streamed countryside takes over)
   const L = {
     start: { x: 0.0, z: 343.2 },
@@ -1070,6 +1072,7 @@
     return g;
   }
   function kitTree(name, x, z, s) {
+    if (TREE_RE.test(name)) s *= TREE_K;
     if (!_kitBatch) return;
     const y = W.heightAt(x, z) - 0.05, ry = _kitRnd() * 6.28;
     kitParts(name).forEach((p, i) => _kitBatch.add('kit_' + name + i, p.geo, kitMat(p.mn), _kitPlace(x, y, z, ry, s), new THREE.Color(1, 1, 1).multiplyScalar(0.82 + _kitRnd() * 0.3)));
@@ -1565,6 +1568,7 @@
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const place = (x, y, z, ry, s) => { q.setFromAxisAngle(up, ry); m4.compose(v3.set(x, y, z), q, s3.set(s, s, s)); return m4; };
     const kit = (name, x, z, s, col, bio, tint) => {
+      if (TREE_RE.test(name)) s *= TREE_K;
       const y = W.heightAt(x, z) - 0.05, ry = rnd() * 6.28;
       kitParts(name).forEach((p, i) => batch.add(name + i + bio, p.geo, kitMatB(p.mn, bio), place(x, y, z, ry, s), tint || new THREE.Color(1, 1, 1).multiplyScalar(0.82 + rnd() * 0.3)));
       if (col) cols.push(W.addCollider(x, z, col * s, 'tree'));
@@ -2119,10 +2123,10 @@
     g.setIndex(idx);
     const push = Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0));
     const m = new THREE.ShaderMaterial({
-      uniforms: Object.assign({ uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
+      uniforms: Object.assign({ uWorldGrass: { value: 0 }, uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
       side: THREE.DoubleSide,
       vertexShader: `attribute vec3 aOff; attribute vec2 aV;
-        uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+        uniform float uWorldGrass; uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
         varying vec3 vW; varying vec3 vCol; varying float vT; varying float vSpeck; varying float vAc; varying vec2 vGl;
         float gh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -2180,6 +2184,12 @@
           bool speck = uTurf > 1.5 && vis * edgeF > 0.5 && fract(sd * 97.13) < uFlowers * uFlowerK * (0.045 + 0.17 * smoothstep(0.5, 0.85, vn(wp * 0.18 + 21.0)));
           float L2 = speck ? uLineW * 11.5 * uSpeckK : lenPx;
           float wpx = speck ? uLineW * 3.9 * uSpeckK : uLineW;
+          if (uWorldGrass > 0.5) {   // third person: real-sized blades (about half a metre) standing up from the ground, dandelions to match
+            vec2 upv = (cu.xy / cu.w - cr.xy / cr.w) / uPx; float ppm = length(upv) / 0.5;
+            if (length(upv) > 0.01) dir = normalize(mix(normalize(upv), dir, 0.3 + 0.4 * flatK));
+            L2 = speck ? 0.16 * ppm : (lenPx / max(uLen, 1.0)) * 0.5 * ppm;
+            wpx = speck ? 0.06 * ppm : clamp(0.012 * ppm, 0.6, 5.0) * uLineW;
+          }
           if (speck) dir = vec2(0.0, 1.0);
           vec4 cp = cr;
           float sx = aV.x, st = t;
