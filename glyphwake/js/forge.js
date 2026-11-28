@@ -166,7 +166,7 @@
     this.orbit.frustumCulled = false; sc.add(this.orbit);
     // backdrop: anvil glow floor
     const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 32).rotateX(-Math.PI / 2), GW.mat({ id: ID.GROUND, color: 0x3a2a20 }));
-    floor.position.y = -2.0; sc.add(floor);
+    floor.position.y = -2.0; sc.add(floor); this.floorM = floor;
     this.lights = [
       { p: new THREE.Vector4(2.5, 1.5, 3, 12), c: new THREE.Color(1.0, 0.55, 0.25).multiplyScalar(1.4) },
       { p: new THREE.Vector4(-3, 3, -1, 12), c: new THREE.Color(0.35, 0.45, 0.8) },
@@ -174,6 +174,55 @@
     ];
     this.runes = []; this.metal = 'iron';
   }
+  // ---- armour pieces for the preview: shaped so the source-style bands read (rings round helms, stripes down limbs) ----
+  const PM = new THREE.MeshBasicMaterial();
+  const LA = (pts, seg) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), seg || 28);
+  const add = (g, geo, x, y, z, rx, ry, rz, sx, sy, sz) => { const m = new THREE.Mesh(geo, PM); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) m.scale.set(sx, sy || sx, sz || sx); g.add(m); return m; };
+  function buildPiece(slot, key) {
+    const g = new THREE.Group();
+    if (slot === 'helm') {
+      if (key === 'coif' || key === 'circlet') { add(g, LA([[0, 1.55], [0.45, 1.5], [0.78, 1.25], [0.9, 0.85], [0.92, 0.3], [0.88, -0.1]])); add(g, LA([[0.86, -0.05], [1.2, -0.6], [1.7, -1.3], [1.85, -1.45]]));
+        if (key === 'circlet') add(g, new THREE.TorusGeometry(0.93, 0.07, 8, 32), 0, 0.45, 0, Math.PI / 2); }
+      else if (key === 'hood') { add(g, new THREE.ConeGeometry(0.95, 2.4, 28, 8, true), 0, 0.9, -0.2, -0.3); add(g, LA([[0.85, -0.2], [1.3, -0.8], [1.6, -1.2]])); }
+      else { const top = key === 'greathelm' ? 1.35 : 1.15; add(g, LA([[0, top], [0.5, top - 0.03], [0.85, top - 0.2], [0.98, top - 0.55], [1.0, 0], [0.97, -0.7], [0.88, -0.95]]));
+        if (key === 'sallet') add(g, new THREE.ConeGeometry(1.05, 0.9, 28, 3, true), 0, -0.4, -0.35, -0.5);
+        add(g, new THREE.BoxGeometry(1.4, 0.12, 0.2), 0, 0.25, 0.95);
+        if (key === 'horned') for (const sx of [1, -1]) add(g, new THREE.ConeGeometry(0.25, 1.4, 12, 4), sx * 1.05, 1.0, 0, 0, 0, -sx * 0.9); }
+    } else if (slot === 'shoulders') {
+      for (const sx of [1, -1]) { const cap = new THREE.SphereGeometry(0.9, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.55); add(g, cap, sx * 1.15, 0.3, 0, 0, 0, sx * 0.35, 1.1, 0.85, 1.0);
+        for (let k = 1; k <= 3; k++) add(g, new THREE.CylinderGeometry(0.92 - k * 0.04, 0.98 - k * 0.04, 0.22, 28, 1, true), sx * (1.15 + k * 0.08), 0.15 - k * 0.27, 0, 0, 0, sx * 0.35);
+        if (key === 'bonespaulders') add(g, new THREE.ConeGeometry(0.16, 0.9, 10), sx * 1.15, 1.2, 0, 0, 0, -sx * 0.4); }
+    } else if (slot === 'chest') {
+      const skirt = key === 'hauberk' || key === 'mithrilmail' ? -2.1 : key === 'leather' ? -1.3 : -1.6;
+      add(g, LA([[0.55, 1.7], [1.05, 1.55], [1.25, 1.1], [1.2, 0.3], [1.0, -0.4], [1.05, -0.9], [1.15, skirt]]), 0, 0, 0, 0, 0, 0, 1, 1, 0.72);
+      for (const sx of [1, -1]) add(g, new THREE.CylinderGeometry(0.34, 0.4, 0.9, 20, 3, true), sx * 1.25, 1.15, 0, 0, 0, sx * 0.6);
+    } else if (slot === 'gloves') {
+      for (const sx of [1, -1]) { const h = new THREE.Group(); h.position.x = sx * 0.85; h.rotation.z = sx * 0.12; g.add(h);
+        add(h, LA([[0.42, 1.4], [0.46, 0.9], [0.4, 0.3], [0.34, 0.0]], 24));
+        add(h, new THREE.BoxGeometry(0.7, 0.75, 0.32, 3, 4, 2), 0, -0.4, 0);
+        for (let f = 0; f < 4; f++) add(h, new THREE.CylinderGeometry(0.075, 0.08, 0.55, 10, 3), -0.25 + f * 0.165, -1.05, 0);
+        add(h, new THREE.CylinderGeometry(0.08, 0.09, 0.45, 10, 3), sx * 0.42, -0.45, 0.05, 0, 0, sx * 0.8); }
+    } else if (slot === 'legs') {
+      add(g, LA([[0.95, 1.9], [1.05, 1.5], [1.1, 1.2]], 28), 0, 0, 0, 0, 0, 0, 1, 1, 0.7);
+      for (const sx of [1, -1]) { add(g, LA([[0.5, 1.3], [0.48, 0.6], [0.4, 0.0], [0.36, -0.15]], 22), sx * 0.52, 0, 0);
+        add(g, LA([[0.36, -0.2], [0.37, -0.8], [0.3, -1.5], [0.27, -1.9]], 22), sx * 0.52, 0, 0);
+        if (key === 'greaves') add(g, new THREE.SphereGeometry(0.33, 18, 10), sx * 0.52, -0.12, 0.12); }
+    } else if (slot === 'boots') {
+      for (const sx of [1, -1]) { add(g, LA([[0.36, 1.1], [0.37, 0.5], [0.4, -0.2]], 22), sx * 0.6, 0, 0);
+        const foot = new THREE.BoxGeometry(0.62, 0.45, 1.5, 3, 2, 6); if (key === 'sabatons') { const p = foot.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0.4) p.setX(i, p.getX(i) * (1 - (p.getZ(i) - 0.4) * 0.8)); foot.computeVertexNormals(); }
+        add(g, foot, sx * 0.6, -0.42, 0.45); }
+    } else if (slot === 'cloak') {
+      const c = new THREE.CylinderGeometry(0.9, 1.7, 3.4, 32, 10, true, Math.PI * 0.6, Math.PI * 0.8); const p = c.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) + Math.sin(p.getX(i) * 4) * 0.12 * (1.7 - y) / 3.4); } c.computeVertexNormals(); add(g, c, 0, 0, 0);
+      add(g, new THREE.TorusGeometry(0.85, 0.12, 8, 24, Math.PI), 0, 1.7, 0, Math.PI / 2, 0, Math.PI);
+    }
+    return g;
+  }
+  View.prototype.setPiece = function (slot, key) {
+    if (this.piece) { this.scene.remove(this.piece); this.piece = null; }
+    this.mode = slot || 'weapon'; this.sword.visible = !slot;
+    if (slot && key && key !== 'none') { this.piece = buildPiece(slot, key); this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
+  };
   View.prototype.set = function (metal, runes) {
     this.metal = metal; this.runes = runes.filter(Boolean);
     const m = METALS[metal];
@@ -187,7 +236,8 @@
   View.prototype.update = function (dt, w, h, rect) {
     this.t += dt;
     if (!this.dragging) this.rotY += dt * 0.35;
-    this.sword.rotation.set(this.rotX, this.rotY, 0.35, 'XYZ');
+    this.sword.rotation.set(this.rotX, this.rotY, 0.35, 'XYZ'); if (this.piece) this.piece.rotation.set(this.rotX * 0.6, this.rotY, 0, 'XYZ');
+    this.floorM && (this.floorM.visible = false);
     this.cam.aspect = w / h; this.cam.fov = w < h ? 48 : 35; this.cam.updateProjectionMatrix();
     this.cam.position.set(0, 0.6, this.zoom); this.cam.lookAt(0, 0.6, 0);
     if (rect) this.cam.setViewOffset(w, h, w / 2 - rect.cx, h / 2 - rect.cy, w, h); else this.cam.clearViewOffset();
@@ -232,8 +282,70 @@
     return { cx: side.left / 2, cy: (top + H - 26) / 2 };
   };
 
+  const K = () => GW.Knight;
+  let asel = null;
+  function armorPanel(slot) {
+    const P = G.player, Kn = K(), key = P.gear[slot], it = Kn.GEAR[slot][key], none = key === 'none', f = none ? null : Kn.pieceForge(P, key);
+    const hex = c => '#' + c.toString(16).padStart(6, '0');
+    document.getElementById('f-name').textContent = 'CRAFT · ' + (none ? it.name : Kn.pieceName(P, key));
+    // runes into the piece
+    const rr = document.getElementById('f-runes'); rr.innerHTML = '';
+    Object.keys(RUNES).forEach(k => { const Rn = RUNES[k], n = P.inv.runes[k] || 0, ar = Kn.ARMOR_RUNE[k];
+      const b = document.createElement('button'); b.className = 'chip rune' + (n && f && f.runes.length ? '' : ' off');
+      b.innerHTML = `<span style="color:${hex(Rn.color)}">${Rn.g}</span>` + (n ? `<span class="n">${n}</span>` : '');
+      b.onclick = () => { if (!f || !f.runes.length) { G.ui.toast(none ? 'Wear a piece first' : 'This piece takes no runes', 1.4); return; } if (!n) { G.ui.toast('You have no ' + Rn.name + ' rune yet', 1.2); return; }
+        const i = f.runes.indexOf(null); if (i < 0) { G.ui.toast('All slots are full: tap a slot to free it', 1.4); return; }
+        f.runes[i] = k; P.inv.runes[k]--; GWAudio.sfx('socket'); P.recalc(); G.save(); F.render(); };
+      tip(b, Rn.name + ' rune in armour\n' + (ar ? ar[0] : '') + '\nowned: ' + n); rr.appendChild(b); });
+    // metals
+    const mm = document.getElementById('f-metals'); mm.innerHTML = '';
+    if (!f || !Kn.forgeable(it)) { const d = document.createElement('span'); d.className = 'chip off'; d.textContent = none ? 'nothing worn' : 'leather and cloth take no metal'; mm.appendChild(d); }
+    else { if (!asel || asel.key !== key) asel = { key, m: f.metal };
+      Object.keys(METALS).forEach(k => { const M = METALS[k]; if (M.legendary) return; const n = k === 'iron' ? '∞' : (P.inv.ingots[k] || 0), owned = k === 'iron' || n >= 2 || k === f.metal;
+        const b = document.createElement('button'); b.className = 'chip' + (k === asel.m ? ' sel' : '') + (owned ? '' : ' off');
+        b.innerHTML = `<span style="color:${hex(M.color)}">${M.glyph}</span> ${k === f.metal ? 'as forged' : M.name}` + (k !== f.metal && k !== 'iron' ? `<span class="n">${n}</span>` : '');
+        b.onclick = () => { asel.m = k; GWAudio.sfx('ui'); F.render(); };
+        const tr = Kn.METAL_TRAIT[k]; tip(b, M.name + ' armour\nprotection ×' + Kn.METAL_ARMOR(k).toFixed(2) + (tr ? '\n◈ ' + tr[0] + ': ' + tr[1] : '')); mm.appendChild(b); }); }
+    // the pieces you own for this slot
+    const fa = document.getElementById('f-arms'); fa.innerHTML = '';
+    for (const k of Object.keys(Kn.GEAR[slot])) { if (k !== 'none' && !P.inv.armor[k]) continue; const g2 = Kn.GEAR[slot][k];
+      const b = document.createElement('button'); b.className = 'chip' + (k === key ? ' sel' : ''); b.innerHTML = `<span style="color:${hex(g2.color || 0x6b7385)}">${Kn.pattern(g2.set)}</span> ${k === 'none' ? g2.name : Kn.pieceName(P, k)}`;
+      b.onclick = () => { P.gear[slot] = k; Kn.dress(P); P.recalc(); GWAudio.sfx('block'); G.save(); F.render(); }; fa.appendChild(b); }
+    // sockets
+    const ss = document.getElementById('f-slots'); ss.innerHTML = '';
+    (f ? f.runes : []).forEach((r, i) => { const d = document.createElement('div'); d.className = 'slot' + (r ? ' full' : '');
+      if (r) { d.textContent = RUNES[r].g; d.style.color = hex(RUNES[r].color); d.style.borderColor = d.style.color; } else d.textContent = '+';
+      d.onclick = () => { if (!r) return; P.inv.runes[r] = (P.inv.runes[r] || 0) + 1; f.runes[i] = null; GWAudio.sfx('ui'); P.recalc(); G.save(); F.render(); };
+      if (r) tip(d, RUNES[r].name + ': ' + (Kn.ARMOR_RUNE[r] || [''])[0] + '\ntap: take out'); ss.appendChild(d); });
+    // stats, as forged and as it would be in the chosen metal
+    const lines = [];
+    if (none) lines.push(it.desc);
+    else { const now = Kn.pieceStats(P, key), want = asel && f.metal !== asel.m ? (() => { const o = f.metal; f.metal = asel.m; const s2 = Kn.pieceStats(P, key); f.metal = o; return s2; })() : null;
+      lines.push(`Metal: <b>${f.metal ? METALS[f.metal].name : '—'}</b>   tier ${it.tier}`);
+      lines.push(`Armour: <b>${now.armor}</b>` + (want ? (want.armor > now.armor ? ` <span style="color:#7fcf6a">▲${(want.armor - now.armor).toFixed(1)}</span>` : ` <span style="color:#e0484a">▼${(now.armor - want.armor).toFixed(1)}</span>`) : ''));
+      if (now.hp) lines.push('Health +' + now.hp); if (now.crit) lines.push('Critical +' + Math.round(now.crit * 100) + '%'); if (now.move) lines.push('Move speed ' + (now.move > 0 ? '+' : '') + Math.round(now.move * 100) + '%');
+      if (now.stam) lines.push('Stamina regen +' + Math.round(now.stam * 100) + '%'); if (now.focus) lines.push('Focus regen +' + Math.round(now.focus * 100) + '%'); if (now.ward) lines.push('Damage taken -' + Math.round(now.ward * 100) + '%');
+      const tr = f.metal && Kn.METAL_TRAIT[f.metal]; if (tr) lines.push(`<span style="color:#ffd88a">◈ ${tr[0]}</span> <span style="color:#b8b0a0">${tr[1]}</span>`);
+      for (const r of f.runes) if (r) lines.push(`<span style="color:${hex(RUNES[r].color)}">${RUNES[r].g}</span> ${Kn.ARMOR_RUNE[r][0]}`);
+      lines.push(`<span style="color:#8a90a0">${it.desc}</span>`);
+      lines.push(`Sockets: ${f.runes.filter(Boolean).length} / ${f.runes.length}`); }
+    document.getElementById('f-stats').innerHTML = lines.join('\n');
+    const tb = document.getElementById('f-temper'), can = f && asel && asel.m !== f.metal && (asel.m === 'iron' || (P.inv.ingots[asel.m] || 0) >= 2) && (P.inv.shards || 0) >= 30;
+    tb.disabled = !can; tb.textContent = f && Kn.forgeable(it) ? (asel && asel.m !== f.metal ? 'Reforge in ' + METALS[asel.m].name : 'Pick a metal to reforge') : 'Nothing to reforge';
+  }
+  F.armorTemper = function () { const P = G.player, Kn = K(), slot = F.tab, key = P.gear[slot]; if (!asel || key === 'none') return false; const f = Kn.pieceForge(P, key);
+    if (asel.m === f.metal || (P.inv.shards || 0) < 30) return false; if (asel.m !== 'iron') { if ((P.inv.ingots[asel.m] || 0) < 2) return false; P.inv.ingots[asel.m] -= 2; }
+    P.inv.shards -= 30; f.metal = asel.m; Kn.dress(P); P.recalc(); G.save(); return true; };
   F.render = function () {
-    const P = G.player, w = P.weapon;
+    const T = F.tab || 'weapon', P = G.player;
+    document.querySelectorAll('#f-tabs .bt').forEach(b => b.classList.toggle('on', b.dataset.t === T));
+    document.getElementById('f-up').style.display = T === 'weapon' ? '' : 'none';
+    document.getElementById('f-msec').textContent = T === 'weapon' ? 'Blade metal: 1 ingot to reforge' : 'Metal of the armour: 2 ingots + 30 ◈ to reforge';
+    document.getElementById('f-asec').textContent = T === 'weapon' ? 'On the anvil' : K().SLOT_NAME[T] + ' you own (tap to wear)';
+    if (view) view.setPiece(T === 'weapon' ? null : T, T === 'weapon' ? null : G.player.gear[T]);
+    if (T !== 'weapon') armorPanel(T);
+    else {
+    const w = P.weapon; document.getElementById('f-temper').textContent = 'Temper blade';
     document.getElementById('f-name').textContent = (GW.Arms.cur(P).name + ' · ') + F.weaponName({ metal: sel, runes: w.runes, up: w.up, cls: w.cls });
     // runes
     const rr = document.getElementById('f-runes'); rr.innerHTML = '';
@@ -303,6 +415,7 @@
     const ub = document.getElementById('f-up'); if (ub) { const c = F.upCost(w), ok = F.canUpgrade(P, w), g = P.inv.ingots;
       ub.disabled = !ok;
       ub.innerHTML = !c ? 'Fully upgraded (+5)' : `Upgrade to +${(w.up || 0) + 1}<br><small>${g.iron || 0}/${c.iron} iron ingots · ${P.inv.shards || 0}/${c.shards} ◈${c.steel ? ` · ${g.steel || 0}/${c.steel} steel` : ''}${(w.up || 0) + 1 === 3 ? ' · opens a 4th socket' : ''}</small>`; }
+    }
     // smelting
     const sm = document.getElementById('f-smelt'); if (sm) { sm.innerHTML = '';
       const ores = P.inv.ores || {}, hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -319,7 +432,7 @@
     // armour: crafted at the anvil from ingots, hides and shards
     const ar2 = document.getElementById('f-armor'); if (ar2) { ar2.innerHTML = '';
       const K = GW.Knight, hex = c => '#' + c.toString(16).padStart(6, '0'), have = k => k === 'shards' ? (P.inv.shards || 0) : k === 'hide' ? ((P.inv.ores || {}).hide || 0) : ((P.inv.ingots || {})[k] || 0);
-      for (const k in K.RECIPES) { const sl = K.SLOTS.find(q => K.GEAR[q][k]), it = K.GEAR[sl][k], rc = K.RECIPES[k], owned = !!P.inv.armor[k], ok = !owned && Object.entries(rc).every(([m, n]) => have(m) >= n);
+      for (const k in K.RECIPES) { const sl = K.SLOTS.find(q => K.GEAR[q][k]); if (F.tab && F.tab !== 'weapon' && sl !== F.tab) continue; const it = K.GEAR[sl][k], rc = K.RECIPES[k], owned = !!P.inv.armor[k], ok = !owned && Object.entries(rc).every(([m, n]) => have(m) >= n);
         const need = Object.entries(rc).map(([m, n]) => { const g = m === 'shards' ? '◈' : m === 'hide' ? '≈' : METALS[m].glyph, c = m === 'shards' ? 0x9fd8ff : m === 'hide' ? 0x9a7a5a : METALS[m].color; return `<span style="color:${hex(c)}">${g}</span>${have(m)}/${n}`; }).join(' ');
         const b = document.createElement('button'); b.className = 'chip smelt' + (ok ? '' : ' off') + (owned ? ' sel' : '');
         b.innerHTML = owned ? `<span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name} ✓` : `${need} → <span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name}`;
@@ -337,12 +450,16 @@
 
   UIF.init = function () {
     document.getElementById('f-close').onclick = () => UIF.close();
+    { const head = document.querySelector('#forge .f-head'), tabs = document.createElement('div'); tabs.id = 'f-tabs';
+      tabs.innerHTML = ['weapon'].concat(GW.Knight.SLOTS).map(t => `<button class="bt" data-t="${t}">${t === 'weapon' ? 'Weapon' : GW.Knight.SLOT_NAME[t]}</button>`).join('');
+      head.after(tabs); tabs.querySelectorAll('.bt').forEach(b => { b.onclick = () => { F.tab = b.dataset.t; GWAudio.sfx('ui'); F.render(); }; }); }
     document.getElementById('f-up').onclick = () => {
       const P = G.player; if (!F.upgrade(P, P.weapon)) return;
       GWAudio.sfx('anvil'); setTimeout(() => GWAudio.sfx('anvil'), 160); setTimeout(() => GWAudio.sfx('level'), 380);
       G.ui.toast(F.weaponName(P.weapon), 2.2); G.flashWhite = 0.4; G.save(); F.render();
     };
     document.getElementById('f-temper').onclick = () => {
+      if (F.tab && F.tab !== 'weapon') { if (F.armorTemper()) { GWAudio.sfx('anvil'); setTimeout(() => GWAudio.sfx('anvil'), 180); setTimeout(() => GWAudio.sfx('socket'), 420); G.flashWhite = 0.5; G.ui.toast(GW.Knight.pieceName(G.player, G.player.gear[F.tab]), 2); F.render(); } return; }
       const P = G.player, w = P.weapon;
       if (sel === w.metal) return;
       if (sel !== 'iron') { if (!(P.inv.ingots[sel] > 0)) return; P.inv.ingots[sel]--; }

@@ -791,7 +791,7 @@
           P.weapon = d.weapon; P.inv = d.inv; if (P.inv.kindling === undefined) P.inv.kindling = 3;
           (d.fires || []).forEach(f => makeFire(f.x, f.z, f.left, true));
           P.inv.armor = P.inv.armor || { greathelm: 1, knightplate: 1, crimson: 1 }; P.cd = {};
-          P.gear = Object.assign({}, GW.Knight.DEFAULT, d.gear || {}); GW.Knight.dress(P);
+          P.gear = Object.assign({}, GW.Knight.DEFAULT, d.gear || {}); P.inv.armor = Object.assign({}, GW.Knight.STARTER, P.inv.armor || {}); GW.Knight.dress(P);
           if (d.tod !== undefined) G.tod = d.tod;
           G.castleLooted = !!d.castleLooted; G.items = d.items || {};
           G.stage = Math.max(0, Math.min(QUESTS.length - 1, d.stage | 0)); G.counters = d.counters || {}; G.respawn = d.respawn; G.bossDead = d.bossDead;
@@ -1213,6 +1213,15 @@
       }
     }
     dmg = Math.round(dmg * (1 - P.ws.ward) * (1 - (P.gs ? P.gs.reduce : 0)) * (GW.Skills.r(P, 'w_hardy') ? 0.92 : 1)); P.lastHurtT = G.t;
+    { const fl = (P.gs && P.gs.flags) || {}, src = o.src;   // armour traits and runes
+      if (fl.undeadRes && src && src.T && src.T.kind === 'undead') dmg = Math.round(dmg * (1 - Math.min(0.4, fl.undeadRes)));
+      if (src && src.alive && src.status && !o.dot) {
+        if (fl.thornBurn) { src.status.burn = Math.max(src.status.burn || 0, 2); src.status.burnD = Math.max(src.status.burnD || 0, 4 + P.level); }
+        if (fl.thornChill) src.status.slow = Math.max(src.status.slow || 0, 1.5);
+        if (fl.thornPoison) { src.status.poison = Math.max(src.status.poison || 0, 3); src.status.poisonD = Math.max(src.status.poisonD || 0, 3 + P.level * 0.6); }
+        if (fl.thornStorm && Math.random() < fl.thornStorm) { G.hitEnemy(src, 8 + P.level * 2, { from: P.pos }); G.parts.spark.burst(src.pos.x, src.pos.y + 1, src.pos.z, 14, 4, 0xc08aff, 0.5, 1, 0); } }
+      if (fl.thirstHit && G.t - (P._thirstT || -9) > 1) { P._thirstT = G.t; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * fl.thirstHit); }
+      G._resK = fl; }
     P.hp -= dmg; P.hurtT = 0.35; G.hurtFx = Math.min(1, G.hurtFx + 0.6);
     UI.float(String(dmg), P.pos, { color: '#ff5050', size: 15, y: 2.4 });
     GWAudio.sfx('hurt'); G.shake(o.heavy ? 0.6 : 0.3); G.hitstop = 0.06;
@@ -1970,7 +1979,8 @@
       v.update(dt, window.innerWidth, window.innerHeight, GW.Forge.freeRect());
       GW.LU.uFog.value = 0;
       GW.LU.uAmb.value.setRGB(0.07, 0.07, 0.09);
-      G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
+      if (GW.SrcView) GW.SrcView.render(G.R.r, v.scene, v.cam, v.piece || v.sword, { freq: 4.6 * 9.5 / v.zoom, tint: G.flashWhite > 0 ? new THREE.Color(1, 1, 1).multiplyScalar(1 + G.flashWhite) : null });
+      else G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
       G.flashWhite = Math.max(0, G.flashWhite - dt * 2);
       GW.LU.uFog.value = 0.012; GW.LU.uAmb.value.setRGB(0.17, 0.2, 0.26);
       return;

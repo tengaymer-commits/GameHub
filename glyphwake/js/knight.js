@@ -22,6 +22,31 @@
       mithrilmail: { name: 'Mithril Mail', set: ID.MAIL, color: 0xd8f0f0, armor: 6, move: 0.04, look: 'hauberk', crafted: true, desc: 'Rings of mithril, light as linen. +4% move speed.' },
       blackplate: { name: 'Blacksteel Harness', set: ID.PLATE, color: 0x4a4a6a, armor: 9, hp: 20, move: -0.05, look: 'knightplate', crafted: true, desc: 'Plate quenched in duskglass. +20 health, -5% move speed.' },
     },
+    shoulders: {
+      none: { name: 'Bare shoulders', set: ID.CLOTH, color: 0, armor: 0, desc: 'Nothing over the shoulders.' },
+      pads: { name: 'Leather Shoulder Pads', set: ID.LEATHER, color: 0x6a4a2e, armor: 1, stam: 0.05, desc: 'Boiled leather over the shoulders. +5% stamina regen.' },
+      mantle: { name: 'Mail Mantle', set: ID.MAIL, color: 0xb0b4c0, armor: 2, hp: 5, desc: 'A short cape of rings. +5 health.' },
+      pauldrons: { name: 'Plate Pauldrons', set: ID.PLATE, color: 0xb0b6c2, armor: 3, desc: 'Layered lames over the shoulders.' },
+      bonespaulders: { name: 'Bone Spaulders', set: ID.BONEPLATE, color: 0xd8d0b8, armor: 3, crit: 0.02, desc: 'Shaped from great ribs. +2% crit.' },
+    },
+    gloves: {
+      none: { name: 'Bare hands', set: ID.BODY, color: 0, armor: 0, desc: 'Nothing on your hands.' },
+      wraps: { name: 'Leather Wraps', set: ID.LEATHER, color: 0x5a3c24, armor: 1, crit: 0.02, desc: 'Grip-wrapped hands. +2% crit.' },
+      mitts: { name: 'Mail Mitts', set: ID.MAIL, color: 0xb0b4c0, armor: 1, hp: 5, desc: 'Ringed mittens. +5 health.' },
+      gauntlets: { name: 'Plate Gauntlets', set: ID.PLATE, color: 0xb0b6c2, armor: 2, desc: 'Articulated steel fingers.' },
+    },
+    legs: {
+      none: { name: 'Breeches', set: ID.CLOTH, color: 0, armor: 0, desc: 'Plain wool breeches.' },
+      trousers: { name: 'Leather Trousers', set: ID.LEATHER, color: 0x5a3c24, armor: 1, move: 0.03, desc: 'Light and supple. +3% move speed.' },
+      chausses: { name: 'Mail Chausses', set: ID.MAIL, color: 0xb0b4c0, armor: 2, hp: 5, desc: 'Ringed leggings. +5 health.' },
+      greaves: { name: 'Dark Greaves', set: ID.PLATE, color: 0x7a808c, armor: 3, move: -0.02, desc: 'Plate over shin and thigh. -2% move speed.' },
+    },
+    boots: {
+      none: { name: 'Bare feet', set: ID.BODY, color: 0, armor: 0, desc: 'Nothing on your feet.' },
+      shoes: { name: 'Leather Boots', set: ID.LEATHER, color: 0x4a3220, armor: 1, move: 0.02, desc: 'Worn travelling boots. +2% move speed.' },
+      mailboots: { name: 'Mail Boots', set: ID.MAIL, color: 0xb0b4c0, armor: 1, stam: 0.05, desc: 'Mail over leather. +5% stamina regen.' },
+      sabatons: { name: 'Plate Sabatons', set: ID.PLATE, color: 0xb0b6c2, armor: 2, desc: 'Pointed steel shoes.' },
+    },
     cloak: {
       crimson: { name: 'Shadow Cloak', set: ID.CLOTH, color: 0x3c414c, armor: 0, desc: 'A knight\'s cloak, wool-heavy, dark as the vale.' },
       night: { name: 'Nightweave Mantle', set: ID.SILK, color: 0x30307a, armor: 0, focus: 0.25, desc: 'Woven at dusk. +25% focus regen.' },
@@ -31,7 +56,7 @@
     },
   };
   // tiers for drops: 0 = what you start with (never dropped), 1 common, 2 fine, 3 rare; boss: only that foe gives it
-  const TIERS = { furcloak: 1, circlet: 3, mithrilmail: 3, blackplate: 4, greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
+  const TIERS = { pads: 1, wraps: 0, trousers: 1, shoes: 0, mantle: 2, mitts: 1, chausses: 2, mailboots: 1, pauldrons: 2, gauntlets: 2, greaves: 2, sabatons: 2, bonespaulders: 3, furcloak: 1, circlet: 3, mithrilmail: 3, blackplate: 4, greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
   for (const sl in K.GEAR) for (const k in K.GEAR[sl]) K.GEAR[sl][k].tier = TIERS[k] !== undefined ? TIERS[k] : 3;
   K.GEAR.helm.horned.boss = 'the Mire Warden';
   K.dropArmor = (maxT, owned) => Object.keys(K.GEAR).flatMap(sl => Object.keys(K.GEAR[sl]).filter(k => { const g = K.GEAR[sl][k]; return g.tier >= 1 && g.tier <= maxT && !g.boss && !g.crafted && !(owned && owned[k]); }));
@@ -40,16 +65,49 @@
     hood: { hide: 3, shards: 30 }, leather: { hide: 5, shards: 50 }, furcloak: { hide: 6, shards: 60 },
     coif: { iron: 3, shards: 60 }, hauberk: { iron: 4, steel: 1, shards: 120 }, sallet: { steel: 2, shards: 100 },
     scale: { hide: 4, bogiron: 2, shards: 200 }, night: { duskglass: 2, hide: 3, shards: 220 }, ember: { emberite: 2, hide: 3, shards: 200 },
+    pads: { hide: 3, shards: 30 }, trousers: { hide: 4, shards: 40 }, mitts: { iron: 2, shards: 40 }, mailboots: { iron: 2, shards: 40 },
+    mantle: { iron: 3, shards: 70 }, chausses: { iron: 3, shards: 70 }, pauldrons: { steel: 2, shards: 110 }, gauntlets: { steel: 1, iron: 1, shards: 90 },
+    greaves: { steel: 2, shards: 110 }, sabatons: { steel: 1, iron: 1, shards: 90 },
     circlet: { electrum: 2, shards: 240 }, mithrilmail: { mithril: 3, shards: 300 }, blackplate: { blacksteel: 4, steel: 2, shards: 420 },
   };
-  K.SLOTS = ['helm', 'chest', 'cloak'];
-  K.DEFAULT = { helm: 'greathelm', chest: 'knightplate', cloak: 'crimson' };
+  K.SLOTS = ['helm', 'shoulders', 'chest', 'gloves', 'legs', 'boots', 'cloak'];
+  K.SLOT_NAME = { helm: 'Helm', shoulders: 'Shoulders', chest: 'Chest', gloves: 'Gloves', legs: 'Legs', boots: 'Boots', cloak: 'Cloak' };
+  K.DEFAULT = { helm: 'greathelm', shoulders: 'none', chest: 'knightplate', gloves: 'wraps', legs: 'none', boots: 'shoes', cloak: 'crimson' };
+  K.STARTER = { greathelm: 1, knightplate: 1, crimson: 1, wraps: 1, shoes: 1 };
+  // ---- forging armour: each piece of plate, mail or bone takes a metal (armour and a trait); every piece takes runes ----
+  K.forgeable = it => it && (it.set === ID.PLATE || it.set === ID.MAIL || it.set === ID.BONEPLATE || it.set === ID.SCALE);
+  K.socketsFor = it => !it || it.armor === 0 && !it.hp ? 0 : it.set === ID.PLATE || it.set === ID.BONEPLATE ? 2 : 1;
+  K.pieceForge = function (P, key) { const F = (P.inv.aforge = P.inv.aforge || {}); const it = K.item(key); return F[key] || (F[key] = { metal: K.forgeable(it) ? 'iron' : null, runes: new Array(K.socketsFor(it)).fill(null) }); };
+  K.item = key => { for (const sl in K.GEAR) if (K.GEAR[sl][key]) return K.GEAR[sl][key]; return null; };
+  K.slotOf = key => K.SLOTS.find(sl => K.GEAR[sl][key]);
+  // the metal's bite turned into protection: heavier metals guard more
+  K.METAL_ARMOR = m => { const M = GW.Forge.METALS[m]; return M ? GW.clamp(1 + (M.dmg - 14) * 0.045, 0.9, 1.9) : 1; };
+  K.METAL_TRAIT = { steel: ['Tempered', 'armour +10%', { armorK: 0.1 }], silver: ['Hallowed', '-8% damage from undead', { undeadRes: 0.08 }], gold: ['Gilded', '+5% xp', { xp: 0.05 }],
+    bronze: ['Supple', '+3% move speed', { move: 0.03 }], emberite: ['Ashguard', 'burn on you lasts half as long', { burnRes: 0.5 }], rimesteel: ['Frostward', 'chill on you lasts half as long', { slowRes: 0.5 }],
+    bogiron: ['Mireward', 'poison on you lasts half as long', { poisonRes: 0.5 }], saltglass: ['Glassed', '+2% crit', { crit: 0.02 }], duskglass: ['Inked', '+8% focus regen', { focus: 0.08 }],
+    mithril: ['Featherlight', '+4% move speed', { move: 0.04 }], electrum: ['Bright', '+5 health, +3% xp', { hp: 5, xp: 0.03 }], blacksteel: ['Nightforged', 'armour +15%', { armorK: 0.15 }],
+    starfall: ['Starlit', '+3% crit, +5 health', { crit: 0.03, hp: 5 }] };
+  // runes in armour: guarding effects, and the elemental ones strike back at whoever hits you
+  K.ARMOR_RUNE = { vigor: ['+10 health', { hp: 10 }], ward: ['-3% damage taken', { ward: 0.03 }], keen: ['+2% crit', { crit: 0.02 }], swift: ['+3% move speed', { move: 0.03 }],
+    thirst: ['heal 2% of your health when hit (once a second)', { thirstHit: 0.02 }], ember: ['burns whoever strikes you', { thornBurn: 1 }], frost: ['chills whoever strikes you', { thornChill: 1 }],
+    venom: ['poisons whoever strikes you', { thornPoison: 1 }], storm: ['15% chance to arc lightning at whoever strikes you', { thornStorm: 0.15 }] };
+  K.pieceStats = function (P, key) {
+    const it = K.item(key), f = K.pieceForge(P, key), o = { armor: it.armor || 0, hp: it.hp || 0, crit: it.crit || 0, move: it.move || 0, stam: it.stam || 0, focus: it.focus || 0, xp: 0, ward: 0, armorK: 0 };
+    if (f.metal) { o.armor *= K.METAL_ARMOR(f.metal); const tr = K.METAL_TRAIT[f.metal]; if (tr) for (const k in tr[2]) o[k] = (o[k] || 0) + tr[2][k]; }
+    for (const r of f.runes) if (r && K.ARMOR_RUNE[r]) { const a = K.ARMOR_RUNE[r][1]; for (const k in a) o[k] = (o[k] || 0) + a[k]; }
+    o.armor = Math.round(o.armor * (1 + o.armorK) * 10) / 10; return o;
+  };
+  K.pieceName = function (P, key) { const it = K.item(key), f = K.pieceForge(P, key); if (!f.metal || f.metal === 'iron' || !K.forgeable(it)) return it.name; return GW.Forge.METALS[f.metal].name + ' ' + it.name.replace(/^(Iron|Plate|Mail|Dark|Knight's) /, ''); };
   K.pattern = function (set) { return { [ID.PLATE]: '=#H#', [ID.MAIL]: 'o0O8', [ID.LEATHER]: ';x%&', [ID.SCALE]: 'vVwW', [ID.SILK]: '~^*&', [ID.BONEPLATE]: '!|IX', [ID.CLOTH]: ':ox%' }[set] || '##'; };
 
-  K.stats = function (gear) {
-    const s = { armor: 0, hp: 0, crit: 0, move: 0, stam: 0, focus: 0 };
-    for (const slot of K.SLOTS) { const g = K.GEAR[slot][gear[slot]]; if (!g) continue; for (const k in s) s[k] += g[k] || 0; }
-    s.reduce = Math.min(0.5, s.armor * 0.025);
+  K.stats = function (gear, P) {
+    const s = { armor: 0, hp: 0, crit: 0, move: 0, stam: 0, focus: 0, xp: 0, ward: 0 }, fl = {};
+    for (const slot of K.SLOTS) { const key = gear[slot], g = K.GEAR[slot][key]; if (!g) continue;
+      const o = P ? K.pieceStats(P, key) : g; for (const k in s) s[k] += o[k] || 0;
+      if (P) for (const k of ['undeadRes', 'burnRes', 'slowRes', 'poisonRes', 'thirstHit', 'thornBurn', 'thornChill', 'thornPoison', 'thornStorm']) if (o[k]) fl[k] = (fl[k] || 0) + o[k]; }
+    s.armor = Math.round(s.armor * 10) / 10;
+    s.reduce = Math.min(0.6, s.armor * 0.02 + s.ward);   // seven pieces: each point of armour is worth a little less
+    s.flags = fl;
     return s;
   };
 
@@ -216,6 +274,39 @@
       P.cloak = mesh(holder, g, cm);
       P.attachments.push(rig.attach('Chest', holder, new THREE.Matrix4().makeTranslation(0, sh.y + 0.04, -0.08)));
     }
+    // ---- shoulders, gloves, legs, boots: shaped pieces fitted between the rig's bones, tinted by their forged metal ----
+    const pieceMat = key => { const it = K.item(key); if (!it || !it.armor && it.set === ID.BODY) return null; const f = (P.inv.aforge || {})[key], c = new THREE.Color(it.color);
+      if (f && f.metal && f.metal !== 'iron' && K.forgeable(it)) c.lerp(new THREE.Color(GW.Forge.METALS[f.metal].color), 0.65);
+      return M({ id: it.set, color: c.getHex(), rim: it.set === ID.PLATE ? 0.6 : 0.4, spec: it.set === ID.PLATE ? 1.6 : 0, fill: 0.06 }); };
+    const up = new THREE.Vector3(0, 1, 0);
+    const limb = (bA, bB, f0, f1, r0, r1, mat, attachTo) => { const A = rig.boneModel(bA), B = rig.boneModel(bB), d = B.clone().sub(A), L = d.length(); if (L < 1e-3) return;
+      const g = new THREE.CylinderGeometry(r1, r0, L * (f1 - f0), 10, 2, false); const m = new THREE.Mesh(g, mat); m.frustumCulled = false;
+      const mid = A.clone().addScaledVector(d, (f0 + f1) / 2), q = new THREE.Quaternion().setFromUnitVectors(up, d.normalize());
+      P.attachments.push(rig.attach(attachTo || bA, m, new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)))); return m; };
+    const blob = (bA, toward, geo, mat, off, attachTo) => { const A = rig.boneModel(bA), T = toward ? rig.boneModel(toward) : A.clone().add(up), d = T.clone().sub(A).normalize();
+      const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; const q = new THREE.Quaternion().setFromUnitVectors(up, d);
+      P.attachments.push(rig.attach(attachTo || bA, m, new THREE.Matrix4().compose(A.clone().addScaledVector(d, off || 0), q, new THREE.Vector3(1, 1, 1)))); return m; };
+    const shK = real.shoulders, gK = real.gloves, lK = real.legs, bK = real.boots;
+    { const mt = shK && shK !== 'none' ? pieceMat(shK) : null; if (mt) for (const sd of ['L', 'R']) {
+      const big = shK === 'pauldrons' || shK === 'bonespaulders', r = shK === 'pads' ? 0.085 : shK === 'mantle' ? 0.11 : 0.12;
+      const cap = new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); cap.scale(1.15, 0.85, 1.05);
+      blob('UpperArm.' + sd, 'LowerArm.' + sd, cap, mt, -0.02, 'UpperArm.' + sd).rotation.x += 0;
+      if (big) for (let k = 1; k <= 2; k++) { const lame = new THREE.CylinderGeometry(r * (1.02 - k * 0.08), r * (1.1 - k * 0.08), 0.035, 12, 1, true); limb('UpperArm.' + sd, 'LowerArm.' + sd, 0.04 + k * 0.09, 0.07 + k * 0.09, r * 0.95, r * 0.95, mt).geometry = lame; }
+      if (shK === 'bonespaulders') blob('UpperArm.' + sd, null, new THREE.ConeGeometry(0.03, 0.14, 6), mt, 0.1, 'UpperArm.' + sd); } }
+    { const mt = gK && gK !== 'none' ? pieceMat(gK) : null; if (mt) for (const sd of ['L', 'R']) {
+      const cuff = gK === 'gauntlets' ? 0.058 : 0.05;
+      limb('LowerArm.' + sd, 'Wrist.' + sd, gK === 'wraps' ? 0.55 : 0.4, 1.02, cuff * 0.85, cuff, mt);
+      const hand = new THREE.BoxGeometry(0.085, 0.1, 0.045); blob('Wrist.' + sd, 'Middle1.' + sd, hand, mt, 0.05, 'Wrist.' + sd); } }
+    { const mt = lK && lK !== 'none' ? pieceMat(lK) : null; if (mt) for (const sd of ['L', 'R']) {
+      limb('UpperLeg.' + sd, 'LowerLeg.' + sd, 0.05, 0.95, lK === 'trousers' ? 0.085 : 0.095, 0.08, mt);
+      limb('LowerLeg.' + sd, 'Foot.' + sd, 0.02, lK === 'greaves' ? 0.85 : 0.7, 0.066, 0.058, mt);
+      if (lK === 'greaves') blob('LowerLeg.' + sd, 'Foot.' + sd, new THREE.SphereGeometry(0.058, 10, 6), mt, 0.0, 'LowerLeg.' + sd); } }
+    { const mt = bK && bK !== 'none' ? pieceMat(bK) : null; if (mt) for (const sd of ['L', 'R']) {
+      limb('LowerLeg.' + sd, 'Foot.' + sd, bK === 'shoes' ? 0.72 : 0.62, 1.02, 0.062, 0.068, mt);
+      const toe = rig.bone('PT.' + sd) ? 'PT.' + sd : null, F0 = rig.boneModel('Foot.' + sd), T0 = toe ? rig.boneModel(toe) : F0.clone().add(new THREE.Vector3(0, -0.05, 0.16));
+      const len = Math.max(0.14, T0.distanceTo(F0) + 0.06), shoe = new THREE.BoxGeometry(0.095, 0.07, len); shoe.translate(0, -0.035, len * 0.35);
+      if (bK === 'sabatons') { const pz = shoe.attributes.position; for (let i = 0; i < pz.count; i++) if (pz.getZ(i) > len * 0.6) pz.setX(i, pz.getX(i) * 0.45); shoe.computeVertexNormals(); }
+      const m = new THREE.Mesh(shoe, mt); m.frustumCulled = false; P.attachments.push(rig.attach('Foot.' + sd, m, new THREE.Matrix4().makeTranslation(F0.x, F0.y, F0.z))); } }
     // ---- sword in the right fist ----
     // weapon: the active form from arms.js (sword+shield, greatsword, spear, twin daggers, bow)
     const sw = GW.Arms.build(P.swordMats, GW.Arms.curKey(P));
@@ -236,17 +327,17 @@
     if (on) { U.ang = G.player.visYaw + 0.5; U.render(); GWAudio.sfx('ui'); }
   };
   U.render = function () {
-    const P = U.G.player, gs = K.stats(P.gear);
+    const P = U.G.player, gs = K.stats(P.gear, P);
     const lists = $('g-lists'); lists.innerHTML = '';
     for (const slot of K.SLOTS) {
-      const h = document.createElement('div'); h.className = 'f-sec'; h.textContent = slot === 'helm' ? 'Helm' : slot === 'chest' ? 'Body armour' : 'Cloak'; lists.appendChild(h);
+      const h = document.createElement('div'); h.className = 'f-sec'; h.textContent = K.SLOT_NAME[slot]; lists.appendChild(h);
       const row = document.createElement('div'); row.className = 'f-row';
       for (const key of Object.keys(K.GEAR[slot])) {
         const it = K.GEAR[slot][key], owned = key === 'none' || P.inv.armor[key];
         if (!owned) continue;
         const b = document.createElement('button'); b.className = 'chip' + (P.gear[slot] === key ? ' sel' : '');
         const col = '#' + (it.color || 0x6b7385).toString(16).padStart(6, '0');
-        b.innerHTML = `<span style="color:${col}">${K.pattern(it.set)}</span> ${it.name}`;
+        b.innerHTML = `<span style="color:${col}">${K.pattern(it.set)}</span> ${key === 'none' ? it.name : K.pieceName(P, key)}`;
         b.onclick = () => { P.gear[slot] = key; K.dress(P); P.recalc(); GWAudio.sfx(slot === 'cloak' ? 'roll' : 'block'); U.render(); U.G.save(); };
         b.title = it.desc;
         row.appendChild(b);
@@ -261,7 +352,8 @@
     if (gs.move) lines.push('Move speed ' + (gs.move > 0 ? '+' : '') + Math.round(gs.move * 100) + '%');
     if (gs.stam) lines.push('Stamina regen +' + Math.round(gs.stam * 100) + '%');
     if (gs.focus) lines.push('Focus regen +' + Math.round(gs.focus * 100) + '%');
-    for (const slot of K.SLOTS) { const it = K.GEAR[slot][P.gear[slot]]; lines.push(`<span style="color:#6b7385">${it.name}:</span> ${it.desc}`); }
+    for (const slot of K.SLOTS) { const it = K.GEAR[slot][P.gear[slot]]; if (P.gear[slot] !== 'none') lines.push(`<span style="color:#6b7385">${K.pieceName(P, P.gear[slot])}:</span> ${it.desc}`); }
+    lines.push('<span style="color:#6b7385">Forge metals and runes into each piece at an anvil.</span>');
     $('g-stats').innerHTML = lines.join('\n');
   };
   U.freeRect = function () {

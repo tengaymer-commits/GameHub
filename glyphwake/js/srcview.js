@@ -1,0 +1,113 @@
+// Glyphwake: the source-style ASCII renderer for the forge and gear previews.
+// Black ground; letters sit in bands that follow the form (rings round a coif, stripes down a greave);
+// the lit side is dense (8 S 3), the turning side thins (c ( ) o), the dark side is empty; a thin
+// outline of / \ | _ - traces the silhouette.
+(function () {
+  'use strict';
+  const GW = window.GW;
+  const SV = GW.SrcView = {};
+  const RAMP = " .,:c()o3S8";   // by brightness
+  const EDGE = "-|/\\_";       // outline: horizontal, vertical, two diagonals, floor
+  const CHARS = RAMP + EDGE, NC = CHARS.length;
+  let atlas = null, rt = null, mat = null, post = null, quad = null, pcam = null, pscene = null;
+
+  function makeAtlas() {
+    const cw = 32, ch = 48, c = document.createElement('canvas'); c.width = cw * NC; c.height = ch;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#fff'; g.font = 'bold 38px "JetBrains Mono", "DejaVu Sans Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < NC; i++) g.fillText(CHARS[i], i * cw + cw / 2, ch / 2 + 2);
+    const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
+  }
+  function init() {
+    atlas = makeAtlas();
+    rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
+    // pass 1: brightness, band phase, band index, coverage
+    mat = new THREE.ShaderMaterial({
+      uniforms: { uInv: { value: new THREE.Matrix4() }, uFreq: { value: 15 }, uLight: { value: new THREE.Vector3(-0.5, 0.7, 0.6).normalize() } },
+      vertexShader: `
+        #include <common>
+        #include <skinning_pars_vertex>
+        uniform mat4 uInv; varying vec3 vN; varying vec3 vO; varying vec3 vV;
+        void main() {
+          vec3 objectNormal = normal; vec3 transformed = position;
+          #include <skinbase_vertex>
+          #include <skinnormal_vertex>
+          #include <skinning_vertex>
+          vec4 p = vec4(transformed, 1.0); vec3 n = objectNormal;
+          #ifdef USE_INSTANCING
+            p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+          #endif
+          vec4 w = modelMatrix * p;
+          vN = normalize(mat3(modelMatrix) * n); vO = (uInv * w).xyz; vV = normalize(cameraPosition - w.xyz);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `
+        uniform float uFreq; uniform vec3 uLight; varying vec3 vN; varying vec3 vO; varying vec3 vV;
+        void main() {
+          vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+          float lam = max(dot(n, uLight), 0.0), rim = pow(1.0 - max(dot(n, vV), 0.0), 3.0) * 0.35;
+          float lum = clamp(lam * 0.95 + rim, 0.0, 1.0);
+          float b = vO.y * uFreq + 0.35 * sin(atan(vO.z, vO.x) * 2.0);   // rings round the form, gently wavering
+          gl_FragColor = vec4(lum, fract(b), fract(floor(b) * 0.137), 1.0);
+        }`,
+      side: THREE.DoubleSide,
+    });
+    // pass 2: glyphs per cell
+    post = new THREE.ShaderMaterial({
+      uniforms: { tSrc: { value: null }, tAtlas: { value: atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2(9, 15) }, uTint: { value: new THREE.Color(1, 1, 1) }, uNC: { value: NC } },
+      vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tSrc; uniform sampler2D tAtlas; uniform vec2 uRes; uniform vec2 uCell; uniform vec3 uTint; uniform float uNC; varying vec2 vU;
+        float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        vec4 at(vec2 c) { return texture2D(tSrc, (c + 0.5) * uCell / uRes); }
+        void main() {
+          vec2 fc = vU * uRes, cell = floor(fc / uCell), cuv = fract(fc / uCell);
+          vec4 s = at(cell);
+          float l = at(cell + vec2(-1.0, 0.0)).a, r = at(cell + vec2(1.0, 0.0)).a, d = at(cell + vec2(0.0, -1.0)).a, u = at(cell + vec2(0.0, 1.0)).a;
+          float ul = at(cell + vec2(-1.0, 1.0)).a, ur = at(cell + vec2(1.0, 1.0)).a, dl = at(cell + vec2(-1.0, -1.0)).a, dr = at(cell + vec2(1.0, -1.0)).a;
+          float gi = -1.0, bright = 0.0;
+          bool edge = false;   // a single outline, just outside the form
+          bool outside = s.a < 0.5 && (l + r + u + d) > 0.5;
+          if (edge || outside) {   // the outline: pick the stroke from the coverage gradient
+            float gx = (r + ur + dr) - (l + ul + dl), gy = (u + ul + ur) - (d + dl + dr);
+            float a = atan(gy, gx); float aa = mod(a + 3.14159, 3.14159);
+            float k = aa < 0.39 || aa > 2.75 ? 1.0 : aa < 1.18 ? 3.0 : aa < 1.96 ? 0.0 : 2.0;   // | (left/right side), \\, - (top/bottom), /
+            if (outside && gy > 0.5 && abs(gx) < 0.6) k = 4.0;   // under the form: a floor line
+            gi = 11.0 + k; bright = edge ? 0.75 : 0.5;
+          } else if (s.a > 0.5) {
+            float lum = s.r;
+            float band = s.g;
+            if (lum > 0.07 && band < 0.62) {   // glyphs ride the bands; the gaps between them stay dark
+              float idx = clamp(floor(lum * 10.5 + (h(cell + s.b * 31.0) - 0.5) * 2.2), 1.0, 10.0);
+              gi = idx; bright = 0.35 + 0.75 * lum;
+            }
+          }
+          if (gi < 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          float g = texture2D(tAtlas, vec2((gi + cuv.x) / uNC, cuv.y)).r;
+          gl_FragColor = vec4(uTint * g * bright, 1.0);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false;
+    pscene = new THREE.Scene(); pscene.add(quad); pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+  // render `scene` through `cam` in the source style. root: the object whose local space the bands follow.
+  SV.render = function (renderer, scene, cam, root, o) {
+    if (!rt) init(); o = o || {};
+    const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), dpr = renderer.getPixelRatio();
+    if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
+    root.updateMatrixWorld(true); mat.uniforms.uInv.value.copy(root.matrixWorld).invert();
+    mat.uniforms.uFreq.value = o.freq || 15;
+    const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
+    mat.uniforms.uLight.value.set(-0.55, 0.75, 0).add(camDir.clone().multiplyScalar(-0.7)).normalize();
+    const prevO = scene.overrideMaterial, prevB = scene.background, prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
+    scene.overrideMaterial = mat; scene.background = null;
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+    scene.overrideMaterial = prevO; scene.background = prevB;
+    post.uniforms.tSrc.value = rt.texture; post.uniforms.uRes.value.set(sz.x, sz.y);
+    const k = (o.cell || 1) * dpr; post.uniforms.uCell.value.set(Math.round(9 * k), Math.round(15 * k));
+    if (o.tint) post.uniforms.uTint.value.copy(o.tint); else post.uniforms.uTint.value.setRGB(0.95, 0.94, 0.9);
+    renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(pscene, pcam);
+    renderer.setClearColor(prevC, prevA);
+  };
+})();

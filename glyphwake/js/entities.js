@@ -159,7 +159,7 @@
     this.cd = {};
     this.weapon = { metal: 'iron', runes: [null, null, null] };
     this.gear = Object.assign({}, GW.Knight.DEFAULT);
-    this.inv = { runes: {}, ingots: {}, kindling: 3, armor: { greathelm: 1, knightplate: 1, crimson: 1 } };
+    this.inv = { runes: {}, ingots: {}, kindling: 3, armor: Object.assign({}, GW.Knight.STARTER) };
     this.hitSet = new Set(); this.walkPhase = 0; this.hurtT = 0; this.healT = 0;
     this.buildModel(scene);
     this.trail = new Trail(scene, 16);
@@ -178,8 +178,9 @@
     const s = GW.Forge.weaponStats(this.weapon, this.level);
     this.ws = s;
     const WC = GW.Arms.cur(this); s.crit += WC.crit; s.speed *= WC.speed;
-    const gs = this.gs = GW.Knight.stats(this.gear);
-    s.crit += gs.crit; s.focusRegen *= 1 + gs.focus;
+    for (const sl of GW.Knight.SLOTS) if (!GW.Knight.GEAR[sl][this.gear[sl]]) this.gear[sl] = GW.Knight.DEFAULT[sl];
+    const gs = this.gs = GW.Knight.stats(this.gear, this);
+    s.crit += gs.crit; s.focusRegen *= 1 + gs.focus; s.xp += gs.xp || 0;
     // skill tree
     const SK = id => (GW.Skills ? GW.Skills.r(this, id) : 0);
     s.dmg *= 1 + 0.06 * SK('b_edge'); s.crit += 0.04 * SK('b_keen'); s.focusRegen *= 1 + 0.15 * SK('y_well');
@@ -1134,7 +1135,7 @@
   const W_ = { get L() { return GW.World.L; } };
 
   // ---------------- region variants: same bodies and fighting styles, new colours, stats and on-hit effects ----------------
-  const burn = (G) => { G.pdot.burn = 3; }, chill = (G) => { G.player.webbed = Math.max(G.player.webbed || 0, 1.4); }, venom = (G) => { G.pdot.poison = 5; };
+  const burn = (G) => { G.pdot.burn = 3 * (1 - ((G._resK || {}).burnRes || 0)); }, chill = (G) => { G.player.webbed = Math.max(G.player.webbed || 0, 1.4 * (1 - ((G._resK || {}).slowRes || 0))); }, venom = (G) => { G.pdot.poison = 5 * (1 - ((G._resK || {}).poisonRes || 0)); };
   function tint(e, col, eyes) {
     const c = new THREE.Color(col);
     for (const m of e.mats) { if (!m.uniforms) continue; if (m.uniforms.uUnlit.value > 0) { if (eyes !== undefined) m.uniforms.uEmissive.value.set(eyes); } else m.uniforms.uColor.value.lerp(c, 0.65); }

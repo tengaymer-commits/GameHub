@@ -67,12 +67,12 @@
 <!-- ================= FORGE ================= -->
 <div id="forge" class="hidden">
   <div class="f-head"><span>FORGE · <b id="f-name"></b></span><button id="f-close">close (Esc)</button></div>
-  <div class="f-sec">Runes: tap to socket</div>
+  <div class="f-sec">Runes: tap to socket into the piece</div>
   <div id="f-runes" class="f-row"></div>
-  <div class="f-sec">Blade metal: 1 ingot to reforge</div>
+  <div class="f-sec" id="f-msec">Blade metal: 1 ingot to reforge</div>
   <div id="f-metals" class="f-row"></div>
   <div id="f-side">
-    <div class="f-sec">On the anvil</div>
+    <div class="f-sec" id="f-asec">On the anvil</div>
     <div id="f-arms" class="f-row"></div>
     <div class="f-sec">Rune slots</div>
     <div id="f-slots"></div>
@@ -226,6 +226,7 @@
 <script src="js/abilities.js"></script>
 <script src="js/skills.js"></script>
 <script src="js/forge.js"></script>
+<script src="js/srcview.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/worldmap.js"></script>
 <script src="js/game.js"></script>

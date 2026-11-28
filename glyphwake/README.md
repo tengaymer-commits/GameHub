@@ -127,6 +127,21 @@ python tools/blender/build_armor.py glyphwake/assets/models/armor.glb
 ## Quests (Book → Quests)
 The main road and the side stories (the Pale Chapel, the Steward's strongbox and ledger, the Frozen Prayer, the Ivy Watch, and any bounties you've taken) are listed with their distance from you. **Track** one to give it the gold ◆ marker, the on-screen arrow and the line under the minimap. Your own map mark (✚, click the world map) gets a cyan arrow of its own.
 
+## Armour: seven slots, forged piece by piece
+- **Slots:** helm, shoulders, chest, gloves, legs, boots and cloak. Each one shows on the knight: pauldrons, gauntlets, greaves and sabatons are fitted to the rig's bones.
+- **Pieces per slot:**
+  - shoulders: leather pads, mail mantle, plate pauldrons, bone spaulders;
+  - gloves: wraps, mail mitts, gauntlets;
+  - legs: leather trousers, mail chausses, dark greaves;
+  - boots: leather boots, mail boots, sabatons.
+- **Forging (at any anvil, a tab per slot):**
+  - **Metal:** plate, mail, bone and scale pieces take a metal (2 ingots + 30 ◈). Heavier metals guard more, and each metal adds a trait:
+    - Tempered steel (+10% armour), Hallowed silver (less damage from undead), Supple bronze (+3% move speed);
+    - Ash-, Frost- and Mireward (burns, chills and poison on you last half as long);
+    - Featherlight mithril, Nightforged blacksteel, and more.
+  - **Runes:** every piece takes runes (plate and bone take 2, others 1). Vigor gives +10 health, ward -3% damage, keen +2% crit, swift +3% speed and thirst heals when you're hit. Ember, frost, venom and storm strike back at whoever hits you.
+- **The forge preview** is drawn in the source style: a black background, letters in bands that follow the form, dense where lit and thinning where the surface turns away, inside a thin / \ | _ - outline.
+
 ## Armor crafting (at any anvil)
 The forge's **Craft armour** row makes armor from ingots, wolf hides (thornwolves drop them) and shards.
 

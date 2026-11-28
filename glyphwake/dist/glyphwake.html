@@ -316,6 +316,10 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
 
 #xhair { position: fixed; left: 50%; top: 46%; transform: translate(-50%,-50%); color: rgba(255,240,200,.8); font-size: 18px; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 20; display: none; }
 
+#f-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+#f-tabs .bt { background: #090b10; border: 1px solid var(--line); color: var(--dim); padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: var(--mono); }
+#f-tabs .bt.on { border-color: var(--gold); color: #ffe0a0; }
+
 </style>
 </head>
 <body>
@@ -375,12 +379,12 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
 <!-- ================= FORGE ================= -->
 <div id="forge" class="hidden">
   <div class="f-head"><span>FORGE · <b id="f-name"></b></span><button id="f-close">close (Esc)</button></div>
-  <div class="f-sec">Runes: tap to socket</div>
+  <div class="f-sec">Runes: tap to socket into the piece</div>
   <div id="f-runes" class="f-row"></div>
-  <div class="f-sec">Blade metal: 1 ingot to reforge</div>
+  <div class="f-sec" id="f-msec">Blade metal: 1 ingot to reforge</div>
   <div id="f-metals" class="f-row"></div>
   <div id="f-side">
-    <div class="f-sec">On the anvil</div>
+    <div class="f-sec" id="f-asec">On the anvil</div>
     <div id="f-arms" class="f-row"></div>
     <div class="f-sec">Rune slots</div>
     <div id="f-slots"></div>
@@ -6662,6 +6666,31 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       mithrilmail: { name: 'Mithril Mail', set: ID.MAIL, color: 0xd8f0f0, armor: 6, move: 0.04, look: 'hauberk', crafted: true, desc: 'Rings of mithril, light as linen. +4% move speed.' },
       blackplate: { name: 'Blacksteel Harness', set: ID.PLATE, color: 0x4a4a6a, armor: 9, hp: 20, move: -0.05, look: 'knightplate', crafted: true, desc: 'Plate quenched in duskglass. +20 health, -5% move speed.' },
     },
+    shoulders: {
+      none: { name: 'Bare shoulders', set: ID.CLOTH, color: 0, armor: 0, desc: 'Nothing over the shoulders.' },
+      pads: { name: 'Leather Shoulder Pads', set: ID.LEATHER, color: 0x6a4a2e, armor: 1, stam: 0.05, desc: 'Boiled leather over the shoulders. +5% stamina regen.' },
+      mantle: { name: 'Mail Mantle', set: ID.MAIL, color: 0xb0b4c0, armor: 2, hp: 5, desc: 'A short cape of rings. +5 health.' },
+      pauldrons: { name: 'Plate Pauldrons', set: ID.PLATE, color: 0xb0b6c2, armor: 3, desc: 'Layered lames over the shoulders.' },
+      bonespaulders: { name: 'Bone Spaulders', set: ID.BONEPLATE, color: 0xd8d0b8, armor: 3, crit: 0.02, desc: 'Shaped from great ribs. +2% crit.' },
+    },
+    gloves: {
+      none: { name: 'Bare hands', set: ID.BODY, color: 0, armor: 0, desc: 'Nothing on your hands.' },
+      wraps: { name: 'Leather Wraps', set: ID.LEATHER, color: 0x5a3c24, armor: 1, crit: 0.02, desc: 'Grip-wrapped hands. +2% crit.' },
+      mitts: { name: 'Mail Mitts', set: ID.MAIL, color: 0xb0b4c0, armor: 1, hp: 5, desc: 'Ringed mittens. +5 health.' },
+      gauntlets: { name: 'Plate Gauntlets', set: ID.PLATE, color: 0xb0b6c2, armor: 2, desc: 'Articulated steel fingers.' },
+    },
+    legs: {
+      none: { name: 'Breeches', set: ID.CLOTH, color: 0, armor: 0, desc: 'Plain wool breeches.' },
+      trousers: { name: 'Leather Trousers', set: ID.LEATHER, color: 0x5a3c24, armor: 1, move: 0.03, desc: 'Light and supple. +3% move speed.' },
+      chausses: { name: 'Mail Chausses', set: ID.MAIL, color: 0xb0b4c0, armor: 2, hp: 5, desc: 'Ringed leggings. +5 health.' },
+      greaves: { name: 'Dark Greaves', set: ID.PLATE, color: 0x7a808c, armor: 3, move: -0.02, desc: 'Plate over shin and thigh. -2% move speed.' },
+    },
+    boots: {
+      none: { name: 'Bare feet', set: ID.BODY, color: 0, armor: 0, desc: 'Nothing on your feet.' },
+      shoes: { name: 'Leather Boots', set: ID.LEATHER, color: 0x4a3220, armor: 1, move: 0.02, desc: 'Worn travelling boots. +2% move speed.' },
+      mailboots: { name: 'Mail Boots', set: ID.MAIL, color: 0xb0b4c0, armor: 1, stam: 0.05, desc: 'Mail over leather. +5% stamina regen.' },
+      sabatons: { name: 'Plate Sabatons', set: ID.PLATE, color: 0xb0b6c2, armor: 2, desc: 'Pointed steel shoes.' },
+    },
     cloak: {
       crimson: { name: 'Shadow Cloak', set: ID.CLOTH, color: 0x3c414c, armor: 0, desc: 'A knight\'s cloak, wool-heavy, dark as the vale.' },
       night: { name: 'Nightweave Mantle', set: ID.SILK, color: 0x30307a, armor: 0, focus: 0.25, desc: 'Woven at dusk. +25% focus regen.' },
@@ -6671,7 +6700,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     },
   };
   // tiers for drops: 0 = what you start with (never dropped), 1 common, 2 fine, 3 rare; boss: only that foe gives it
-  const TIERS = { furcloak: 1, circlet: 3, mithrilmail: 3, blackplate: 4, greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
+  const TIERS = { pads: 1, wraps: 0, trousers: 1, shoes: 0, mantle: 2, mitts: 1, chausses: 2, mailboots: 1, pauldrons: 2, gauntlets: 2, greaves: 2, sabatons: 2, bonespaulders: 3, furcloak: 1, circlet: 3, mithrilmail: 3, blackplate: 4, greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
   for (const sl in K.GEAR) for (const k in K.GEAR[sl]) K.GEAR[sl][k].tier = TIERS[k] !== undefined ? TIERS[k] : 3;
   K.GEAR.helm.horned.boss = 'the Mire Warden';
   K.dropArmor = (maxT, owned) => Object.keys(K.GEAR).flatMap(sl => Object.keys(K.GEAR[sl]).filter(k => { const g = K.GEAR[sl][k]; return g.tier >= 1 && g.tier <= maxT && !g.boss && !g.crafted && !(owned && owned[k]); }));
@@ -6680,16 +6709,49 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     hood: { hide: 3, shards: 30 }, leather: { hide: 5, shards: 50 }, furcloak: { hide: 6, shards: 60 },
     coif: { iron: 3, shards: 60 }, hauberk: { iron: 4, steel: 1, shards: 120 }, sallet: { steel: 2, shards: 100 },
     scale: { hide: 4, bogiron: 2, shards: 200 }, night: { duskglass: 2, hide: 3, shards: 220 }, ember: { emberite: 2, hide: 3, shards: 200 },
+    pads: { hide: 3, shards: 30 }, trousers: { hide: 4, shards: 40 }, mitts: { iron: 2, shards: 40 }, mailboots: { iron: 2, shards: 40 },
+    mantle: { iron: 3, shards: 70 }, chausses: { iron: 3, shards: 70 }, pauldrons: { steel: 2, shards: 110 }, gauntlets: { steel: 1, iron: 1, shards: 90 },
+    greaves: { steel: 2, shards: 110 }, sabatons: { steel: 1, iron: 1, shards: 90 },
     circlet: { electrum: 2, shards: 240 }, mithrilmail: { mithril: 3, shards: 300 }, blackplate: { blacksteel: 4, steel: 2, shards: 420 },
   };
-  K.SLOTS = ['helm', 'chest', 'cloak'];
-  K.DEFAULT = { helm: 'greathelm', chest: 'knightplate', cloak: 'crimson' };
+  K.SLOTS = ['helm', 'shoulders', 'chest', 'gloves', 'legs', 'boots', 'cloak'];
+  K.SLOT_NAME = { helm: 'Helm', shoulders: 'Shoulders', chest: 'Chest', gloves: 'Gloves', legs: 'Legs', boots: 'Boots', cloak: 'Cloak' };
+  K.DEFAULT = { helm: 'greathelm', shoulders: 'none', chest: 'knightplate', gloves: 'wraps', legs: 'none', boots: 'shoes', cloak: 'crimson' };
+  K.STARTER = { greathelm: 1, knightplate: 1, crimson: 1, wraps: 1, shoes: 1 };
+  // ---- forging armour: each piece of plate, mail or bone takes a metal (armour and a trait); every piece takes runes ----
+  K.forgeable = it => it && (it.set === ID.PLATE || it.set === ID.MAIL || it.set === ID.BONEPLATE || it.set === ID.SCALE);
+  K.socketsFor = it => !it || it.armor === 0 && !it.hp ? 0 : it.set === ID.PLATE || it.set === ID.BONEPLATE ? 2 : 1;
+  K.pieceForge = function (P, key) { const F = (P.inv.aforge = P.inv.aforge || {}); const it = K.item(key); return F[key] || (F[key] = { metal: K.forgeable(it) ? 'iron' : null, runes: new Array(K.socketsFor(it)).fill(null) }); };
+  K.item = key => { for (const sl in K.GEAR) if (K.GEAR[sl][key]) return K.GEAR[sl][key]; return null; };
+  K.slotOf = key => K.SLOTS.find(sl => K.GEAR[sl][key]);
+  // the metal's bite turned into protection: heavier metals guard more
+  K.METAL_ARMOR = m => { const M = GW.Forge.METALS[m]; return M ? GW.clamp(1 + (M.dmg - 14) * 0.045, 0.9, 1.9) : 1; };
+  K.METAL_TRAIT = { steel: ['Tempered', 'armour +10%', { armorK: 0.1 }], silver: ['Hallowed', '-8% damage from undead', { undeadRes: 0.08 }], gold: ['Gilded', '+5% xp', { xp: 0.05 }],
+    bronze: ['Supple', '+3% move speed', { move: 0.03 }], emberite: ['Ashguard', 'burn on you lasts half as long', { burnRes: 0.5 }], rimesteel: ['Frostward', 'chill on you lasts half as long', { slowRes: 0.5 }],
+    bogiron: ['Mireward', 'poison on you lasts half as long', { poisonRes: 0.5 }], saltglass: ['Glassed', '+2% crit', { crit: 0.02 }], duskglass: ['Inked', '+8% focus regen', { focus: 0.08 }],
+    mithril: ['Featherlight', '+4% move speed', { move: 0.04 }], electrum: ['Bright', '+5 health, +3% xp', { hp: 5, xp: 0.03 }], blacksteel: ['Nightforged', 'armour +15%', { armorK: 0.15 }],
+    starfall: ['Starlit', '+3% crit, +5 health', { crit: 0.03, hp: 5 }] };
+  // runes in armour: guarding effects, and the elemental ones strike back at whoever hits you
+  K.ARMOR_RUNE = { vigor: ['+10 health', { hp: 10 }], ward: ['-3% damage taken', { ward: 0.03 }], keen: ['+2% crit', { crit: 0.02 }], swift: ['+3% move speed', { move: 0.03 }],
+    thirst: ['heal 2% of your health when hit (once a second)', { thirstHit: 0.02 }], ember: ['burns whoever strikes you', { thornBurn: 1 }], frost: ['chills whoever strikes you', { thornChill: 1 }],
+    venom: ['poisons whoever strikes you', { thornPoison: 1 }], storm: ['15% chance to arc lightning at whoever strikes you', { thornStorm: 0.15 }] };
+  K.pieceStats = function (P, key) {
+    const it = K.item(key), f = K.pieceForge(P, key), o = { armor: it.armor || 0, hp: it.hp || 0, crit: it.crit || 0, move: it.move || 0, stam: it.stam || 0, focus: it.focus || 0, xp: 0, ward: 0, armorK: 0 };
+    if (f.metal) { o.armor *= K.METAL_ARMOR(f.metal); const tr = K.METAL_TRAIT[f.metal]; if (tr) for (const k in tr[2]) o[k] = (o[k] || 0) + tr[2][k]; }
+    for (const r of f.runes) if (r && K.ARMOR_RUNE[r]) { const a = K.ARMOR_RUNE[r][1]; for (const k in a) o[k] = (o[k] || 0) + a[k]; }
+    o.armor = Math.round(o.armor * (1 + o.armorK) * 10) / 10; return o;
+  };
+  K.pieceName = function (P, key) { const it = K.item(key), f = K.pieceForge(P, key); if (!f.metal || f.metal === 'iron' || !K.forgeable(it)) return it.name; return GW.Forge.METALS[f.metal].name + ' ' + it.name.replace(/^(Iron|Plate|Mail|Dark|Knight's) /, ''); };
   K.pattern = function (set) { return { [ID.PLATE]: '=#H#', [ID.MAIL]: 'o0O8', [ID.LEATHER]: ';x%&', [ID.SCALE]: 'vVwW', [ID.SILK]: '~^*&', [ID.BONEPLATE]: '!|IX', [ID.CLOTH]: ':ox%' }[set] || '##'; };
 
-  K.stats = function (gear) {
-    const s = { armor: 0, hp: 0, crit: 0, move: 0, stam: 0, focus: 0 };
-    for (const slot of K.SLOTS) { const g = K.GEAR[slot][gear[slot]]; if (!g) continue; for (const k in s) s[k] += g[k] || 0; }
-    s.reduce = Math.min(0.5, s.armor * 0.025);
+  K.stats = function (gear, P) {
+    const s = { armor: 0, hp: 0, crit: 0, move: 0, stam: 0, focus: 0, xp: 0, ward: 0 }, fl = {};
+    for (const slot of K.SLOTS) { const key = gear[slot], g = K.GEAR[slot][key]; if (!g) continue;
+      const o = P ? K.pieceStats(P, key) : g; for (const k in s) s[k] += o[k] || 0;
+      if (P) for (const k of ['undeadRes', 'burnRes', 'slowRes', 'poisonRes', 'thirstHit', 'thornBurn', 'thornChill', 'thornPoison', 'thornStorm']) if (o[k]) fl[k] = (fl[k] || 0) + o[k]; }
+    s.armor = Math.round(s.armor * 10) / 10;
+    s.reduce = Math.min(0.6, s.armor * 0.02 + s.ward);   // seven pieces: each point of armour is worth a little less
+    s.flags = fl;
     return s;
   };
 
@@ -6856,6 +6918,39 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       P.cloak = mesh(holder, g, cm);
       P.attachments.push(rig.attach('Chest', holder, new THREE.Matrix4().makeTranslation(0, sh.y + 0.04, -0.08)));
     }
+    // ---- shoulders, gloves, legs, boots: shaped pieces fitted between the rig's bones, tinted by their forged metal ----
+    const pieceMat = key => { const it = K.item(key); if (!it || !it.armor && it.set === ID.BODY) return null; const f = (P.inv.aforge || {})[key], c = new THREE.Color(it.color);
+      if (f && f.metal && f.metal !== 'iron' && K.forgeable(it)) c.lerp(new THREE.Color(GW.Forge.METALS[f.metal].color), 0.65);
+      return M({ id: it.set, color: c.getHex(), rim: it.set === ID.PLATE ? 0.6 : 0.4, spec: it.set === ID.PLATE ? 1.6 : 0, fill: 0.06 }); };
+    const up = new THREE.Vector3(0, 1, 0);
+    const limb = (bA, bB, f0, f1, r0, r1, mat, attachTo) => { const A = rig.boneModel(bA), B = rig.boneModel(bB), d = B.clone().sub(A), L = d.length(); if (L < 1e-3) return;
+      const g = new THREE.CylinderGeometry(r1, r0, L * (f1 - f0), 10, 2, false); const m = new THREE.Mesh(g, mat); m.frustumCulled = false;
+      const mid = A.clone().addScaledVector(d, (f0 + f1) / 2), q = new THREE.Quaternion().setFromUnitVectors(up, d.normalize());
+      P.attachments.push(rig.attach(attachTo || bA, m, new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)))); return m; };
+    const blob = (bA, toward, geo, mat, off, attachTo) => { const A = rig.boneModel(bA), T = toward ? rig.boneModel(toward) : A.clone().add(up), d = T.clone().sub(A).normalize();
+      const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; const q = new THREE.Quaternion().setFromUnitVectors(up, d);
+      P.attachments.push(rig.attach(attachTo || bA, m, new THREE.Matrix4().compose(A.clone().addScaledVector(d, off || 0), q, new THREE.Vector3(1, 1, 1)))); return m; };
+    const shK = real.shoulders, gK = real.gloves, lK = real.legs, bK = real.boots;
+    { const mt = shK && shK !== 'none' ? pieceMat(shK) : null; if (mt) for (const sd of ['L', 'R']) {
+      const big = shK === 'pauldrons' || shK === 'bonespaulders', r = shK === 'pads' ? 0.085 : shK === 'mantle' ? 0.11 : 0.12;
+      const cap = new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); cap.scale(1.15, 0.85, 1.05);
+      blob('UpperArm.' + sd, 'LowerArm.' + sd, cap, mt, -0.02, 'UpperArm.' + sd).rotation.x += 0;
+      if (big) for (let k = 1; k <= 2; k++) { const lame = new THREE.CylinderGeometry(r * (1.02 - k * 0.08), r * (1.1 - k * 0.08), 0.035, 12, 1, true); limb('UpperArm.' + sd, 'LowerArm.' + sd, 0.04 + k * 0.09, 0.07 + k * 0.09, r * 0.95, r * 0.95, mt).geometry = lame; }
+      if (shK === 'bonespaulders') blob('UpperArm.' + sd, null, new THREE.ConeGeometry(0.03, 0.14, 6), mt, 0.1, 'UpperArm.' + sd); } }
+    { const mt = gK && gK !== 'none' ? pieceMat(gK) : null; if (mt) for (const sd of ['L', 'R']) {
+      const cuff = gK === 'gauntlets' ? 0.058 : 0.05;
+      limb('LowerArm.' + sd, 'Wrist.' + sd, gK === 'wraps' ? 0.55 : 0.4, 1.02, cuff * 0.85, cuff, mt);
+      const hand = new THREE.BoxGeometry(0.085, 0.1, 0.045); blob('Wrist.' + sd, 'Middle1.' + sd, hand, mt, 0.05, 'Wrist.' + sd); } }
+    { const mt = lK && lK !== 'none' ? pieceMat(lK) : null; if (mt) for (const sd of ['L', 'R']) {
+      limb('UpperLeg.' + sd, 'LowerLeg.' + sd, 0.05, 0.95, lK === 'trousers' ? 0.085 : 0.095, 0.08, mt);
+      limb('LowerLeg.' + sd, 'Foot.' + sd, 0.02, lK === 'greaves' ? 0.85 : 0.7, 0.066, 0.058, mt);
+      if (lK === 'greaves') blob('LowerLeg.' + sd, 'Foot.' + sd, new THREE.SphereGeometry(0.058, 10, 6), mt, 0.0, 'LowerLeg.' + sd); } }
+    { const mt = bK && bK !== 'none' ? pieceMat(bK) : null; if (mt) for (const sd of ['L', 'R']) {
+      limb('LowerLeg.' + sd, 'Foot.' + sd, bK === 'shoes' ? 0.72 : 0.62, 1.02, 0.062, 0.068, mt);
+      const toe = rig.bone('PT.' + sd) ? 'PT.' + sd : null, F0 = rig.boneModel('Foot.' + sd), T0 = toe ? rig.boneModel(toe) : F0.clone().add(new THREE.Vector3(0, -0.05, 0.16));
+      const len = Math.max(0.14, T0.distanceTo(F0) + 0.06), shoe = new THREE.BoxGeometry(0.095, 0.07, len); shoe.translate(0, -0.035, len * 0.35);
+      if (bK === 'sabatons') { const pz = shoe.attributes.position; for (let i = 0; i < pz.count; i++) if (pz.getZ(i) > len * 0.6) pz.setX(i, pz.getX(i) * 0.45); shoe.computeVertexNormals(); }
+      const m = new THREE.Mesh(shoe, mt); m.frustumCulled = false; P.attachments.push(rig.attach('Foot.' + sd, m, new THREE.Matrix4().makeTranslation(F0.x, F0.y, F0.z))); } }
     // ---- sword in the right fist ----
     // weapon: the active form from arms.js (sword+shield, greatsword, spear, twin daggers, bow)
     const sw = GW.Arms.build(P.swordMats, GW.Arms.curKey(P));
@@ -6876,17 +6971,17 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (on) { U.ang = G.player.visYaw + 0.5; U.render(); GWAudio.sfx('ui'); }
   };
   U.render = function () {
-    const P = U.G.player, gs = K.stats(P.gear);
+    const P = U.G.player, gs = K.stats(P.gear, P);
     const lists = $('g-lists'); lists.innerHTML = '';
     for (const slot of K.SLOTS) {
-      const h = document.createElement('div'); h.className = 'f-sec'; h.textContent = slot === 'helm' ? 'Helm' : slot === 'chest' ? 'Body armour' : 'Cloak'; lists.appendChild(h);
+      const h = document.createElement('div'); h.className = 'f-sec'; h.textContent = K.SLOT_NAME[slot]; lists.appendChild(h);
       const row = document.createElement('div'); row.className = 'f-row';
       for (const key of Object.keys(K.GEAR[slot])) {
         const it = K.GEAR[slot][key], owned = key === 'none' || P.inv.armor[key];
         if (!owned) continue;
         const b = document.createElement('button'); b.className = 'chip' + (P.gear[slot] === key ? ' sel' : '');
         const col = '#' + (it.color || 0x6b7385).toString(16).padStart(6, '0');
-        b.innerHTML = `<span style="color:${col}">${K.pattern(it.set)}</span> ${it.name}`;
+        b.innerHTML = `<span style="color:${col}">${K.pattern(it.set)}</span> ${key === 'none' ? it.name : K.pieceName(P, key)}`;
         b.onclick = () => { P.gear[slot] = key; K.dress(P); P.recalc(); GWAudio.sfx(slot === 'cloak' ? 'roll' : 'block'); U.render(); U.G.save(); };
         b.title = it.desc;
         row.appendChild(b);
@@ -6901,7 +6996,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (gs.move) lines.push('Move speed ' + (gs.move > 0 ? '+' : '') + Math.round(gs.move * 100) + '%');
     if (gs.stam) lines.push('Stamina regen +' + Math.round(gs.stam * 100) + '%');
     if (gs.focus) lines.push('Focus regen +' + Math.round(gs.focus * 100) + '%');
-    for (const slot of K.SLOTS) { const it = K.GEAR[slot][P.gear[slot]]; lines.push(`<span style="color:#6b7385">${it.name}:</span> ${it.desc}`); }
+    for (const slot of K.SLOTS) { const it = K.GEAR[slot][P.gear[slot]]; if (P.gear[slot] !== 'none') lines.push(`<span style="color:#6b7385">${K.pieceName(P, P.gear[slot])}:</span> ${it.desc}`); }
+    lines.push('<span style="color:#6b7385">Forge metals and runes into each piece at an anvil.</span>');
     $('g-stats').innerHTML = lines.join('\n');
   };
   U.freeRect = function () {
@@ -8361,7 +8457,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (p.cache) { const a = R() * Math.PI * 2, d = 45 + R() * 35; o.dig = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d }; }
     return o;
   };
-  function buildUnique(p, kit, ring, R, bio, chest, inter) {
+  function buildUnique(p, kit, ring, R, bio, chest, inter, piece, cols) {
     const X = p.x, Z = p.z, grey = new THREE.Color(0.85, 0.83, 0.8);
     if (p.kind === 'giant') {   // a giant's bones: a long ribcage of arches, a skull, a sword stuck in the ground
       for (let k = 0; k < 7; k++) { kit('kit_arch', X - 14 + k * 4.2, Z + Math.sin(k * 0.7) * 0.8, 1.6 - Math.abs(k - 3) * 0.08, 0.7, bio, new THREE.Color(0.92, 0.9, 0.84)); }
@@ -8381,15 +8477,50 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       kit('kit_rock_b', X, Z, 3.4, 2.8, bio, new THREE.Color(0.7, 0.68, 0.66)); kit('kit_pillar_a', X - 9, Z + 4, 2.2, 0.8, bio, grey); kit('kit_pillar_b', X + 9, Z + 5, 2.4, 0.9, bio, grey);
       kit('kit_rock_c', X + 6, Z - 7, 1.8, 1.3, bio, grey); kit('kit_rock_c', X - 7, Z - 6, 1.6, 1.2, bio, grey); chest(X, Z + 6);
     } else if (p.kind === 'saltship') {   // a ship run aground in the salt, a long way from any sea
-      for (let k = 0; k < 6; k++) kit('kit_crate', X - 7 + k * 2.6, Z + Math.sin(k) * 0.4, 1.4, 0.8, bio, new THREE.Color(0.75, 0.6, 0.45));
-      kit('kit_pillar_a', X, Z, 2.4, 0.5, bio, new THREE.Color(0.6, 0.48, 0.36)); kit('kit_cart', X + 9, Z + 3, 1.2, 1.0, bio); for (let k = 0; k < 4; k++) kit('kit_barrel', X - 8 + k * 1.1, Z + 4, 1, 0.35, bio);
-      chest(X + 2, Z + 4);
+      const ry = piece ? buildWreck(X, Z, R, bio, piece, cols) : 0, px = Math.sin(ry), pz = Math.cos(ry), ax = Math.cos(ry), az = -Math.sin(ry);   // p: off the beam, a: along the keel
+      if (!piece) for (let k = 0; k < 6; k++) kit('kit_crate', X - 7 + k * 2.6, Z, 1.4, 0.8, bio);
+      // spilled cargo off the low side, and the chest the crew left
+      for (let k = 0; k < 3; k++) kit('kit_barrel', X + px * 7.5 + ax * (3 + k * 1.3), Z + pz * 7.5 + az * (3 + k * 1.3), 1, 0.35, bio);
+      kit('kit_crate', X + px * 8 - ax * 2, Z + pz * 8 - az * 2, 1.1, 0.5, bio, new THREE.Color(0.75, 0.6, 0.45));
+      ring(9, 17, (x, z) => kit('kit_rock_b', x, z, 0.5 + R() * 0.6, 0.6, bio, new THREE.Color(1.05, 1.02, 0.95)));   // salt crusted up round the hull
+      chest(X + px * 7 - ax * 5, Z + pz * 7 - az * 5);
     } else if (p.kind === 'frostgate') {   // a gate of arches through the drifts, leading nowhere
       for (let k = 0; k < 5; k++) kit('kit_arch', X, Z - 12 + k * 6, 1.7, 0, bio, new THREE.Color(0.85, 0.92, 1.05));
       ring(8, 9, (x, z) => kit('kit_rock_b', x, z, 0.7 + R() * 0.5, 0.7, bio, new THREE.Color(0.9, 0.95, 1.05))); chest(X + 4, Z);
     }
   }
-  function buildPOI(p, kit, cols, inter) {
+  // a wrecked carrack: keel, curved planked sides, ribs bare at the broken stern, a snapped mast and a rag of sail;
+  // heeled over on its side and half sunk into the salt
+  function buildWreck(X, Z, R, bio, piece, cols) {
+    const L = 24, B = 7, Dp = 4.2, ry = R() * Math.PI * 2, heel = 0.32, sink = 1.3, y0 = W.heightAt(X, Z) - sink;
+    const base = new THREE.Matrix4().compose(new THREE.Vector3(X, y0, Z), new THREE.Quaternion().setFromEuler(new THREE.Euler(heel, ry, 0.04, 'YXZ')), new THREE.Vector3(1, 1, 1));
+    const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const put = (shape, x, y, z, rx, ryy, rz, sx, sy, sz, col) => { e.set(rx, ryy, rz); q.setFromEuler(e); const m = new THREE.Matrix4().compose(v.set(x, y, z), q, sc.set(sx, sy, sz)); piece(shape, base.clone().multiply(m), col, bio); };
+    const wood = t => new THREE.Color(0.55 + 0.12 * t, 0.42 + 0.08 * t, 0.3 + 0.05 * t), half = u => Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.55);   // u 0 bow .. 1 stern
+    put('box', 0, 0.2, 0, 0, 0, 0, L * 0.98, 0.5, 0.6, wood(0.2));                                     // keel
+    const N = 14;
+    for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, x = -L / 2 + u * L, w = B / 2 * half(Math.min(u, 0.85) / 0.85 * 0.92 + 0.04), seg = L / N + 0.1;
+      const broken = u > 0.78;                                                                            // the stern is staved in: bare ribs
+      for (let r = 0; r < 5; r++) { const t = r / 4, hh = 0.4 + t * Dp, ww = w * (0.35 + 0.65 * Math.sin(t * 1.4 + 0.2) / Math.sin(1.6)), ang = (1 - t) * 0.9;
+        if (broken && r > 0 && R() < 0.75) continue;
+        for (const sd of [-1, 1]) { if (broken && sd > 0 && R() < 0.5) continue; put('box', x, hh, sd * ww, sd * ang, 0, 0, seg, 0.95, 0.18, wood(R())); } }
+      if (i % 2 === 0 || broken) for (const sd of [-1, 1]) put('box', x, Dp * 0.55, sd * w * 0.82, sd * 0.35, 0, 0, 0.22, Dp * 1.15, 0.22, wood(0.1));   // ribs
+      if (!broken && R() < 0.8) put('box', x, Dp + 0.2, 0, 0, 0, 0, seg, 0.14, w * 1.7, wood(0.6 + R() * 0.3));          // deck planks, some missing
+    }
+    put('box', -L / 2 - 2.8, Dp * 0.85, 0, 0, 0, 0.45, 6.5, 0.35, 0.35, wood(0.3));                       // bowsprit
+    put('box', -L / 2 + 0.6, Dp * 0.7, 0, 0, 0, 0, 1.6, 1.8, B * 0.42, wood(0.4));                       // the bow's stem
+    put('box', L * 0.3, Dp + 0.9, 0, 0, 0, 0, 3.6, 1.6, B * 0.75, wood(0.2));                            // the sterncastle's stump
+    put('cyl', -2, Dp + 4.4, 0, 0.05, 0, 0.12, 0.6, 8.6, 0.6, wood(0.15));                               // main mast, snapped
+    put('cyl', -6.5, Dp + 1.3, 0, 0, 0, -0.2, 0.45, 2.6, 0.45, wood(0.15));                              // fore mast stump
+    put('cyl', 3, Dp + 5.4, -2.2, 1.35, 0.4, 0, 0.28, 7.5, 0.28, wood(0.25));                            // a yard hanging off the side
+    put('box', 2.4, Dp + 3.8, -2.6, 0.1, 0.35, 0.18, 0.06, 3.6, 4.2, new THREE.Color(0.78, 0.74, 0.64));  // what is left of the sail
+    put('cyl', 9, 0.6, 4.6, 1.5, 0.2, 0, 0.5, 9, 0.5, wood(0.1));                                        // the fallen mizzen in the salt
+    // colliders along the hull, following its heading
+    const cx = Math.cos(ry), sz2 = -Math.sin(ry);
+    for (let k = -5; k <= 5; k++) { const t = k / 5 * (L / 2 - 2); cols.push(W.addCollider(X + cx * t, Z + sz2 * t, 2.6 - Math.abs(k) * 0.12, 'tree')); }
+    return ry;
+  }
+  function buildPOI(p, kit, cols, inter, piece) {
     const R = GW.rand(p.seed + 1), bio = p.region, ring = (n, r, fn) => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + R() * 0.5; fn(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, a); } };
     const chest = (x, z) => { kit('kit_crate', x, z, 0.9, 0.5, bio, new THREE.Color(0.9, 0.7, 0.4)); inter.push({ type: 'chest', x, z, r: 1.8, label: 'Open the chest', id: 'poi:' + p.id, poi: p }); };
     switch (p.type) {
@@ -8428,7 +8559,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         kit('kit_rock_b', p.x, p.z - 1.5, 1.8, 1.6, bio);
         kit('kit_arch', p.x, p.z + 4.0, 1.45, 0, bio, new THREE.Color(0.55, 0.52, 0.5));
         inter.push({ type: 'cave', x: p.x, z: p.z + 5.2, r: 3.0, label: 'Enter the cave', poi: p }); break;
-      case 'unique': buildUnique(p, kit, ring, R, bio, chest, inter); break;
+      case 'unique': buildUnique(p, kit, ring, R, bio, chest, inter, piece, cols); break;
       case 'waystation': {   // broken pillars and arches round a plaza, the road running through; a waystone at its heart
         const grey = new THREE.Color(0.85, 0.84, 0.82);
         for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = p.x + Math.cos(a) * 14, z = p.z + Math.sin(a) * 14;
@@ -8500,6 +8631,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       kitParts(name).forEach((p, i) => batch.add(name + i + bio, p.geo, kitMatB(p.mn, bio), place(x, y, z, ry, s), tint || new THREE.Color(1, 1, 1).multiplyScalar(0.82 + rnd() * 0.3)));
       if (col) cols.push(W.addCollider(x, z, col * s, 'tree'));
     };
+    const U_BOX = W._uBox || (W._uBox = new THREE.BoxGeometry(1, 1, 1)), U_CYL = W._uCyl || (W._uCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 8)), U_PLANE = W._uPl || (W._uPl = new THREE.PlaneGeometry(1, 1));
+    const woodMn = kitParts('kit_crate')[0].mn;
+    const piece = (shape, m4, color, bio) => batch.add('pc_' + shape + (bio || ''), shape === 'cyl' ? U_CYL : shape === 'plane' ? U_PLANE : U_BOX, kitMatB(woodMn, bio), m4, color);
     const nat = (name, x, z, s, col) => {
       const y = W.heightAt(x, z) - 0.05 * s, ry = rnd() * 6.28;
       natParts(name).forEach((p, i) => batch.add('nat_' + name + i, p.geo, natMat(p.mn), place(x, y, z, ry, s), new THREE.Color(1, 1, 1).multiplyScalar(0.85 + rnd() * 0.3)));
@@ -8507,7 +8641,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     };
     const x0 = ci * CHK, z0 = cj * CHK, inter = [];
     // points of interest whose centre lies in this chunk
-    for (const p of W.poisNear(x0 + CHK / 2, z0 + CHK / 2, CHK)) if (!p.vale && p.x >= x0 && p.x < x0 + CHK && p.z >= z0 && p.z < z0 + CHK) buildPOI(p, (n, x, z, s, col, bio, tint) => kit(n, x, z, s, col, bio, tint), cols, inter);
+    for (const p of W.poisNear(x0 + CHK / 2, z0 + CHK / 2, CHK)) if (!p.vale && p.x >= x0 && p.x < x0 + CHK && p.z >= z0 && p.z < z0 + CHK) buildPOI(p, (n, x, z, s, col, bio, tint) => kit(n, x, z, s, col, bio, tint), cols, inter, piece);
     // ore veins: a boulder studded with glowing crystals in the ore's colour (own RNG, so the scatter below is unchanged)
     const veinGroups = [];
     { const vr = GW.rand(((ci * 3571 + cj * 92821) >>> 0) % 2147483646 + 7), F = GW.Forge;
@@ -10157,7 +10291,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     this.cd = {};
     this.weapon = { metal: 'iron', runes: [null, null, null] };
     this.gear = Object.assign({}, GW.Knight.DEFAULT);
-    this.inv = { runes: {}, ingots: {}, kindling: 3, armor: { greathelm: 1, knightplate: 1, crimson: 1 } };
+    this.inv = { runes: {}, ingots: {}, kindling: 3, armor: Object.assign({}, GW.Knight.STARTER) };
     this.hitSet = new Set(); this.walkPhase = 0; this.hurtT = 0; this.healT = 0;
     this.buildModel(scene);
     this.trail = new Trail(scene, 16);
@@ -10176,8 +10310,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const s = GW.Forge.weaponStats(this.weapon, this.level);
     this.ws = s;
     const WC = GW.Arms.cur(this); s.crit += WC.crit; s.speed *= WC.speed;
-    const gs = this.gs = GW.Knight.stats(this.gear);
-    s.crit += gs.crit; s.focusRegen *= 1 + gs.focus;
+    for (const sl of GW.Knight.SLOTS) if (!GW.Knight.GEAR[sl][this.gear[sl]]) this.gear[sl] = GW.Knight.DEFAULT[sl];
+    const gs = this.gs = GW.Knight.stats(this.gear, this);
+    s.crit += gs.crit; s.focusRegen *= 1 + gs.focus; s.xp += gs.xp || 0;
     // skill tree
     const SK = id => (GW.Skills ? GW.Skills.r(this, id) : 0);
     s.dmg *= 1 + 0.06 * SK('b_edge'); s.crit += 0.04 * SK('b_keen'); s.focusRegen *= 1 + 0.15 * SK('y_well');
@@ -11132,7 +11267,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   const W_ = { get L() { return GW.World.L; } };
 
   // ---------------- region variants: same bodies and fighting styles, new colours, stats and on-hit effects ----------------
-  const burn = (G) => { G.pdot.burn = 3; }, chill = (G) => { G.player.webbed = Math.max(G.player.webbed || 0, 1.4); }, venom = (G) => { G.pdot.poison = 5; };
+  const burn = (G) => { G.pdot.burn = 3 * (1 - ((G._resK || {}).burnRes || 0)); }, chill = (G) => { G.player.webbed = Math.max(G.player.webbed || 0, 1.4 * (1 - ((G._resK || {}).slowRes || 0))); }, venom = (G) => { G.pdot.poison = 5 * (1 - ((G._resK || {}).poisonRes || 0)); };
   function tint(e, col, eyes) {
     const c = new THREE.Color(col);
     for (const m of e.mats) { if (!m.uniforms) continue; if (m.uniforms.uUnlit.value > 0) { if (eyes !== undefined) m.uniforms.uEmissive.value.set(eyes); } else m.uniforms.uColor.value.lerp(c, 0.65); }
@@ -12019,7 +12154,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     this.orbit.frustumCulled = false; sc.add(this.orbit);
     // backdrop: anvil glow floor
     const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 32).rotateX(-Math.PI / 2), GW.mat({ id: ID.GROUND, color: 0x3a2a20 }));
-    floor.position.y = -2.0; sc.add(floor);
+    floor.position.y = -2.0; sc.add(floor); this.floorM = floor;
     this.lights = [
       { p: new THREE.Vector4(2.5, 1.5, 3, 12), c: new THREE.Color(1.0, 0.55, 0.25).multiplyScalar(1.4) },
       { p: new THREE.Vector4(-3, 3, -1, 12), c: new THREE.Color(0.35, 0.45, 0.8) },
@@ -12027,6 +12162,55 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     ];
     this.runes = []; this.metal = 'iron';
   }
+  // ---- armour pieces for the preview: shaped so the source-style bands read (rings round helms, stripes down limbs) ----
+  const PM = new THREE.MeshBasicMaterial();
+  const LA = (pts, seg) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), seg || 28);
+  const add = (g, geo, x, y, z, rx, ry, rz, sx, sy, sz) => { const m = new THREE.Mesh(geo, PM); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) m.scale.set(sx, sy || sx, sz || sx); g.add(m); return m; };
+  function buildPiece(slot, key) {
+    const g = new THREE.Group();
+    if (slot === 'helm') {
+      if (key === 'coif' || key === 'circlet') { add(g, LA([[0, 1.55], [0.45, 1.5], [0.78, 1.25], [0.9, 0.85], [0.92, 0.3], [0.88, -0.1]])); add(g, LA([[0.86, -0.05], [1.2, -0.6], [1.7, -1.3], [1.85, -1.45]]));
+        if (key === 'circlet') add(g, new THREE.TorusGeometry(0.93, 0.07, 8, 32), 0, 0.45, 0, Math.PI / 2); }
+      else if (key === 'hood') { add(g, new THREE.ConeGeometry(0.95, 2.4, 28, 8, true), 0, 0.9, -0.2, -0.3); add(g, LA([[0.85, -0.2], [1.3, -0.8], [1.6, -1.2]])); }
+      else { const top = key === 'greathelm' ? 1.35 : 1.15; add(g, LA([[0, top], [0.5, top - 0.03], [0.85, top - 0.2], [0.98, top - 0.55], [1.0, 0], [0.97, -0.7], [0.88, -0.95]]));
+        if (key === 'sallet') add(g, new THREE.ConeGeometry(1.05, 0.9, 28, 3, true), 0, -0.4, -0.35, -0.5);
+        add(g, new THREE.BoxGeometry(1.4, 0.12, 0.2), 0, 0.25, 0.95);
+        if (key === 'horned') for (const sx of [1, -1]) add(g, new THREE.ConeGeometry(0.25, 1.4, 12, 4), sx * 1.05, 1.0, 0, 0, 0, -sx * 0.9); }
+    } else if (slot === 'shoulders') {
+      for (const sx of [1, -1]) { const cap = new THREE.SphereGeometry(0.9, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.55); add(g, cap, sx * 1.15, 0.3, 0, 0, 0, sx * 0.35, 1.1, 0.85, 1.0);
+        for (let k = 1; k <= 3; k++) add(g, new THREE.CylinderGeometry(0.92 - k * 0.04, 0.98 - k * 0.04, 0.22, 28, 1, true), sx * (1.15 + k * 0.08), 0.15 - k * 0.27, 0, 0, 0, sx * 0.35);
+        if (key === 'bonespaulders') add(g, new THREE.ConeGeometry(0.16, 0.9, 10), sx * 1.15, 1.2, 0, 0, 0, -sx * 0.4); }
+    } else if (slot === 'chest') {
+      const skirt = key === 'hauberk' || key === 'mithrilmail' ? -2.1 : key === 'leather' ? -1.3 : -1.6;
+      add(g, LA([[0.55, 1.7], [1.05, 1.55], [1.25, 1.1], [1.2, 0.3], [1.0, -0.4], [1.05, -0.9], [1.15, skirt]]), 0, 0, 0, 0, 0, 0, 1, 1, 0.72);
+      for (const sx of [1, -1]) add(g, new THREE.CylinderGeometry(0.34, 0.4, 0.9, 20, 3, true), sx * 1.25, 1.15, 0, 0, 0, sx * 0.6);
+    } else if (slot === 'gloves') {
+      for (const sx of [1, -1]) { const h = new THREE.Group(); h.position.x = sx * 0.85; h.rotation.z = sx * 0.12; g.add(h);
+        add(h, LA([[0.42, 1.4], [0.46, 0.9], [0.4, 0.3], [0.34, 0.0]], 24));
+        add(h, new THREE.BoxGeometry(0.7, 0.75, 0.32, 3, 4, 2), 0, -0.4, 0);
+        for (let f = 0; f < 4; f++) add(h, new THREE.CylinderGeometry(0.075, 0.08, 0.55, 10, 3), -0.25 + f * 0.165, -1.05, 0);
+        add(h, new THREE.CylinderGeometry(0.08, 0.09, 0.45, 10, 3), sx * 0.42, -0.45, 0.05, 0, 0, sx * 0.8); }
+    } else if (slot === 'legs') {
+      add(g, LA([[0.95, 1.9], [1.05, 1.5], [1.1, 1.2]], 28), 0, 0, 0, 0, 0, 0, 1, 1, 0.7);
+      for (const sx of [1, -1]) { add(g, LA([[0.5, 1.3], [0.48, 0.6], [0.4, 0.0], [0.36, -0.15]], 22), sx * 0.52, 0, 0);
+        add(g, LA([[0.36, -0.2], [0.37, -0.8], [0.3, -1.5], [0.27, -1.9]], 22), sx * 0.52, 0, 0);
+        if (key === 'greaves') add(g, new THREE.SphereGeometry(0.33, 18, 10), sx * 0.52, -0.12, 0.12); }
+    } else if (slot === 'boots') {
+      for (const sx of [1, -1]) { add(g, LA([[0.36, 1.1], [0.37, 0.5], [0.4, -0.2]], 22), sx * 0.6, 0, 0);
+        const foot = new THREE.BoxGeometry(0.62, 0.45, 1.5, 3, 2, 6); if (key === 'sabatons') { const p = foot.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0.4) p.setX(i, p.getX(i) * (1 - (p.getZ(i) - 0.4) * 0.8)); foot.computeVertexNormals(); }
+        add(g, foot, sx * 0.6, -0.42, 0.45); }
+    } else if (slot === 'cloak') {
+      const c = new THREE.CylinderGeometry(0.9, 1.7, 3.4, 32, 10, true, Math.PI * 0.6, Math.PI * 0.8); const p = c.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) + Math.sin(p.getX(i) * 4) * 0.12 * (1.7 - y) / 3.4); } c.computeVertexNormals(); add(g, c, 0, 0, 0);
+      add(g, new THREE.TorusGeometry(0.85, 0.12, 8, 24, Math.PI), 0, 1.7, 0, Math.PI / 2, 0, Math.PI);
+    }
+    return g;
+  }
+  View.prototype.setPiece = function (slot, key) {
+    if (this.piece) { this.scene.remove(this.piece); this.piece = null; }
+    this.mode = slot || 'weapon'; this.sword.visible = !slot;
+    if (slot && key && key !== 'none') { this.piece = buildPiece(slot, key); this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
+  };
   View.prototype.set = function (metal, runes) {
     this.metal = metal; this.runes = runes.filter(Boolean);
     const m = METALS[metal];
@@ -12040,7 +12224,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   View.prototype.update = function (dt, w, h, rect) {
     this.t += dt;
     if (!this.dragging) this.rotY += dt * 0.35;
-    this.sword.rotation.set(this.rotX, this.rotY, 0.35, 'XYZ');
+    this.sword.rotation.set(this.rotX, this.rotY, 0.35, 'XYZ'); if (this.piece) this.piece.rotation.set(this.rotX * 0.6, this.rotY, 0, 'XYZ');
+    this.floorM && (this.floorM.visible = false);
     this.cam.aspect = w / h; this.cam.fov = w < h ? 48 : 35; this.cam.updateProjectionMatrix();
     this.cam.position.set(0, 0.6, this.zoom); this.cam.lookAt(0, 0.6, 0);
     if (rect) this.cam.setViewOffset(w, h, w / 2 - rect.cx, h / 2 - rect.cy, w, h); else this.cam.clearViewOffset();
@@ -12085,8 +12270,70 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     return { cx: side.left / 2, cy: (top + H - 26) / 2 };
   };
 
+  const K = () => GW.Knight;
+  let asel = null;
+  function armorPanel(slot) {
+    const P = G.player, Kn = K(), key = P.gear[slot], it = Kn.GEAR[slot][key], none = key === 'none', f = none ? null : Kn.pieceForge(P, key);
+    const hex = c => '#' + c.toString(16).padStart(6, '0');
+    document.getElementById('f-name').textContent = 'CRAFT · ' + (none ? it.name : Kn.pieceName(P, key));
+    // runes into the piece
+    const rr = document.getElementById('f-runes'); rr.innerHTML = '';
+    Object.keys(RUNES).forEach(k => { const Rn = RUNES[k], n = P.inv.runes[k] || 0, ar = Kn.ARMOR_RUNE[k];
+      const b = document.createElement('button'); b.className = 'chip rune' + (n && f && f.runes.length ? '' : ' off');
+      b.innerHTML = `<span style="color:${hex(Rn.color)}">${Rn.g}</span>` + (n ? `<span class="n">${n}</span>` : '');
+      b.onclick = () => { if (!f || !f.runes.length) { G.ui.toast(none ? 'Wear a piece first' : 'This piece takes no runes', 1.4); return; } if (!n) { G.ui.toast('You have no ' + Rn.name + ' rune yet', 1.2); return; }
+        const i = f.runes.indexOf(null); if (i < 0) { G.ui.toast('All slots are full: tap a slot to free it', 1.4); return; }
+        f.runes[i] = k; P.inv.runes[k]--; GWAudio.sfx('socket'); P.recalc(); G.save(); F.render(); };
+      tip(b, Rn.name + ' rune in armour\n' + (ar ? ar[0] : '') + '\nowned: ' + n); rr.appendChild(b); });
+    // metals
+    const mm = document.getElementById('f-metals'); mm.innerHTML = '';
+    if (!f || !Kn.forgeable(it)) { const d = document.createElement('span'); d.className = 'chip off'; d.textContent = none ? 'nothing worn' : 'leather and cloth take no metal'; mm.appendChild(d); }
+    else { if (!asel || asel.key !== key) asel = { key, m: f.metal };
+      Object.keys(METALS).forEach(k => { const M = METALS[k]; if (M.legendary) return; const n = k === 'iron' ? '∞' : (P.inv.ingots[k] || 0), owned = k === 'iron' || n >= 2 || k === f.metal;
+        const b = document.createElement('button'); b.className = 'chip' + (k === asel.m ? ' sel' : '') + (owned ? '' : ' off');
+        b.innerHTML = `<span style="color:${hex(M.color)}">${M.glyph}</span> ${k === f.metal ? 'as forged' : M.name}` + (k !== f.metal && k !== 'iron' ? `<span class="n">${n}</span>` : '');
+        b.onclick = () => { asel.m = k; GWAudio.sfx('ui'); F.render(); };
+        const tr = Kn.METAL_TRAIT[k]; tip(b, M.name + ' armour\nprotection ×' + Kn.METAL_ARMOR(k).toFixed(2) + (tr ? '\n◈ ' + tr[0] + ': ' + tr[1] : '')); mm.appendChild(b); }); }
+    // the pieces you own for this slot
+    const fa = document.getElementById('f-arms'); fa.innerHTML = '';
+    for (const k of Object.keys(Kn.GEAR[slot])) { if (k !== 'none' && !P.inv.armor[k]) continue; const g2 = Kn.GEAR[slot][k];
+      const b = document.createElement('button'); b.className = 'chip' + (k === key ? ' sel' : ''); b.innerHTML = `<span style="color:${hex(g2.color || 0x6b7385)}">${Kn.pattern(g2.set)}</span> ${k === 'none' ? g2.name : Kn.pieceName(P, k)}`;
+      b.onclick = () => { P.gear[slot] = k; Kn.dress(P); P.recalc(); GWAudio.sfx('block'); G.save(); F.render(); }; fa.appendChild(b); }
+    // sockets
+    const ss = document.getElementById('f-slots'); ss.innerHTML = '';
+    (f ? f.runes : []).forEach((r, i) => { const d = document.createElement('div'); d.className = 'slot' + (r ? ' full' : '');
+      if (r) { d.textContent = RUNES[r].g; d.style.color = hex(RUNES[r].color); d.style.borderColor = d.style.color; } else d.textContent = '+';
+      d.onclick = () => { if (!r) return; P.inv.runes[r] = (P.inv.runes[r] || 0) + 1; f.runes[i] = null; GWAudio.sfx('ui'); P.recalc(); G.save(); F.render(); };
+      if (r) tip(d, RUNES[r].name + ': ' + (Kn.ARMOR_RUNE[r] || [''])[0] + '\ntap: take out'); ss.appendChild(d); });
+    // stats, as forged and as it would be in the chosen metal
+    const lines = [];
+    if (none) lines.push(it.desc);
+    else { const now = Kn.pieceStats(P, key), want = asel && f.metal !== asel.m ? (() => { const o = f.metal; f.metal = asel.m; const s2 = Kn.pieceStats(P, key); f.metal = o; return s2; })() : null;
+      lines.push(`Metal: <b>${f.metal ? METALS[f.metal].name : '—'}</b>   tier ${it.tier}`);
+      lines.push(`Armour: <b>${now.armor}</b>` + (want ? (want.armor > now.armor ? ` <span style="color:#7fcf6a">▲${(want.armor - now.armor).toFixed(1)}</span>` : ` <span style="color:#e0484a">▼${(now.armor - want.armor).toFixed(1)}</span>`) : ''));
+      if (now.hp) lines.push('Health +' + now.hp); if (now.crit) lines.push('Critical +' + Math.round(now.crit * 100) + '%'); if (now.move) lines.push('Move speed ' + (now.move > 0 ? '+' : '') + Math.round(now.move * 100) + '%');
+      if (now.stam) lines.push('Stamina regen +' + Math.round(now.stam * 100) + '%'); if (now.focus) lines.push('Focus regen +' + Math.round(now.focus * 100) + '%'); if (now.ward) lines.push('Damage taken -' + Math.round(now.ward * 100) + '%');
+      const tr = f.metal && Kn.METAL_TRAIT[f.metal]; if (tr) lines.push(`<span style="color:#ffd88a">◈ ${tr[0]}</span> <span style="color:#b8b0a0">${tr[1]}</span>`);
+      for (const r of f.runes) if (r) lines.push(`<span style="color:${hex(RUNES[r].color)}">${RUNES[r].g}</span> ${Kn.ARMOR_RUNE[r][0]}`);
+      lines.push(`<span style="color:#8a90a0">${it.desc}</span>`);
+      lines.push(`Sockets: ${f.runes.filter(Boolean).length} / ${f.runes.length}`); }
+    document.getElementById('f-stats').innerHTML = lines.join('\n');
+    const tb = document.getElementById('f-temper'), can = f && asel && asel.m !== f.metal && (asel.m === 'iron' || (P.inv.ingots[asel.m] || 0) >= 2) && (P.inv.shards || 0) >= 30;
+    tb.disabled = !can; tb.textContent = f && Kn.forgeable(it) ? (asel && asel.m !== f.metal ? 'Reforge in ' + METALS[asel.m].name : 'Pick a metal to reforge') : 'Nothing to reforge';
+  }
+  F.armorTemper = function () { const P = G.player, Kn = K(), slot = F.tab, key = P.gear[slot]; if (!asel || key === 'none') return false; const f = Kn.pieceForge(P, key);
+    if (asel.m === f.metal || (P.inv.shards || 0) < 30) return false; if (asel.m !== 'iron') { if ((P.inv.ingots[asel.m] || 0) < 2) return false; P.inv.ingots[asel.m] -= 2; }
+    P.inv.shards -= 30; f.metal = asel.m; Kn.dress(P); P.recalc(); G.save(); return true; };
   F.render = function () {
-    const P = G.player, w = P.weapon;
+    const T = F.tab || 'weapon', P = G.player;
+    document.querySelectorAll('#f-tabs .bt').forEach(b => b.classList.toggle('on', b.dataset.t === T));
+    document.getElementById('f-up').style.display = T === 'weapon' ? '' : 'none';
+    document.getElementById('f-msec').textContent = T === 'weapon' ? 'Blade metal: 1 ingot to reforge' : 'Metal of the armour: 2 ingots + 30 ◈ to reforge';
+    document.getElementById('f-asec').textContent = T === 'weapon' ? 'On the anvil' : K().SLOT_NAME[T] + ' you own (tap to wear)';
+    if (view) view.setPiece(T === 'weapon' ? null : T, T === 'weapon' ? null : G.player.gear[T]);
+    if (T !== 'weapon') armorPanel(T);
+    else {
+    const w = P.weapon; document.getElementById('f-temper').textContent = 'Temper blade';
     document.getElementById('f-name').textContent = (GW.Arms.cur(P).name + ' · ') + F.weaponName({ metal: sel, runes: w.runes, up: w.up, cls: w.cls });
     // runes
     const rr = document.getElementById('f-runes'); rr.innerHTML = '';
@@ -12156,6 +12403,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const ub = document.getElementById('f-up'); if (ub) { const c = F.upCost(w), ok = F.canUpgrade(P, w), g = P.inv.ingots;
       ub.disabled = !ok;
       ub.innerHTML = !c ? 'Fully upgraded (+5)' : `Upgrade to +${(w.up || 0) + 1}<br><small>${g.iron || 0}/${c.iron} iron ingots · ${P.inv.shards || 0}/${c.shards} ◈${c.steel ? ` · ${g.steel || 0}/${c.steel} steel` : ''}${(w.up || 0) + 1 === 3 ? ' · opens a 4th socket' : ''}</small>`; }
+    }
     // smelting
     const sm = document.getElementById('f-smelt'); if (sm) { sm.innerHTML = '';
       const ores = P.inv.ores || {}, hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -12172,7 +12420,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     // armour: crafted at the anvil from ingots, hides and shards
     const ar2 = document.getElementById('f-armor'); if (ar2) { ar2.innerHTML = '';
       const K = GW.Knight, hex = c => '#' + c.toString(16).padStart(6, '0'), have = k => k === 'shards' ? (P.inv.shards || 0) : k === 'hide' ? ((P.inv.ores || {}).hide || 0) : ((P.inv.ingots || {})[k] || 0);
-      for (const k in K.RECIPES) { const sl = K.SLOTS.find(q => K.GEAR[q][k]), it = K.GEAR[sl][k], rc = K.RECIPES[k], owned = !!P.inv.armor[k], ok = !owned && Object.entries(rc).every(([m, n]) => have(m) >= n);
+      for (const k in K.RECIPES) { const sl = K.SLOTS.find(q => K.GEAR[q][k]); if (F.tab && F.tab !== 'weapon' && sl !== F.tab) continue; const it = K.GEAR[sl][k], rc = K.RECIPES[k], owned = !!P.inv.armor[k], ok = !owned && Object.entries(rc).every(([m, n]) => have(m) >= n);
         const need = Object.entries(rc).map(([m, n]) => { const g = m === 'shards' ? '◈' : m === 'hide' ? '≈' : METALS[m].glyph, c = m === 'shards' ? 0x9fd8ff : m === 'hide' ? 0x9a7a5a : METALS[m].color; return `<span style="color:${hex(c)}">${g}</span>${have(m)}/${n}`; }).join(' ');
         const b = document.createElement('button'); b.className = 'chip smelt' + (ok ? '' : ' off') + (owned ? ' sel' : '');
         b.innerHTML = owned ? `<span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name} ✓` : `${need} → <span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name}`;
@@ -12190,12 +12438,16 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
 
   UIF.init = function () {
     document.getElementById('f-close').onclick = () => UIF.close();
+    { const head = document.querySelector('#forge .f-head'), tabs = document.createElement('div'); tabs.id = 'f-tabs';
+      tabs.innerHTML = ['weapon'].concat(GW.Knight.SLOTS).map(t => `<button class="bt" data-t="${t}">${t === 'weapon' ? 'Weapon' : GW.Knight.SLOT_NAME[t]}</button>`).join('');
+      head.after(tabs); tabs.querySelectorAll('.bt').forEach(b => { b.onclick = () => { F.tab = b.dataset.t; GWAudio.sfx('ui'); F.render(); }; }); }
     document.getElementById('f-up').onclick = () => {
       const P = G.player; if (!F.upgrade(P, P.weapon)) return;
       GWAudio.sfx('anvil'); setTimeout(() => GWAudio.sfx('anvil'), 160); setTimeout(() => GWAudio.sfx('level'), 380);
       G.ui.toast(F.weaponName(P.weapon), 2.2); G.flashWhite = 0.4; G.save(); F.render();
     };
     document.getElementById('f-temper').onclick = () => {
+      if (F.tab && F.tab !== 'weapon') { if (F.armorTemper()) { GWAudio.sfx('anvil'); setTimeout(() => GWAudio.sfx('anvil'), 180); setTimeout(() => GWAudio.sfx('socket'), 420); G.flashWhite = 0.5; G.ui.toast(GW.Knight.pieceName(G.player, G.player.gear[F.tab]), 2); F.render(); } return; }
       const P = G.player, w = P.weapon;
       if (sel === w.metal) return;
       if (sel !== 'iron') { if (!(P.inv.ingots[sel] > 0)) return; P.inv.ingots[sel]--; }
@@ -12212,6 +12464,122 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     cv.addEventListener('wheel', e => { if (!UIF.isOpen()) return; view.zoom = GW.clamp(view.zoom + e.deltaY * 0.005, 4, 12); }, { passive: true });
     cv.addEventListener('touchmove', e => { if (!UIF.isOpen() || e.touches.length !== 2) return; const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) view.zoom = GW.clamp(view.zoom - (d - pinch) * 0.02, 4, 12); pinch = d; }, { passive: true });
     cv.addEventListener('touchend', () => { pinch = null; });
+  };
+})();
+
+</script>
+<script>
+// Glyphwake: the source-style ASCII renderer for the forge and gear previews.
+// Black ground; letters sit in bands that follow the form (rings round a coif, stripes down a greave);
+// the lit side is dense (8 S 3), the turning side thins (c ( ) o), the dark side is empty; a thin
+// outline of / \ | _ - traces the silhouette.
+(function () {
+  'use strict';
+  const GW = window.GW;
+  const SV = GW.SrcView = {};
+  const RAMP = " .,:c()o3S8";   // by brightness
+  const EDGE = "-|/\\_";       // outline: horizontal, vertical, two diagonals, floor
+  const CHARS = RAMP + EDGE, NC = CHARS.length;
+  let atlas = null, rt = null, mat = null, post = null, quad = null, pcam = null, pscene = null;
+
+  function makeAtlas() {
+    const cw = 32, ch = 48, c = document.createElement('canvas'); c.width = cw * NC; c.height = ch;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#fff'; g.font = 'bold 38px "JetBrains Mono", "DejaVu Sans Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < NC; i++) g.fillText(CHARS[i], i * cw + cw / 2, ch / 2 + 2);
+    const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
+  }
+  function init() {
+    atlas = makeAtlas();
+    rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
+    // pass 1: brightness, band phase, band index, coverage
+    mat = new THREE.ShaderMaterial({
+      uniforms: { uInv: { value: new THREE.Matrix4() }, uFreq: { value: 15 }, uLight: { value: new THREE.Vector3(-0.5, 0.7, 0.6).normalize() } },
+      vertexShader: `
+        #include <common>
+        #include <skinning_pars_vertex>
+        uniform mat4 uInv; varying vec3 vN; varying vec3 vO; varying vec3 vV;
+        void main() {
+          vec3 objectNormal = normal; vec3 transformed = position;
+          #include <skinbase_vertex>
+          #include <skinnormal_vertex>
+          #include <skinning_vertex>
+          vec4 p = vec4(transformed, 1.0); vec3 n = objectNormal;
+          #ifdef USE_INSTANCING
+            p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+          #endif
+          vec4 w = modelMatrix * p;
+          vN = normalize(mat3(modelMatrix) * n); vO = (uInv * w).xyz; vV = normalize(cameraPosition - w.xyz);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `
+        uniform float uFreq; uniform vec3 uLight; varying vec3 vN; varying vec3 vO; varying vec3 vV;
+        void main() {
+          vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+          float lam = max(dot(n, uLight), 0.0), rim = pow(1.0 - max(dot(n, vV), 0.0), 3.0) * 0.35;
+          float lum = clamp(lam * 0.95 + rim, 0.0, 1.0);
+          float b = vO.y * uFreq + 0.35 * sin(atan(vO.z, vO.x) * 2.0);   // rings round the form, gently wavering
+          gl_FragColor = vec4(lum, fract(b), fract(floor(b) * 0.137), 1.0);
+        }`,
+      side: THREE.DoubleSide,
+    });
+    // pass 2: glyphs per cell
+    post = new THREE.ShaderMaterial({
+      uniforms: { tSrc: { value: null }, tAtlas: { value: atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2(9, 15) }, uTint: { value: new THREE.Color(1, 1, 1) }, uNC: { value: NC } },
+      vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tSrc; uniform sampler2D tAtlas; uniform vec2 uRes; uniform vec2 uCell; uniform vec3 uTint; uniform float uNC; varying vec2 vU;
+        float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        vec4 at(vec2 c) { return texture2D(tSrc, (c + 0.5) * uCell / uRes); }
+        void main() {
+          vec2 fc = vU * uRes, cell = floor(fc / uCell), cuv = fract(fc / uCell);
+          vec4 s = at(cell);
+          float l = at(cell + vec2(-1.0, 0.0)).a, r = at(cell + vec2(1.0, 0.0)).a, d = at(cell + vec2(0.0, -1.0)).a, u = at(cell + vec2(0.0, 1.0)).a;
+          float ul = at(cell + vec2(-1.0, 1.0)).a, ur = at(cell + vec2(1.0, 1.0)).a, dl = at(cell + vec2(-1.0, -1.0)).a, dr = at(cell + vec2(1.0, -1.0)).a;
+          float gi = -1.0, bright = 0.0;
+          bool edge = false;   // a single outline, just outside the form
+          bool outside = s.a < 0.5 && (l + r + u + d) > 0.5;
+          if (edge || outside) {   // the outline: pick the stroke from the coverage gradient
+            float gx = (r + ur + dr) - (l + ul + dl), gy = (u + ul + ur) - (d + dl + dr);
+            float a = atan(gy, gx); float aa = mod(a + 3.14159, 3.14159);
+            float k = aa < 0.39 || aa > 2.75 ? 1.0 : aa < 1.18 ? 3.0 : aa < 1.96 ? 0.0 : 2.0;   // | (left/right side), \\, - (top/bottom), /
+            if (outside && gy > 0.5 && abs(gx) < 0.6) k = 4.0;   // under the form: a floor line
+            gi = 11.0 + k; bright = edge ? 0.75 : 0.5;
+          } else if (s.a > 0.5) {
+            float lum = s.r;
+            float band = s.g;
+            if (lum > 0.07 && band < 0.62) {   // glyphs ride the bands; the gaps between them stay dark
+              float idx = clamp(floor(lum * 10.5 + (h(cell + s.b * 31.0) - 0.5) * 2.2), 1.0, 10.0);
+              gi = idx; bright = 0.35 + 0.75 * lum;
+            }
+          }
+          if (gi < 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          float g = texture2D(tAtlas, vec2((gi + cuv.x) / uNC, cuv.y)).r;
+          gl_FragColor = vec4(uTint * g * bright, 1.0);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false;
+    pscene = new THREE.Scene(); pscene.add(quad); pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+  // render `scene` through `cam` in the source style. root: the object whose local space the bands follow.
+  SV.render = function (renderer, scene, cam, root, o) {
+    if (!rt) init(); o = o || {};
+    const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), dpr = renderer.getPixelRatio();
+    if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
+    root.updateMatrixWorld(true); mat.uniforms.uInv.value.copy(root.matrixWorld).invert();
+    mat.uniforms.uFreq.value = o.freq || 15;
+    const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
+    mat.uniforms.uLight.value.set(-0.55, 0.75, 0).add(camDir.clone().multiplyScalar(-0.7)).normalize();
+    const prevO = scene.overrideMaterial, prevB = scene.background, prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
+    scene.overrideMaterial = mat; scene.background = null;
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+    scene.overrideMaterial = prevO; scene.background = prevB;
+    post.uniforms.tSrc.value = rt.texture; post.uniforms.uRes.value.set(sz.x, sz.y);
+    const k = (o.cell || 1) * dpr; post.uniforms.uCell.value.set(Math.round(9 * k), Math.round(15 * k));
+    if (o.tint) post.uniforms.uTint.value.copy(o.tint); else post.uniforms.uTint.value.setRGB(0.95, 0.94, 0.9);
+    renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(pscene, pcam);
+    renderer.setClearColor(prevC, prevA);
   };
 })();
 
@@ -14037,7 +14405,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           P.weapon = d.weapon; P.inv = d.inv; if (P.inv.kindling === undefined) P.inv.kindling = 3;
           (d.fires || []).forEach(f => makeFire(f.x, f.z, f.left, true));
           P.inv.armor = P.inv.armor || { greathelm: 1, knightplate: 1, crimson: 1 }; P.cd = {};
-          P.gear = Object.assign({}, GW.Knight.DEFAULT, d.gear || {}); GW.Knight.dress(P);
+          P.gear = Object.assign({}, GW.Knight.DEFAULT, d.gear || {}); P.inv.armor = Object.assign({}, GW.Knight.STARTER, P.inv.armor || {}); GW.Knight.dress(P);
           if (d.tod !== undefined) G.tod = d.tod;
           G.castleLooted = !!d.castleLooted; G.items = d.items || {};
           G.stage = Math.max(0, Math.min(QUESTS.length - 1, d.stage | 0)); G.counters = d.counters || {}; G.respawn = d.respawn; G.bossDead = d.bossDead;
@@ -14459,6 +14827,15 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       }
     }
     dmg = Math.round(dmg * (1 - P.ws.ward) * (1 - (P.gs ? P.gs.reduce : 0)) * (GW.Skills.r(P, 'w_hardy') ? 0.92 : 1)); P.lastHurtT = G.t;
+    { const fl = (P.gs && P.gs.flags) || {}, src = o.src;   // armour traits and runes
+      if (fl.undeadRes && src && src.T && src.T.kind === 'undead') dmg = Math.round(dmg * (1 - Math.min(0.4, fl.undeadRes)));
+      if (src && src.alive && src.status && !o.dot) {
+        if (fl.thornBurn) { src.status.burn = Math.max(src.status.burn || 0, 2); src.status.burnD = Math.max(src.status.burnD || 0, 4 + P.level); }
+        if (fl.thornChill) src.status.slow = Math.max(src.status.slow || 0, 1.5);
+        if (fl.thornPoison) { src.status.poison = Math.max(src.status.poison || 0, 3); src.status.poisonD = Math.max(src.status.poisonD || 0, 3 + P.level * 0.6); }
+        if (fl.thornStorm && Math.random() < fl.thornStorm) { G.hitEnemy(src, 8 + P.level * 2, { from: P.pos }); G.parts.spark.burst(src.pos.x, src.pos.y + 1, src.pos.z, 14, 4, 0xc08aff, 0.5, 1, 0); } }
+      if (fl.thirstHit && G.t - (P._thirstT || -9) > 1) { P._thirstT = G.t; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * fl.thirstHit); }
+      G._resK = fl; }
     P.hp -= dmg; P.hurtT = 0.35; G.hurtFx = Math.min(1, G.hurtFx + 0.6);
     UI.float(String(dmg), P.pos, { color: '#ff5050', size: 15, y: 2.4 });
     GWAudio.sfx('hurt'); G.shake(o.heavy ? 0.6 : 0.3); G.hitstop = 0.06;
@@ -15216,7 +15593,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       v.update(dt, window.innerWidth, window.innerHeight, GW.Forge.freeRect());
       GW.LU.uFog.value = 0;
       GW.LU.uAmb.value.setRGB(0.07, 0.07, 0.09);
-      G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
+      if (GW.SrcView) GW.SrcView.render(G.R.r, v.scene, v.cam, v.piece || v.sword, { freq: 4.6 * 9.5 / v.zoom, tint: G.flashWhite > 0 ? new THREE.Color(1, 1, 1).multiplyScalar(1 + G.flashWhite) : null });
+      else G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
       G.flashWhite = Math.max(0, G.flashWhite - dt * 2);
       GW.LU.uFog.value = 0.012; GW.LU.uAmb.value.setRGB(0.17, 0.2, 0.26);
       return;
