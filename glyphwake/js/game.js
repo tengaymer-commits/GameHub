@@ -361,7 +361,7 @@
     G.parts.spark.burst(it.x, P.pos.y + 0.9, it.z, 12, 4, O.color, 0.4, 1, -6);
     G.addHitGlyphs(it.x, P.pos.y + 1, it.z, 6, col);
     if (it.hits < 3) { UI.float(it.hits + '/3', new V3(it.x, P.pos.y, it.z), { color: col, size: 12, y: 2.2, life: 0.6 }); return; }
-    const n = 1 + (Math.random() < 0.5 ? 1 : 0) + ((it.lvl || 1) >= 6 ? 1 : 0) + (Math.random() < (P.ws.xp || 0) ? 1 : 0);
+    const n = 1 + (Math.random() < 0.5 ? 1 : 0) + ((it.lvl || 1) >= 6 ? 1 : 0) + (Math.random() < (P.ws.xp || 0) ? 1 : 0) + (GW.Skills.r(P, 'w_forage') ? 1 : 0);
     give('ore', it.ore, n); it.hits = 0; G.mined[it.id] = Date.now(); if (it.crystals) it.crystals.visible = false;
     G.glyphRing(it.x, P.pos.y + 1, it.z, 0.6, 14, O.g + '*·', col, 5, 0.6, 15); save();
   };
@@ -702,6 +702,9 @@
   function buildFire() {
     const P = G.player, W = GW.World;
     if (P.state === 'dead' || P.floor) return;
+    // standing by one of your own fires: F puts it out and you take the kindling back (if it hasn't burned low)
+    { const mine = G.ownFires.find(f => Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 3.2);
+      if (mine) { const back = mine.left > FIRE_LIFE * 0.4; douse(mine); G.scene.remove(mine.g); if (mine.col) W.removeCollider(mine.col); W.flames = W.flames.filter(fl => !mine.flames.includes(fl)); W.fires = W.fires.filter(o => o !== mine); if (back) P.inv.kindling = (P.inv.kindling || 0) + 1; GWAudio.sfx('ui'); UI.toast(back ? 'You put the fire out and take the kindling back.' : 'You stamp out the embers.', 2.2); save(); return; } }
     if (!(P.inv.kindling > 0)) { UI.toast('No kindling. Enemies sometimes drop it.', 2.5); return; }
     const x = P.pos.x + Math.sin(P.yaw) * 1.8, z = P.pos.z + Math.cos(P.yaw) * 1.8;
     if (W.blocked(x, z, 1.1) || W.riverAt(x, z) < 6 || G.nearFire(x, z, 4) || Math.abs(W.heightAt(x, z) - P.pos.y) > 0.8) { UI.toast("Can't build a fire here.", 2); return; }
@@ -717,6 +720,7 @@
     if (!quiet) for (let k = 0; k < 30; k++) G.parts.spark.emit(x, W.heightAt(x, z) + 0.4, z, (Math.random() - 0.5) * 2, 2 + Math.random() * 4, (Math.random() - 0.5) * 2, 1.5, 1.2, 0xffa040, -1);
     W.burn(x, z, 2.3);
     f.left = left; G.ownFires.push(f);
+    if (f.rest) f.rest.label = 'Rest by your fire  ·  F: put it out';
   }
   function douse(f) {
     const W = GW.World;
@@ -748,7 +752,7 @@
   const AFFIX = [['Swift', e => { e.spdK = 1.4; }], ['Stout', e => { e.maxHp = e.hp = Math.round(e.maxHp * 1.6); e.model.scale.multiplyScalar(1.12); }], ['Fierce', e => { e.dmgMul *= 1.35; }], ['Warded', e => { e.wardK = 0.65; }], ['Vampiric', e => { e.leech = 0.25; }]];
   G.makeChampion = function (e, R) {
     const a = AFFIX[Math.floor((R ? R() : Math.random()) * AFFIX.length)];
-    e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.dmgMul *= 1.25; e.model.scale.multiplyScalar(1.2); a[1](e);
+    const was = e.elite; e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * (was ? 1.35 : 2.2)); e.dmgMul *= was ? 1.15 : 1.25; e.model.scale.multiplyScalar(was ? 1.08 : 1.2); a[1](e);
     e.title = a[0] + ' ' + e.T.name + ' · champion · lv ' + (e.lvl || 1); e.champ = a[0];
   };
   // ---------------- game flow ----------------
@@ -823,7 +827,7 @@
     const P = G.player;
     if (!it.own) G.discovered[it.name] = true;
     fade(() => {
-      P.hp = P.maxHp; P.flasks = P.maxFlasks; P.fo = 100; P.st = 100;
+      P.hp = P.maxHp; P.flasks = P.maxFlasks; P.fo = 100; P.st = P.maxSt || 100;
       G.respawn = { x: it.x, z: it.z };
       resetEnemies();
       P.place(it.x, it.z + 2.2);
@@ -940,7 +944,7 @@
     fade(() => {
       if (G.dungeon) leaveLevel(true);
       const P = G.player, sp = G.respawn || { x: GW.World.L.start.x, z: GW.World.L.start.z + 5 };
-      P.state = 'move'; P.hp = P.maxHp; P.flasks = P.maxFlasks; P.st = 100; P.fo = 60;
+      P.state = 'move'; P.hp = P.maxHp; P.flasks = P.maxFlasks; P.st = P.maxSt || 100; P.fo = 60;
       resetEnemies(); P.place(sp.x, sp.z + 2.2);
       G.state = 'play'; $('hud').classList.remove('hidden');
     });
@@ -1109,18 +1113,16 @@
     if (P.ws.flags && P.ws.flags.drainKill && (e.status.poison || 0) > 0) { P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.06); UI.float('+' + Math.round(P.maxHp * 0.06), P.pos, { color: '#8aff6a', size: 12, y: 2.4 }); }
     if (e.keyDrop && !(G.items && G.items.keepKey)) { G.items = G.items || {}; G.items.keepKey = true; UI.toast('<span style="color:#c8ccd8">⚷</span> The Hollow Captain drops an iron key', 3); GWAudio.sfx('pickup'); save(); }
     if (e.type === 'husk') { count('husk'); if (QUESTS[G.stage].id !== 'wake') gainXP(1); else gainXP(e.T.xp); return; }
-    gainXP(e.T.xp * (1 + P.ws.xp) * (1 + 0.15 * ((e.lvl || 1) - 1)) * (e.elite ? 3 : 1));
+    const gap = P.level - (e.lvl || 1), xpK = gap <= 1 ? 1 : Math.max(0.15, 1 - 0.2 * (gap - 1));   // foes far below you teach little
+    gainXP(e.T.xp * (1 + P.ws.xp) * (1 + 0.15 * ((e.lvl || 1) - 1)) * (e.elite ? 3 : 1) * xpK);
     count(e.type);
     give('shards', Math.round((2 + (e.lvl || 1)) * (e.elite ? 5 : 1)), true);
     // drops
     const luck = 1 + P.ws.xp;
-    const drops = { wolf: [['rune', ['ember', 'frost', 'venom', 'swift'], 0.12], ['ingot', ['bronze'], 0.12]],
-      hollow: [['rune', ['keen', 'ward', 'storm', 'vigor'], 0.16], ['ingot', ['steel', 'silver'], 0.2]],
-      wisp: [['rune', ['storm', 'frost', 'thirst'], 0.16], ['ingot', ['duskglass', 'gold'], 0.14]] }[e.base] || [];
-    const armorDrops = { wolf: [['armor', ['leather', 'coif'], 0.05]], hollow: [['armor', ['hauberk', 'coif', 'sallet'], 0.08]], wisp: [['armor', ['scale', 'night'], 0.07]] }[e.base] || [];
-    drops.push(...armorDrops.filter(([, pool]) => pool.some(k => !P.inv.armor[k])).map(([k, pool, ch]) => [k, pool.filter(x => !P.inv.armor[x]), ch]));
+    // drop rules: what a foe can carry depends on what it is, how strong it is and where it lives (see the README's loot table)
+    const drops = G.dropTable(e);
     for (const [kind, pool, ch] of drops) if (Math.random() < ch * luck) spawnPickup(kind, pool[Math.floor(Math.random() * pool.length)], e.pos);
-    if (!e.T.boss && Math.random() < (e.hunter ? 0.5 : 0.3)) spawnPickup('kindling', 'kindling', e.pos);
+    if (!e.T.boss && Math.random() < (e.hunter ? 0.5 : 0.3) * (GW.Skills.r(P, 'w_forage') >= 2 ? 1.5 : 1)) spawnPickup('kindling', 'kindling', e.pos);
     if (e.elite && Math.random() < 0.25) { const k = G.unknownAbil(); if (k) spawnPickup('abil', k, e.pos); }
     if (e.bossKey) regionBossDefeated(e);
     else if (e.type === 'widow') widowDefeated(e);
@@ -1145,7 +1147,7 @@
     });
   };
   function spawnPickup(kind, key, at, fixedY, tag) {
-    const col = kind === 'arms' ? new THREE.Color(GW.Arms.CLS[key].col).getHex() : kind === 'abil' ? new THREE.Color(GW.Abil.LIST[key].col).getHex() : kind === 'kindling' ? 0xd08040 : kind === 'rune' ? GW.Forge.RUNES[key].color : kind === 'armor' ? (GW.Knight.GEAR[GW.Knight.SLOTS.find(sl => GW.Knight.GEAR[sl][key])][key].color) : GW.Forge.METALS[key].color;
+    const col = kind === 'arms' ? new THREE.Color(GW.Arms.CLS[key].col).getHex() : kind === 'abil' ? new THREE.Color(GW.Abil.LIST[key].col).getHex() : kind === 'kindling' ? 0xd08040 : kind === 'rune' ? GW.Forge.RUNES[key].color : kind === 'armor' ? (GW.Knight.GEAR[GW.Knight.SLOTS.find(sl => GW.Knight.GEAR[sl][key])][key].color) : kind === 'ore' ? GW.Forge.ORES[key].color : GW.Forge.METALS[key].color;
     const m = new THREE.Mesh(kind === 'arms' ? new THREE.BoxGeometry(0.12, 0.08, 0.9) : kind === 'abil' ? new THREE.TorusGeometry(0.26, 0.07, 6, 12) : kind === 'rune' ? new THREE.OctahedronGeometry(0.28, 0) : new THREE.BoxGeometry(0.5, 0.2, 0.3), GW.mat({ id: ID.RUNE, color: 0, emissive: col, unlit: true }));
     const p = at.clone(); p.x += (Math.random() - 0.5) * 1.2; p.z += (Math.random() - 0.5) * 1.2;
     m.position.copy(p); G.scene.add(m);
@@ -1154,7 +1156,7 @@
   }
   G.hurtPlayer = function (dmg, from, o) {
     o = o || {};
-    if (G.player.horse && G.player.horse.ridden && G.player.iframe <= 0) { dismount(true); UI.toast('Thrown from the saddle!', 1.5); }
+    if (G.player.horse && G.player.horse.ridden && G.player.iframe <= 0 && !GW.Skills.r(G.player, 'w_rider')) { dismount(true); UI.toast('Thrown from the saddle!', 1.5); }
     if (G.buff && G.buff.kind === 'ward' && G.t < G.buff.until) dmg *= 0.75;
     const P = G.player;
     if (P.wardT > 0) { dmg *= 0.4; o = Object.assign({}, o, { noStagger: true }); }
@@ -1163,7 +1165,7 @@
       // perfect dodge: rolled at the last instant -> glyph-time
       const aft = GW.Skills.r(P, 'g_after');
       if (P.state === 'roll' && P.t < (aft ? 0.32 : 0.22) && !o.dot && (!G.pdCd || G.t > G.pdCd)) {
-        G.pdCd = G.t + 1.4; G.slowmo(0.3, aft ? 1.3 : 0.9); P.critNext = true; P.st = Math.min(100, P.st + 30);
+        G.pdCd = G.t + 1.4; G.slowmo(0.3, aft ? 1.3 : 0.9); P.critNext = true; P.st = Math.min(P.maxSt || 100, P.st + 30);
         G.fuseReady('dodge');
         if (P.ws.flags && P.ws.flags.dodgeFreeze) { for (const n of G.enemies) if (n.alive && Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z) < 6) n.status.slow = Math.max(n.status.slow || 0, 4); G.glyphRing(P.pos.x, P.pos.y + 0.5, P.pos.z, 1, 22, '*❄·', '#bfefff', 7, 0.7, 16); }
         UI.float('PERFECT', P.pos, { color: '#ffd860', size: 15, y: 2.6, life: 1 }); GWAudio.sfx('socket'); G.addHitGlyphs(P.pos.x, P.pos.y + 1, P.pos.z, 14, '#9fd8ff');
@@ -1175,7 +1177,7 @@
       if (Math.abs(GW.angDiff(P.yaw, ang)) < 1.9) {
         const BK = GW.Arms.cur(P).block;
         if (G.t - P.blockStart < BK.parry + 0.04 * GW.Skills.r(P, 'g_parry')) {   // PARRY: the blow is turned aside, the attacker reels, time slows, riposte ready
-          G.slowmo(0.25, 0.45); P.riposteT = 1.5; P.st = Math.min(100, P.st + 15);
+          G.slowmo(0.25, 0.45); P.riposteT = 1.5; P.st = Math.min(P.maxSt || 100, P.st + 15);
           GWAudio.sfx('block'); GWAudio.sfx('crit'); G.shake(0.3); G.hitstop = 0.08;
           G.fuseReady('parry');
           UI.float('PARRY', P.pos, { color: '#ffd860', size: 16, y: 2.6, life: 1 }); G.addHitGlyphs(P.pos.x + Math.sin(P.yaw) * 0.8, P.pos.y + 1.3, P.pos.z + Math.cos(P.yaw) * 0.8, 16, '#ffe8a0');
@@ -1189,7 +1191,7 @@
         else { P.hp -= dmg - soak; P.hurtT = 0.1; if (P.hp <= 0) { P.hp = 1; } return 'block'; }
       }
     }
-    dmg = Math.round(dmg * (1 - P.ws.ward) * (1 - (P.gs ? P.gs.reduce : 0)));
+    dmg = Math.round(dmg * (1 - P.ws.ward) * (1 - (P.gs ? P.gs.reduce : 0)) * (GW.Skills.r(P, 'w_hardy') ? 0.92 : 1)); P.lastHurtT = G.t;
     P.hp -= dmg; P.hurtT = 0.35; G.hurtFx = Math.min(1, G.hurtFx + 0.6);
     UI.float(String(dmg), P.pos, { color: '#ff5050', size: 15, y: 2.4 });
     GWAudio.sfx('hurt'); G.shake(o.heavy ? 0.6 : 0.3); G.hitstop = 0.06;
@@ -1356,7 +1358,10 @@
     const lv = d.lv = GW.Dungeon.build(G.scene, d.seed + f * 977, d.kind, 0, d.layout), pool = DPOOL[d.region] || DPOOL.vale, R = GW.rand(d.seed + f * 31);
     // enemies where the layout put them: guards in the rooms, the dead asleep in their niches, a champion on the dais
     for (const sp of lv.spawns) {
-      const e = G.spawnEnemy(pool[Math.floor(R() * pool.length)], sp.x, sp.z, { x: sp.x, z: sp.z }, false, d.lvl + f + (sp.boss ? 1 : 0), sp.boss);
+      // the depths keep pace: never weaker than you are, less one; deeper floors and the keeper a step above
+      const dl = Math.max(d.lvl, G.player.level - 1) + f;
+      const e = G.spawnEnemy(pool[Math.floor(R() * pool.length)], sp.x, sp.z, { x: sp.x, z: sp.z }, false, dl + (sp.boss ? 2 : 0), sp.boss);
+      if (sp.boss) { G.makeChampion(e, R); e.maxHp = e.hp = Math.round(e.maxHp * 1.1); e.title = 'Keeper · ' + e.title; e.keeper = true; }
       e.dungeon = true; d.enemies.push(e);
       if (sp.dormant) { e.sleep = true; e.aggro = false; }
       if (sp.champ) G.makeChampion(e, R);
@@ -1514,15 +1519,31 @@
       fade(() => { P.place(T.x - 0.4 * GW.World.BS, T.z + 1.6 * GW.World.BS); P.floor = 2; P.pos.y = T.topY; P.yaw = Math.PI; G.snapCam = true; UI.banner('', 'THE IVY WATCH · ROOF', 2.2); });
     }
   }
+  // ---- loot rules ----
+  // beasts carry no metal (runes they've swallowed, kindling); the armed dead carry ingots and armour of their tier;
+  // wisps carry runes and the shards of their own land. Better finds need stronger foes; region metals stay in their region.
+  G.lootRegion = (x, z) => G.dungeon ? (G.dungeon.region || 'vale') : GW.World.regionAt(x, z);
+  G.dropTable = function (e) {
+    const F = GW.Forge, P = G.player, lvl = e.lvl || 1, region = G.lootRegion(e.pos.x, e.pos.z), bonus = e.elite ? 1 : 0, mt = F.maxTier(lvl, bonus);
+    const metals = F.dropMetals(lvl, region, bonus), armor = GW.Knight.dropArmor(Math.min(3, mt), P.inv.armor);
+    const runesBy = { 1: ['ember', 'frost', 'venom', 'swift'], 2: ['keen', 'ward', 'vigor'], 3: ['storm', 'thirst'] }, runes = [1, 2, 3].filter(t => t <= Math.max(1, mt)).flatMap(t => runesBy[t]);
+    const out = [];
+    if (e.base === 'wolf') { out.push(['rune', runes.filter(r => runesBy[1].includes(r)), 0.08]); if (armor.includes('leather') || armor.includes('hood')) out.push(['armor', armor.filter(k => GW.Knight.GEAR.chest[k] || GW.Knight.GEAR.helm[k]).filter(k => ['leather', 'hood'].includes(k)), 0.03]); }
+    else if (e.base === 'hollow') { out.push(['rune', runes, 0.12], ['ingot', metals, 0.16]); if (armor.length) out.push(['armor', armor, 0.06]); }
+    else if (e.base === 'wisp') { const sh = region === 'dusk' ? ['dusk'] : []; out.push(['rune', runes, 0.16]); if (sh.length && lvl >= 5) out.push(['ore', sh, 0.12]); }
+    if (e.elite && !e.T.boss) { out.push(['ingot', metals.filter(k => F.TIER[k] >= mt - 1), 0.5]); if (armor.length) out.push(['armor', armor, 0.25]); }
+    return out.filter(d => d[1].length);
+  };
   function openChest(it) {
     G.opened[it.id] = true; save();
     const P = G.player, y = P.pos.y, at = new V3(it.x, y, it.z);
     GWAudio.sfx('quest'); G.parts.spark.burst(it.x, y + 0.6, it.z, 30, 4, 0xffd070, 0.8, 1, -3, 2);
     if (it.poi) {   // wilderness chests: shards and a random find
-      const p = it.poi, R = GW.rand(p.seed + 3), F = GW.Forge, rk = Object.keys(F.RUNES), mk = Object.keys(F.METALS).filter(k => k !== 'iron' && !F.METALS[k].legendary);
+      const p = it.poi, R = GW.rand(p.seed + 3), F = GW.Forge, rk = Object.keys(F.RUNES), region = G.lootRegion(it.x, it.z), bonus = p.type === 'elite' ? 1 : 0;
+      const mk = F.dropMetals(p.lvl || 1, region, bonus).filter(k => k !== 'iron' || (p.lvl || 1) <= 2), mk2 = mk.length ? mk : ['iron'];
       give('shards', 14 + p.lvl * 5 + Math.floor(R() * 10));
-      const loot = [['kindling', 'kindling'], R() < 0.5 ? ['rune', rk[Math.floor(R() * rk.length)]] : ['ingot', mk[Math.floor(R() * mk.length)]]];
-      const left = GW.Knight.SLOTS.flatMap(sl => Object.keys(GW.Knight.GEAR[sl])).filter(k => !P.inv.armor[k] && !/^none/.test(k));
+      const loot = [['kindling', 'kindling'], R() < 0.5 ? ['rune', rk[Math.floor(R() * rk.length)]] : ['ingot', mk2[Math.floor(R() * mk2.length)]]];
+      const left = GW.Knight.dropArmor(Math.min(3, F.maxTier(p.lvl || 1, bonus)), P.inv.armor);
       if (left.length && R() < (p.type === 'elite' ? 0.6 : 0.15)) loot.push(['armor', left[Math.floor(R() * left.length)]]);
       if (R() < (p.type === 'elite' ? 0.5 : 0.18)) { const k = G.unknownAbil(); if (k) loot.push(['abil', k]); }
       if (p.type === 'elite' && R() < 0.3) { const ow = GW.Arms.ensure(P).owned, left = Object.keys(GW.Arms.CLS).filter(k => !ow[k]); if (left.length) loot.push(['arms', left[Math.floor(R() * left.length)]]); }
@@ -1729,7 +1750,8 @@
     const fovF = G.R.aspect < 0.8 ? 2.4 : 2;   // near-orthographic: no parallax, so pixel snapping holds for every depth
     C.aspect = G.R.aspect; C.fov = flatLens ? fovF : fovN; C.updateProjectionMatrix();
     const lensK = flatLens ? Math.tan(fovN * Math.PI / 360) / Math.tan(fovF * Math.PI / 360) : 1;
-    const VD = UI.settings.viewDist || 1;
+    // zoomed far out, the world loads further so the edges don't show
+    const VD = Math.round((UI.settings.viewDist || 1) * Math.max(1, (UI.settings.zoom || 1.3) / 1.6) * 10) / 10;
     C.far = 400 * lensK * Math.max(1, VD); C.near = 0.5 * Math.max(1, lensK * 0.5);
     if (title) {
       // a still, high view of Emberhold through the same flat lens as play: no rotation shimmer, no horizon

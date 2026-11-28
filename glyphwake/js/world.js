@@ -261,7 +261,7 @@
     const idx = new Map();
     band += extra || 0;
     polys.forEach((poly, pi) => { const Y = ys ? ys[pi] : null; for (let s = 0; s < poly.length - 1; s++) {
-      const a = poly[s], b = poly[s + 1], seg = { ax: a[0], az: a[1], dx: b[0] - a[0], dz: b[1] - a[1], ya: Y ? Y[s] : 0, yb: Y ? Y[s + 1] : 0, wo: wos ? wos[pi] : 0, k: kinds ? kinds[pi] : 0 };
+      const a = poly[s], b = poly[s + 1], seg = { ax: a[0], az: a[1], dx: b[0] - a[0], dz: b[1] - a[1], ya: Y ? Y[s] : 0, yb: Y ? Y[s + 1] : 0, wo: wos ? wos[pi] : 0, k: kinds ? kinds[pi] : 0, pi, s };
       seg.l2 = seg.dx * seg.dx + seg.dz * seg.dz || 1e-6;
       const i0 = Math.floor((Math.min(a[0], b[0]) - band) / SEGC), i1 = Math.floor((Math.max(a[0], b[0]) + band) / SEGC);
       const j0 = Math.floor((Math.min(a[1], b[1]) - band) / SEGC), j1 = Math.floor((Math.max(a[1], b[1]) + band) / SEGC);
@@ -382,6 +382,16 @@
       mid.push(E2); bez(E2, [E2[0] + nx * dB, E2[1] + nz * dB], B, mid);
       poly.splice(i0 + 1, i1 - i0 - 1, ...mid);
       s = i0 + mid.length;   // carry on past the new straight
+    }
+  });
+  // a road that ends beside a lesser road or path is carried onto it, so the two meet instead of stopping short side by side
+  PATHP.forEach((poly, pi) => { const k = PATH_KIND[pi]; if (!k || poly.length < 3) return;
+    for (const end of [0, poly.length - 1]) {
+      const e = poly[end]; if (STOPS.some(st => Math.hypot(e[0] - st[0], e[1] - st[1]) < st[2] + 5)) continue;
+      let best = 14, bp = null;
+      PATHP.forEach((q, qi) => { if (qi === pi || PATH_KIND[qi] >= k) return; for (let i = 0; i < q.length - 1; i++) { const a = q[i], b = q[i + 1]; if (Math.abs(a[0] - e[0]) > 40 || Math.abs(a[1] - e[1]) > 40) continue;
+        const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-6; let t = ((e[0] - a[0]) * dx + (e[1] - a[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - e[0], pz - e[1]); if (d < best) { best = d; bp = [px, pz]; } } });
+      if (bp && best > 0.5) { const n = Math.max(1, Math.ceil(best / 3)), ins = []; for (let j = 1; j <= n; j++) ins.push([GW.lerp(e[0], bp[0], j / n), GW.lerp(e[1], bp[1], j / n)]); if (end) poly.push(...ins); else poly.unshift(...ins.reverse()); }
     }
   });
   const PIDX = segIndex(PATHP, 32, null, PATHP.map((_, i) => ROAD_W[PATH_KIND[i]]), 4, PATHP.map((_, i) => PATH_KIND[i]));
@@ -1476,14 +1486,15 @@
   const roadMat = k => roadMats[k] || (roadMats[k] = GW.mat(Object.assign({ side: THREE.DoubleSide }, k === 2 ? { id: ID.ROCK, tex: 6, color: 0xc4beb2, fill: 0.1 } : k === 1 ? { id: ID.ROCK, tex: 6, color: 0xb0926c, fill: 0.08 } : { id: ID.ROCK, tex: 6, color: 0xa08a6a, fill: 0.07 })));
   function roadStrips(x0, z0, x1, z1, scene, out) {
     const P = [[], [], []], UV = [[], [], []], idx = [[], [], []];
-    const lay = (seg, kind, hw) => {
+    const lay = (seg, kind, hwA, hwB) => {
+      if (hwB === undefined) hwB = hwA;
       const L0 = Math.sqrt(seg.l2), n = Math.max(1, Math.ceil(L0 / 3)), nx = -seg.dz / L0, nz = seg.dx / L0;
       let prev = null;
       for (let i = 0; i <= n; i++) {
         const t = i / n, x = seg.ax + seg.dx * t, z = seg.az + seg.dz * t;
         const inside = x > x0 - 2 && x < x1 + 2 && z > z0 - 2 && z < z1 + 2 && !W.onBridge(x, z) && sample('R', x, z) > RIVER_W + 0.3;
         if (!inside) { prev = null; continue; }
-        const y = W.heightAt(x, z) + 0.07, A = P[kind], base = A.length / 3;
+        const y = W.heightAt(x, z) + 0.07, A = P[kind], base = A.length / 3, hw = hwA + (hwB - hwA) * t;
         const wl = hw * (1 + 0.07 * Math.sin((seg.ax + L0 * t) * 0.37 + seg.az * 0.11)), wr = hw * (1 + 0.07 * Math.sin((seg.az + L0 * t) * 0.41 + seg.ax * 0.13));   // worn, uneven edges
         A.push(x - nx * wl, W.heightAt(x - nx * wl, z - nz * wl) + 0.07, z - nz * wl, x + nx * wr, W.heightAt(x + nx * wr, z + nz * wr) + 0.07, z + nz * wr);
         const along = (seg.ax * 0.37 + seg.az * 0.61 + L0 * t) * 0.5; UV[kind].push(0, along, hw, along);   // letters run along the road
@@ -1497,7 +1508,8 @@
       for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R; A.push(x, W.heightAt(x, z) + 0.075, z); UV[kind].push(Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5); }
       for (let k = 0; k < N; k++) idx[kind].push(base, base + 1 + k, base + 2 + k);
     };
-    for (const sg of segsNear(PIDX, x0, z0, x1, z1)) { lay(sg, sg.k, ROAD_HW[sg.k]); disc(sg.ax, sg.az, ROAD_HW[sg.k], sg.k); disc(sg.ax + sg.dx, sg.az + sg.dz, ROAD_HW[sg.k], sg.k); }
+    for (const sg of segsNear(PIDX, x0, z0, x1, z1)) { const T = TAPER[sg.pi], H0 = ROAD_HW[sg.k], hw0 = T ? ROAD_HW[0] * 0.7 + (H0 - ROAD_HW[0] * 0.7) * T[sg.s] : H0, hw1 = T ? ROAD_HW[0] * 0.7 + (H0 - ROAD_HW[0] * 0.7) * T[sg.s + 1] : H0;
+      lay(sg, sg.k, hw0, hw1); disc(sg.ax, sg.az, hw0, sg.k); disc(sg.ax + sg.dx, sg.az + sg.dz, hw1, sg.k); }
     for (const sg of segsNear(FIDX, x0, z0, x1, z1)) { lay(sg, 0, 1.15); disc(sg.ax, sg.az, 1.15, 0); }
     for (const w of WAYST) if (Math.abs(w.x - (x0 + x1) / 2) < (x1 - x0) / 2 + 16 && Math.abs(w.z - (z0 + z1) / 2) < (z1 - z0) / 2 + 16) {   // the plaza
       for (let r = 3; r <= 15; r += 3) for (let k = 0; k < Math.round(r * 1.2); k++) { const a = k / Math.round(r * 1.2) * Math.PI * 2; disc(w.x + Math.cos(a) * (r - 1.5), w.z + Math.sin(a) * (r - 1.5), 3.2, 2); }
@@ -1913,10 +1925,10 @@
     }
     W.flames.push(...flames);
     const light = W.lights.add(x, y + 1.6, z, new THREE.Color(1.0, 0.5, 0.18).multiplyScalar(1.6), 15, 1);
-    W.addCollider(x, z, 1.0, 'fire');
+    const col = W.addCollider(x, z, 1.0, 'fire');
     const rest = { type: 'rest', x, z, r: 2.8, label: 'Rest at ' + label, name: label, own: !!own };
     W.interact.push(rest);
-    const fire = { x, z, g, light, flames, rest, out: false };
+    const fire = { x, z, g, light, flames, rest, out: false, col };
     W.fires.push(fire);
     return fire;
   }
@@ -2272,6 +2284,20 @@
   W.dangerCol = (lvl, me) => { const d = lvl - me; return d <= 0 ? '#8ad08a' : d <= 2 ? '#e8d070' : d <= 4 ? '#ff9a50' : '#ff5040'; };
   W.ARENAS = ARENAS; W.VS = VS; W.WS = WS; W.LVLD = LVLD; W.HALF = HALF;
   findBridges();
+  // where a road ends on a lesser road or path (not in a village), it narrows into it over its last stretch instead of stopping in a round cap
+  const TAPER = PATHP.map(() => null), TAPER_LEN = 30, TAPER_ENDS = [];
+  PATHP.forEach((poly, pi) => { const k = PATH_KIND[pi]; if (!k || poly.length < 3) return;
+    for (const end of [0, poly.length - 1]) {
+      const [ex, ez] = poly[end];
+      if (STOPS.some(st => Math.hypot(ex - st[0], ez - st[1]) < st[2] + 5) || WAYST.some(w => Math.hypot(ex - w.x, ez - w.z) < 20)) continue;
+      let best = 99; for (const sg of segsNear(PIDX, ex - 14, ez - 14, ex + 14, ez + 14)) { if (sg.pi === pi || sg.k >= k) continue; let t = ((ex - sg.ax) * sg.dx + (ez - sg.az) * sg.dz) / sg.l2; t = t < 0 ? 0 : t > 1 ? 1 : t; best = Math.min(best, Math.hypot(sg.ax + sg.dx * t - ex, sg.az + sg.dz * t - ez)); }
+      if (best > 12) continue;
+      TAPER_ENDS.push([ex, ez, k]);
+      const T = TAPER[pi] || (TAPER[pi] = new Float32Array(poly.length).fill(1)), dir = end ? -1 : 1;
+      let acc = 0; for (let i = end; i >= 0 && i < poly.length; i += dir) { const u = Math.min(1, acc / TAPER_LEN); T[i] = Math.min(T[i], u * u * (3 - 2 * u)); if (acc > TAPER_LEN) break; const j = i + dir; if (j < 0 || j >= poly.length) break; acc += Math.hypot(poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]); }
+    }
+  });
+  W.TAPER_ENDS = TAPER_ENDS;
   W.WAYSTATIONS = WAYST; W.PAVED = (x, z) => VILLAGE_SQ.some(V => Math.hypot(x - V[0], z - V[1]) < V[2] + 1) || (Math.abs(x - L.castle.x) < 11.5 * KS && Math.abs(z - L.castle.z) < 11.5 * KS) || [L.chapel, L.abbey].some(C => Math.abs(x - C.x) < 6.2 * BS && z < C.z + 0.5 * BS && z > C.z - 13.2 * BS);
   W.lakeAt = (x, z) => LAKES.find(Lk => Math.hypot(x - Lk.x, z - Lk.z) < Lk.r + 4) || null; W.footFor = footFor;
   W.RIVER_LINE = RIVER; W.RIVER_LINES = RIVERS; W.LAKES = LAKES; W.BRIDGES = BRIDGES; W.ROAD_KINDS = PATH_KIND; W.ROAD_LINES = PATHP; W.HUBS = HUBS; W.POI_CELL = POI_CELL; W.BIOMES = BIOMES; W.RIVER_W = RIVER_W;

@@ -146,7 +146,7 @@
   UI.updateHUD = function (P) {
     const n = window.innerWidth < 640 ? 18 : 26;
     setText('hp-bar', bar(P.hp, P.maxHp, n)); setText('hp-num', Math.ceil(P.hp) + '/' + P.maxHp);
-    setText('st-bar', bar(P.st, 100, Math.round(n * 0.75)));
+    setText('st-bar', bar(P.st, P.maxSt || 100, Math.round(n * 0.75 * (P.maxSt || 100) / 100)));
     setText('fo-bar', bar(P.fo, 100, Math.round(n * 0.75)));
     const need = P.need();
     $('xp-fill').style.width = (P.xp / need * 100).toFixed(1) + '%';
@@ -173,9 +173,9 @@
     o = o || {};
     const el = pool.pop() || document.createElement('div');
     el.className = 'fl' + (o.cls ? ' ' + o.cls : '');
-    el.textContent = text; el.style.color = o.color || '#fff'; el.style.fontSize = (o.size || 13) + 'px'; el.style.opacity = 1;
+    el.textContent = text; el.style.color = o.color || '#fff'; el.style.fontSize = Math.round((o.size || 13) * (UI.settings.floatK || 1.45)) + 'px'; el.style.opacity = 1;
     $('floaters').appendChild(el);
-    active.push({ el, p: pos.clone(), life: o.life || 0.9, max: o.life || 0.9, rise: o.rise === undefined ? 1.6 : o.rise, dx: (Math.random() - 0.5) * 30, y0: o.y || 2.2 });
+    const lf = (o.life || 0.9) * 1.9; active.push({ el, p: pos.clone(), life: lf, max: lf, rise: (o.rise === undefined ? 1.6 : o.rise) * 0.7, dx: (Math.random() - 0.5) * 30, y0: o.y || 2.2 });
   };
   const labels = new Map();
   UI.label = function (key, text, pos, cls, color) {
@@ -417,6 +417,12 @@
   $('dialog').addEventListener('pointerdown', e => { e.stopPropagation(); UI.dialogAdvance(); });
 
   // ---------------- minimap ----------------
+  // the hero on the minimap: an arrow that turns with the way you face (yaw 0 faces +z, which is down on the map)
+  UI.heroArrow = function (g, x, y, yaw, k) {
+    g.save(); g.translate(x, y); g.rotate(Math.PI - yaw); g.scale(k, k);
+    g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath();
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#000'; g.lineWidth = 1.6; g.stroke(); g.fill(); g.restore();
+  };
   // dungeons: the map fills in as you explore (minimap, and M for the whole floor)
   const dmap = { open: false, c: null };
   UI.toggleDMap = function (on) {
@@ -437,7 +443,7 @@
     for (const gt of lv.gates) mark(gt.x, gt.z, gt.open ? '·' : '#', gt.open ? '#808890' : '#ff7050');
     for (const it of lv.inter) { if (it.type === 'dlever') mark(it.x, it.z, '/', '#ffd070'); else if (it.type === 'chest' && !G.opened[it.id]) mark(it.x, it.z, '■', '#ffcf6a'); else if (it.type === 'dstairs') mark(it.x, it.z, '⇡', '#ffd070'); else if (it.type === 'dshrine' && !it.used) mark(it.x, it.z, '✶', '#c890ff'); }
     for (const e of G.enemies) if (e.alive && e.dungeon && !e.sleep && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 24) mark(e.pos.x, e.pos.z, e.elite ? 'Ω' : '·', e.elite ? '#ff9040' : '#d04040');
-    const [px, py] = to(P.pos.x, P.pos.z); g.save(); g.translate(px, py); g.rotate(-P.visYaw + Math.PI); g.fillStyle = '#fff'; g.fillText('▲', 0, 0); g.restore();
+    const [px, py] = to(P.pos.x, P.pos.z); UI.heroArrow(g, px, py, P.visYaw, full ? 1.5 : 1);
     if (full) { g.fillStyle = '#c8ccd8'; g.font = '12px monospace'; g.fillText((lv.title || '').toLowerCase() + '  ·  M to close', size / 2, size - 12); }
   };
   let mapImg = null;
@@ -450,7 +456,7 @@
       else { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); } return; }
     const LM = GW.World.getLocalMap(); g.imageSmoothingEnabled = false;
     // heading-up: turn the whole map so the way you face points to the top (the corners need a wider patch)
-    const rot = UI.settings.mmRotate ? P.visYaw - Math.PI : 0;
+    const rot = 0;   // the map stays north-up; the hero's arrow turns
     g.save(); if (rot) { g.translate(64, 64); g.rotate(rot); g.translate(-64, -64); }
     const sp2 = rot ? span * 1.45 : span, px2 = rot ? 128 * 1.45 : 128, o2 = (px2 - 128) / 2;
     g.drawImage(LM.canvas, (P.pos.x - sp2 / 2 - LM.x0) / LM.mpp, (P.pos.z - sp2 / 2 - LM.z0) / LM.mpp, sp2 / LM.mpp, sp2 / LM.mpp, -o2, -o2, px2, px2);
@@ -462,7 +468,7 @@
     const obj = G.objective();
     if (obj) { let [x, y] = to(obj.x, obj.z); const dx = x - 64, dy = y - 64, d = Math.hypot(dx, dy); if (d > 56) { x = 64 + dx / d * 56; y = 64 + dy / d * 56; } g.fillStyle = '#ffd860'; g.fillText('◆', x, y); }
     g.restore();
-    g.save(); g.translate(64, 64); g.rotate(rot ? 0 : -P.visYaw + Math.PI); g.fillStyle = '#fff'; g.fillText('▲', 0, 0); g.restore();
+    UI.heroArrow(g, 64, 64, P.visYaw, 1);
     if (rot) { const nx = 64 + Math.sin(rot) * 54, ny = 64 - Math.cos(rot) * 54; g.fillStyle = '#ffcf6a'; g.font = 'bold 11px monospace'; g.fillText('N', nx, ny); }   // where north is now
   };
 
@@ -504,7 +510,7 @@
   UI.settings.follow = UI.settings.control === 'follow';
   let zoomSaveT = null;
   UI.setZoom = function (z) {
-    UI.settings.zoom = GW.clamp(z, 0.35, 2.2);
+    UI.settings.zoom = GW.clamp(z, 0.35, 3.6);
     const el = document.getElementById('o-zoom'); if (el) { el.value = UI.settings.zoom; document.getElementById('o-zoom-v').textContent = Math.round(UI.settings.zoom * 100) + '%'; }
     clearTimeout(zoomSaveT); zoomSaveT = setTimeout(UI.saveSettings, 400);
   };
@@ -531,7 +537,7 @@
       else prompt('Copy your save:', txt);
     };
     const ma = $('o-mmalways'); if (ma) { ma.checked = !!S.mapAlways; ma.onchange = () => { S.mapAlways = ma.checked; UI.saveSettings(); }; }
-    const mr = $('o-mmrot'); if (mr) { mr.checked = !!S.mmRotate; mr.onchange = () => { S.mmRotate = mr.checked; UI.saveSettings(); }; }
+
     const rv = $('o-reveal'); if (rv) { rv.checked = S.revealMap !== false; rv.onchange = () => { S.revealMap = rv.checked; UI.saveSettings(); }; }
     const rsp = $('o-respawn'), hun = $('o-hunts');
     rsp.checked = !!S.respawn; rsp.onchange = () => { S.respawn = rsp.checked; UI.saveSettings(); };

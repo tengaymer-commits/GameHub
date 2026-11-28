@@ -141,7 +141,7 @@
   <label>HUD
     <select id="o-hud"><option value="min">Minimal: bars show in combat</option><option value="full">Full: always visible</option></select>
   </label>
-  <label>Camera distance <input type="range" id="o-zoom" min="0.35" max="2.2" step="0.05" /><span id="o-zoom-v"></span></label>
+  <label>Camera distance <input type="range" id="o-zoom" min="0.35" max="3.6" step="0.05" /><span id="o-zoom-v"></span></label>
   <label>See the hero inside / behind things
     <select id="o-see">
       <option value="2">Dollhouse: roof off, near walls knee-high</option>
@@ -159,7 +159,6 @@
   <label>Enemies respawn when you rest (souls-like) <input type="checkbox" id="o-respawn" /></label>
   <label>Night hunts (packs roam after dark) <input type="checkbox" id="o-hunts" /></label>
   <label>Reveal the whole map (testing; off = fog of war) <input type="checkbox" id="o-reveal" /></label>
-  <label>Minimap turns with your heading (off = north up) <input type="checkbox" id="o-mmrot" /></label>
   <label>Minimap always visible (even when the HUD hides) <input type="checkbox" id="o-mmalways" /></label>
   <label>Copy your save (to send for a bug report) <button class="btn sm ghost" id="o-copysave" type="button">Copy save</button></label>
   <label>Map style <select id="o-mapstyle"><option value="tour">Touring map</option><option value="ascii">ASCII relief</option><option value="ink">Explorer's ink</option><option value="mosaic">Glyph mosaic</option></select></label>
@@ -189,7 +188,7 @@
   </label>
   <div class="s-note" id="o-res-note"></div>
   <label>Render distance
-    <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option></select>
+    <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option><option value="3">Extreme (very strong PC)</option></select>
   </label>
   <label>Show FPS <input type="checkbox" id="o-fps" /></label>
   <label>Weather (rain, snow, ash) <input type="checkbox" id="o-weather" /></label>

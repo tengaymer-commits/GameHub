@@ -248,7 +248,7 @@ body.touch #hotbar { display: none; }
 #book-tabs #bt-pts { color: #ffd860; }
 .sk-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
 .sk-head .btn.sm { width: auto; padding: 3px 10px; font-size: 11px; margin: 0; }
-.sk-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sk-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .sk-br { font-size: 14px; font-weight: 700; letter-spacing: .15em; margin-bottom: 6px; }
 .sk-br span { display: block; font-size: 10px; font-weight: 400; letter-spacing: .05em; color: #8a90a0; }
 .sk-tier { border-top: 1px dashed #2a2e38; padding: 4px 0; }
@@ -410,7 +410,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>HUD
     <select id="o-hud"><option value="min">Minimal: bars show in combat</option><option value="full">Full: always visible</option></select>
   </label>
-  <label>Camera distance <input type="range" id="o-zoom" min="0.35" max="2.2" step="0.05" /><span id="o-zoom-v"></span></label>
+  <label>Camera distance <input type="range" id="o-zoom" min="0.35" max="3.6" step="0.05" /><span id="o-zoom-v"></span></label>
   <label>See the hero inside / behind things
     <select id="o-see">
       <option value="2">Dollhouse: roof off, near walls knee-high</option>
@@ -428,7 +428,6 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>Enemies respawn when you rest (souls-like) <input type="checkbox" id="o-respawn" /></label>
   <label>Night hunts (packs roam after dark) <input type="checkbox" id="o-hunts" /></label>
   <label>Reveal the whole map (testing; off = fog of war) <input type="checkbox" id="o-reveal" /></label>
-  <label>Minimap turns with your heading (off = north up) <input type="checkbox" id="o-mmrot" /></label>
   <label>Minimap always visible (even when the HUD hides) <input type="checkbox" id="o-mmalways" /></label>
   <label>Copy your save (to send for a bug report) <button class="btn sm ghost" id="o-copysave" type="button">Copy save</button></label>
   <label>Map style <select id="o-mapstyle"><option value="tour">Touring map</option><option value="ascii">ASCII relief</option><option value="ink">Explorer's ink</option><option value="mosaic">Glyph mosaic</option></select></label>
@@ -458,7 +457,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   </label>
   <div class="s-note" id="o-res-note"></div>
   <label>Render distance
-    <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option></select>
+    <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option><option value="3">Extreme (very strong PC)</option></select>
   </label>
   <label>Show FPS <input type="checkbox" id="o-fps" /></label>
   <label>Weather (rain, snow, ash) <input type="checkbox" id="o-weather" /></label>
@@ -6622,6 +6621,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       none: { name: 'No cloak', set: ID.CLOTH, color: 0, armor: 0, desc: 'Nothing on your back.' },
     },
   };
+  // tiers for drops: 0 = what you start with (never dropped), 1 common, 2 fine, 3 rare; boss: only that foe gives it
+  const TIERS = { greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
+  for (const sl in K.GEAR) for (const k in K.GEAR[sl]) K.GEAR[sl][k].tier = TIERS[k] !== undefined ? TIERS[k] : 3;
+  K.GEAR.helm.horned.boss = 'the Mire Warden';
+  K.dropArmor = (maxT, owned) => Object.keys(K.GEAR).flatMap(sl => Object.keys(K.GEAR[sl]).filter(k => { const g = K.GEAR[sl][k]; return g.tier >= 1 && g.tier <= maxT && !g.boss && !(owned && owned[k]); }));
   K.SLOTS = ['helm', 'chest', 'cloak'];
   K.DEFAULT = { helm: 'greathelm', chest: 'knightplate', cloak: 'crimson' };
   K.pattern = function (set) { return { [ID.PLATE]: '=#H#', [ID.MAIL]: 'o0O8', [ID.LEATHER]: ';x%&', [ID.SCALE]: 'vVwW', [ID.SILK]: '~^*&', [ID.BONEPLATE]: '!|IX', [ID.CLOTH]: ':ox%' }[set] || '##'; };
@@ -7121,7 +7125,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const idx = new Map();
     band += extra || 0;
     polys.forEach((poly, pi) => { const Y = ys ? ys[pi] : null; for (let s = 0; s < poly.length - 1; s++) {
-      const a = poly[s], b = poly[s + 1], seg = { ax: a[0], az: a[1], dx: b[0] - a[0], dz: b[1] - a[1], ya: Y ? Y[s] : 0, yb: Y ? Y[s + 1] : 0, wo: wos ? wos[pi] : 0, k: kinds ? kinds[pi] : 0 };
+      const a = poly[s], b = poly[s + 1], seg = { ax: a[0], az: a[1], dx: b[0] - a[0], dz: b[1] - a[1], ya: Y ? Y[s] : 0, yb: Y ? Y[s + 1] : 0, wo: wos ? wos[pi] : 0, k: kinds ? kinds[pi] : 0, pi, s };
       seg.l2 = seg.dx * seg.dx + seg.dz * seg.dz || 1e-6;
       const i0 = Math.floor((Math.min(a[0], b[0]) - band) / SEGC), i1 = Math.floor((Math.max(a[0], b[0]) + band) / SEGC);
       const j0 = Math.floor((Math.min(a[1], b[1]) - band) / SEGC), j1 = Math.floor((Math.max(a[1], b[1]) + band) / SEGC);
@@ -7242,6 +7246,16 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       mid.push(E2); bez(E2, [E2[0] + nx * dB, E2[1] + nz * dB], B, mid);
       poly.splice(i0 + 1, i1 - i0 - 1, ...mid);
       s = i0 + mid.length;   // carry on past the new straight
+    }
+  });
+  // a road that ends beside a lesser road or path is carried onto it, so the two meet instead of stopping short side by side
+  PATHP.forEach((poly, pi) => { const k = PATH_KIND[pi]; if (!k || poly.length < 3) return;
+    for (const end of [0, poly.length - 1]) {
+      const e = poly[end]; if (STOPS.some(st => Math.hypot(e[0] - st[0], e[1] - st[1]) < st[2] + 5)) continue;
+      let best = 14, bp = null;
+      PATHP.forEach((q, qi) => { if (qi === pi || PATH_KIND[qi] >= k) return; for (let i = 0; i < q.length - 1; i++) { const a = q[i], b = q[i + 1]; if (Math.abs(a[0] - e[0]) > 40 || Math.abs(a[1] - e[1]) > 40) continue;
+        const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-6; let t = ((e[0] - a[0]) * dx + (e[1] - a[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - e[0], pz - e[1]); if (d < best) { best = d; bp = [px, pz]; } } });
+      if (bp && best > 0.5) { const n = Math.max(1, Math.ceil(best / 3)), ins = []; for (let j = 1; j <= n; j++) ins.push([GW.lerp(e[0], bp[0], j / n), GW.lerp(e[1], bp[1], j / n)]); if (end) poly.push(...ins); else poly.unshift(...ins.reverse()); }
     }
   });
   const PIDX = segIndex(PATHP, 32, null, PATHP.map((_, i) => ROAD_W[PATH_KIND[i]]), 4, PATHP.map((_, i) => PATH_KIND[i]));
@@ -8336,14 +8350,15 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   const roadMat = k => roadMats[k] || (roadMats[k] = GW.mat(Object.assign({ side: THREE.DoubleSide }, k === 2 ? { id: ID.ROCK, tex: 6, color: 0xc4beb2, fill: 0.1 } : k === 1 ? { id: ID.ROCK, tex: 6, color: 0xb0926c, fill: 0.08 } : { id: ID.ROCK, tex: 6, color: 0xa08a6a, fill: 0.07 })));
   function roadStrips(x0, z0, x1, z1, scene, out) {
     const P = [[], [], []], UV = [[], [], []], idx = [[], [], []];
-    const lay = (seg, kind, hw) => {
+    const lay = (seg, kind, hwA, hwB) => {
+      if (hwB === undefined) hwB = hwA;
       const L0 = Math.sqrt(seg.l2), n = Math.max(1, Math.ceil(L0 / 3)), nx = -seg.dz / L0, nz = seg.dx / L0;
       let prev = null;
       for (let i = 0; i <= n; i++) {
         const t = i / n, x = seg.ax + seg.dx * t, z = seg.az + seg.dz * t;
         const inside = x > x0 - 2 && x < x1 + 2 && z > z0 - 2 && z < z1 + 2 && !W.onBridge(x, z) && sample('R', x, z) > RIVER_W + 0.3;
         if (!inside) { prev = null; continue; }
-        const y = W.heightAt(x, z) + 0.07, A = P[kind], base = A.length / 3;
+        const y = W.heightAt(x, z) + 0.07, A = P[kind], base = A.length / 3, hw = hwA + (hwB - hwA) * t;
         const wl = hw * (1 + 0.07 * Math.sin((seg.ax + L0 * t) * 0.37 + seg.az * 0.11)), wr = hw * (1 + 0.07 * Math.sin((seg.az + L0 * t) * 0.41 + seg.ax * 0.13));   // worn, uneven edges
         A.push(x - nx * wl, W.heightAt(x - nx * wl, z - nz * wl) + 0.07, z - nz * wl, x + nx * wr, W.heightAt(x + nx * wr, z + nz * wr) + 0.07, z + nz * wr);
         const along = (seg.ax * 0.37 + seg.az * 0.61 + L0 * t) * 0.5; UV[kind].push(0, along, hw, along);   // letters run along the road
@@ -8357,7 +8372,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       for (let k = 0; k <= N; k++) { const a = k / N * Math.PI * 2, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R; A.push(x, W.heightAt(x, z) + 0.075, z); UV[kind].push(Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5); }
       for (let k = 0; k < N; k++) idx[kind].push(base, base + 1 + k, base + 2 + k);
     };
-    for (const sg of segsNear(PIDX, x0, z0, x1, z1)) { lay(sg, sg.k, ROAD_HW[sg.k]); disc(sg.ax, sg.az, ROAD_HW[sg.k], sg.k); disc(sg.ax + sg.dx, sg.az + sg.dz, ROAD_HW[sg.k], sg.k); }
+    for (const sg of segsNear(PIDX, x0, z0, x1, z1)) { const T = TAPER[sg.pi], H0 = ROAD_HW[sg.k], hw0 = T ? ROAD_HW[0] * 0.7 + (H0 - ROAD_HW[0] * 0.7) * T[sg.s] : H0, hw1 = T ? ROAD_HW[0] * 0.7 + (H0 - ROAD_HW[0] * 0.7) * T[sg.s + 1] : H0;
+      lay(sg, sg.k, hw0, hw1); disc(sg.ax, sg.az, hw0, sg.k); disc(sg.ax + sg.dx, sg.az + sg.dz, hw1, sg.k); }
     for (const sg of segsNear(FIDX, x0, z0, x1, z1)) { lay(sg, 0, 1.15); disc(sg.ax, sg.az, 1.15, 0); }
     for (const w of WAYST) if (Math.abs(w.x - (x0 + x1) / 2) < (x1 - x0) / 2 + 16 && Math.abs(w.z - (z0 + z1) / 2) < (z1 - z0) / 2 + 16) {   // the plaza
       for (let r = 3; r <= 15; r += 3) for (let k = 0; k < Math.round(r * 1.2); k++) { const a = k / Math.round(r * 1.2) * Math.PI * 2; disc(w.x + Math.cos(a) * (r - 1.5), w.z + Math.sin(a) * (r - 1.5), 3.2, 2); }
@@ -8773,10 +8789,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     }
     W.flames.push(...flames);
     const light = W.lights.add(x, y + 1.6, z, new THREE.Color(1.0, 0.5, 0.18).multiplyScalar(1.6), 15, 1);
-    W.addCollider(x, z, 1.0, 'fire');
+    const col = W.addCollider(x, z, 1.0, 'fire');
     const rest = { type: 'rest', x, z, r: 2.8, label: 'Rest at ' + label, name: label, own: !!own };
     W.interact.push(rest);
-    const fire = { x, z, g, light, flames, rest, out: false };
+    const fire = { x, z, g, light, flames, rest, out: false, col };
     W.fires.push(fire);
     return fire;
   }
@@ -9132,6 +9148,20 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   W.dangerCol = (lvl, me) => { const d = lvl - me; return d <= 0 ? '#8ad08a' : d <= 2 ? '#e8d070' : d <= 4 ? '#ff9a50' : '#ff5040'; };
   W.ARENAS = ARENAS; W.VS = VS; W.WS = WS; W.LVLD = LVLD; W.HALF = HALF;
   findBridges();
+  // where a road ends on a lesser road or path (not in a village), it narrows into it over its last stretch instead of stopping in a round cap
+  const TAPER = PATHP.map(() => null), TAPER_LEN = 30, TAPER_ENDS = [];
+  PATHP.forEach((poly, pi) => { const k = PATH_KIND[pi]; if (!k || poly.length < 3) return;
+    for (const end of [0, poly.length - 1]) {
+      const [ex, ez] = poly[end];
+      if (STOPS.some(st => Math.hypot(ex - st[0], ez - st[1]) < st[2] + 5) || WAYST.some(w => Math.hypot(ex - w.x, ez - w.z) < 20)) continue;
+      let best = 99; for (const sg of segsNear(PIDX, ex - 14, ez - 14, ex + 14, ez + 14)) { if (sg.pi === pi || sg.k >= k) continue; let t = ((ex - sg.ax) * sg.dx + (ez - sg.az) * sg.dz) / sg.l2; t = t < 0 ? 0 : t > 1 ? 1 : t; best = Math.min(best, Math.hypot(sg.ax + sg.dx * t - ex, sg.az + sg.dz * t - ez)); }
+      if (best > 12) continue;
+      TAPER_ENDS.push([ex, ez, k]);
+      const T = TAPER[pi] || (TAPER[pi] = new Float32Array(poly.length).fill(1)), dir = end ? -1 : 1;
+      let acc = 0; for (let i = end; i >= 0 && i < poly.length; i += dir) { const u = Math.min(1, acc / TAPER_LEN); T[i] = Math.min(T[i], u * u * (3 - 2 * u)); if (acc > TAPER_LEN) break; const j = i + dir; if (j < 0 || j >= poly.length) break; acc += Math.hypot(poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]); }
+    }
+  });
+  W.TAPER_ENDS = TAPER_ENDS;
   W.WAYSTATIONS = WAYST; W.PAVED = (x, z) => VILLAGE_SQ.some(V => Math.hypot(x - V[0], z - V[1]) < V[2] + 1) || (Math.abs(x - L.castle.x) < 11.5 * KS && Math.abs(z - L.castle.z) < 11.5 * KS) || [L.chapel, L.abbey].some(C => Math.abs(x - C.x) < 6.2 * BS && z < C.z + 0.5 * BS && z > C.z - 13.2 * BS);
   W.lakeAt = (x, z) => LAKES.find(Lk => Math.hypot(x - Lk.x, z - Lk.z) < Lk.r + 4) || null; W.footFor = footFor;
   W.RIVER_LINE = RIVER; W.RIVER_LINES = RIVERS; W.LAKES = LAKES; W.BRIDGES = BRIDGES; W.ROAD_KINDS = PATH_KIND; W.ROAD_LINES = PATHP; W.HUBS = HUBS; W.POI_CELL = POI_CELL; W.BIOMES = BIOMES; W.RIVER_W = RIVER_W;
@@ -10040,7 +10070,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       if (ml >= 5) { s.flags['m5_' + k] = 1; if (k === 'bow') s.crit += 0.08; } this.mastery = ml; }
     // a save from an older build can leave a stat undefined: never let one poison movement or combat
     const fin = (v, d) => (Number.isFinite(v) ? v : d);
-    this.moveMul = fin(this.moveMul, 1); this.stMul = fin(this.stMul, 1);
+    this.moveMul = fin(this.moveMul, 1) * (1 + 0.04 * SK('w_stride')); this.stMul = fin(this.stMul, 1) * (1 + 0.12 * SK('w_lungs')); this.maxSt = 100 + 15 * SK('w_endure');
     for (const [k, d] of [['dmg', 10], ['crit', 0.05], ['speed', 1], ['focusRegen', 1], ['burn', 0], ['slow', 0], ['chain', 0], ['poison', 0], ['ward', 0], ['vigor', 0], ['steal', 0], ['xp', 0], ['undead', 0]]) s[k] = fin(s[k], d);
     for (const k in gs) gs[k] = fin(gs[k], 0);
     if (!(this.level >= 1)) this.level = 1;
@@ -10074,7 +10104,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (this.state === 'dead') { this.animate(dt); return; }
     // regen
     this.stDelay -= dt;
-    if (this.stDelay <= 0 && this.state !== 'roll') this.st = Math.min(100, this.st + 38 * (this.stMul || 1) * dt);
+    if (this.stDelay <= 0 && this.state !== 'roll') this.st = Math.min(this.maxSt || 100, this.st + 38 * (this.stMul || 1) * dt);
+    if (GW.Skills.r(this, 'w_mend') && G.t - (this.lastHurtT || -99) > 6 && !(G.enemies || []).some(e => e.alive && e.aggro)) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.006 * GW.Skills.r(this, 'w_mend') * dt);
     this.fo = Math.min(100, this.fo + dt * 4.5 * (this.ws.focusRegen || 1));
     if (this.healT > 0) { const h = Math.min(this.healT, dt * 1.6) * this.maxHp * 0.45 / 0.6; this.healT -= dt * 1.6; this.hp = Math.min(this.maxHp, this.hp + h); }
 
@@ -10089,7 +10120,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     // ---- riding: the horse carries you; steer with the move keys, faster on roads ----
     if (this.horse && this.horse.ridden) {
       const H = this.horse, onRoad = W.pathAt(this.pos.x, this.pos.z) < 3;
-      const maxS = (onRoad ? 24 : 18) * (wading ? 0.45 : 1) * (this.buffMove || 1);
+      const maxS = (onRoad ? 24 : 18) * (wading ? 0.45 : 1) * (this.buffMove || 1) * (1 + 0.15 * GW.Skills.r(this, 'w_rider'));
       const want = ml > 0.1 ? maxS * ml : 0;
       H.speed += (want - H.speed) * Math.min(1, dt * (want > H.speed ? 1.5 : 3.2));
       if (ml > 0.1) H.yaw += GW.angDiff(H.yaw, Math.atan2(mv.x, mv.z)) * Math.min(1, dt * (H.speed > 9 ? 2.4 : 3.6));
@@ -10175,7 +10206,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         faceTarget();
         this.cur.dmg *= 1 + 0.05 * GW.Skills.r(this, 'b_moment') * Math.min(3, next);
         this.st -= this.cur.st * (1 - 0.15 * GW.Skills.r(this, 'b_flow')); this.stDelay = 0.6;
-        if (this.riposteT > 0 && GW.Skills.r(this, 'g_ripo')) { this.cur.dmg *= 4.5 / 3.5; this.st = Math.min(100, this.st + 20); }
+        if (this.riposteT > 0 && GW.Skills.r(this, 'g_ripo')) { this.cur.dmg *= 4.5 / 3.5; this.st = Math.min(this.maxSt || 100, this.st + 20); }
         if (this.riposteT > 0) { this.cur.dmg *= 3.5 * (this.ws.flags && this.ws.flags.m5_sword ? 1.3 : 1); this.cur.riposte = true; this.cur.brk = 3; this.riposteT = 0; GWAudio.sfx('crit'); }
         GWAudio.sfx(this.cur.heavy ? 'heavy' : 'swing');
       } else if (/^a[1-4]$/.test(q)) {
@@ -10230,7 +10261,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         break;
       }
       case 'roll': {
-        const k = this.t / this.cur.dur, sp = 13 * (1 - k * 0.75) * (wading ? 0.7 : 1);
+        const k = this.t / this.cur.dur, sp = 13 * (1 - k * 0.75) * (wading ? 0.7 : 1) * (1 + 0.15 * GW.Skills.r(this, 'w_roll'));
         vx = Math.sin(this.rollDir) * sp; vz = Math.cos(this.rollDir) * sp;
         if (this.t >= this.cur.dur) { this.state = 'move'; this.t = 0; if (this.mvel) this.mvel.set(vx * 0.7, 0, vz * 0.7); }
         break;
@@ -11467,7 +11498,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       anim(P, R, b, fresh) { slash(R, fresh, 1.3); } },
     cry: { name: 'War Cry', g: '‼', col: '#ffcf6a', cd: 20, fo: 20, dur: 0.6, src: 'shop', region: 'high',
       desc: '8 s of +25% damage, +50 stamina, and nearby foes reel.',
-      start(P, G) { P.mightT = 8; P.st = Math.min(100, P.st + 50); GWAudio.sfx('roar'); G.shake(0.3);
+      start(P, G) { P.mightT = 8; P.st = Math.min(P.maxSt || 100, P.st + 50); GWAudio.sfx('roar'); G.shake(0.3);
         ring(G, P.pos.x, P.pos.y + 0.5, P.pos.z, 2, 36, 0xffcf6a, '!)(', 10); ring(G, P.pos.x, P.pos.y + 1.2, P.pos.z, 1.2, 24, 0xffe8a0, '!', 6);
         for (const e of near(G, P.pos.x, P.pos.z, 6)) if (!e.T.boss) { e.setState('stagger'); e.aggro = true; } },
       anim(P, R, b, fresh) { if (fresh) R.play('Interact', { loop: false, restart: true, fade: 0.05 }); b.rotation.x = -0.25; } },
@@ -11605,6 +11636,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     blade: { name: 'BLADE', g: '†', col: '#ffb070', sub: 'the edge and the swing' },
     guard: { name: 'GUARD', g: '⛨', col: '#8ac8ff', sub: 'the wall and the timing' },
     glyph: { name: 'GLYPH', g: '✶', col: '#c8a0ff', sub: 'the ink and the arts' },
+    body: { name: 'BODY', g: '❖', col: '#9ad08a', sub: 'the legs, the lungs, the road' },
   };
   // tier t needs 2·t points already spent in the branch
   const NODES = [
@@ -11632,6 +11664,14 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     { id: 'y_potent', br: 'glyph', t: 2, max: 2, g: '✶', name: 'Potency', desc: r => `abilities deal +${12 * (r || 1)}% damage` },
     { id: 'y_echo', br: 'glyph', t: 3, max: 1, g: '"', name: 'Echo', desc: () => '15% chance an ability comes straight back off cooldown' },
     { id: 'y_fuse', br: 'glyph', t: 3, max: 1, g: '⊕', name: 'Fusion', desc: () => 'after a parry (fire), perfect dodge (frost) or finisher (storm), your next ability within 1.8 s is free, +50% and carries the element' },
+    { id: 'w_stride', br: 'body', t: 0, max: 3, g: '»', name: 'Long Stride', desc: r => `+${4 * (r || 1)}% movement speed` },
+    { id: 'w_lungs', br: 'body', t: 0, max: 3, g: '≋', name: 'Deep Lungs', desc: r => `stamina refills ${12 * (r || 1)}% faster` },
+    { id: 'w_endure', br: 'body', t: 1, max: 2, g: '▮', name: 'Endurance', desc: r => `+${15 * (r || 1)} maximum stamina` },
+    { id: 'w_mend', br: 'body', t: 1, max: 2, g: '+', name: 'Mending', desc: r => `out of combat, heal ${(0.6 * (r || 1)).toFixed(1)}% of your health each second` },
+    { id: 'w_roll', br: 'body', t: 2, max: 2, g: '⟲', name: 'Tumbler', desc: r => `rolls carry you ${15 * (r || 1)}% further` },
+    { id: 'w_forage', br: 'body', t: 2, max: 2, g: '♣', name: 'Forager', desc: r => `+1 ore from veins${r >= 2 ? ', and kindling drops 50% more often' : ' (rank 2: more kindling)'}` },
+    { id: 'w_rider', br: 'body', t: 3, max: 1, g: '♞', name: 'Born to the Saddle', desc: () => 'your horse runs 15% faster and blows never throw you' },
+    { id: 'w_hardy', br: 'body', t: 3, max: 1, g: '■', name: 'Hardy', desc: () => 'take 8% less damage from everything' },
   ];
   const BYID = {}; NODES.forEach(n => { BYID[n.id] = n; });
   const S = GW.Skills = { BR, NODES, BYID };
@@ -11690,6 +11730,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     rimesteel: { name: 'Rimesteel', glyph: '*%', color: 0xa8e0ff, glow: 0x8ad8ff, dmg: 19, slow: 1, desc: 'Frostmere ore. Hits chill: foes slow for 2s.' },
     saltglass: { name: 'Saltglass', glyph: '<>', color: 0xf4ecd8, glow: 0xfff4d0, dmg: 17, crit: 0.12, speed: 0.04, desc: 'Salt Wastes crystal. +12% crit, +4% speed.' },
     bogiron: { name: 'Bog-iron', glyph: '~#', color: 0x7a8a4a, glow: 0x9aff6a, dmg: 18, poison: 0.05, desc: 'Mire ore. Hits poison (stacks).' },
+    // alloys: forged from other ingots, never found
+    electrum: { name: 'Electrum', glyph: '$0', color: 0xf0e0a0, glow: 0xffe8a0, dmg: 20, undead: 0.25, xp: 0.15, desc: 'Silver and gold, folded. +25% vs undead, +15% experience.' },
+    blacksteel: { name: 'Blacksteel', glyph: '@N', color: 0x4a4a6a, glow: 0x8a7aff, dmg: 25, crit: 0.07, focus: 0.3, desc: 'Steel quenched in duskglass. +7% crit, +30% focus regen.' },
+    mithril: { name: 'Mithril', glyph: '%%', color: 0xd8f0f0, glow: 0xb0ffff, dmg: 23, speed: 0.1, crit: 0.04, desc: 'Highland deep-ore, light as cloth. +10% speed, +4% crit.' },
     // legendary metals: one from each guardian of the outer lands, each with a power of its own
     cinderheart: { name: 'Cinderheart', glyph: '♨', color: 0xff5a20, glow: 0xff3a10, dmg: 32, burn: 0.25, leg: 'killBurst', legendary: true, desc: "LEGENDARY · the Ash Colossus's heart. Burn 25%, and foes you kill burst into flame." },
     rimefang: { name: 'Rimefang', glyph: '❄', color: 0xc8f0ff, glow: 0x9ae8ff, dmg: 30, slow: 2, crit: 0.06, leg: 'dodgeFreeze', legendary: true, desc: "LEGENDARY · the Rime Knight's tooth. Deep chill, and a perfect dodge freezes every foe around you." },
@@ -11708,6 +11752,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     emberite: { sword: T('Smouldering', 'burn +10%', { burn: 0.1 }), great: T('Ashfall', 'heavy hits set nearby foes burning', {}, 'emberGround'), spear: T('Firebrand', 'burn +15%', { burn: 0.15 }), daggers: T('Kindling', 'burn +8%, and it stacks', { burn: 0.08 }, 'burnStack'), bow: T('Fire arrows', 'burn +20%', { burn: 0.2 }) },
     rimesteel: { sword: T('Frostbite', 'chill lasts longer', { slow: 0.5 }), great: T('Glacier', 'heavy hits on chilled foes shatter 50% harder', {}, 'shatterK'), spear: T('Icicle', 'thrusts freeze deep (long chill)', { slow: 1.5 }), daggers: T('Cold snap', 'crits chill', {}, 'critChill'), bow: T('Frost arrows', 'arrows chill', { slow: 1 }) },
     saltglass: { sword: T('Glassedge', '+4% crit', { crit: 0.04 }), great: T('Splinter', 'crits break guards twice as fast', {}, 'critBreak'), spear: T('Long glass', '+0.5 m reach', { reach: 0.5 }), daggers: T('Shard', '+8% crit', { crit: 0.08 }), bow: T('Far sight', '+25% damage on shots past 12 m', {}, 'longShot') },
+    electrum: { sword: T('Gilded', '+10% vs undead', { undead: 0.1 }), great: T('Bright', '+10% xp', { xp: 0.1 }), spear: T('Gilded', '+10% vs undead', { undead: 0.1 }), daggers: T('Coin-edge', '+8% xp & drops', { xp: 0.08 }), bow: T('Gilded', '+10% vs undead', { undead: 0.1 }) },
+    blacksteel: { sword: T('Nightedge', '+5% crit', { crit: 0.05 }), great: T('Eclipse', '+10% damage', {}, 'dmg10'), spear: T('Nightpoint', '+5% crit', { crit: 0.05 }), daggers: T('Shade', '+6% crit', { crit: 0.06 }), bow: T('Black fletch', '+5% crit', { crit: 0.05 }) },
+    mithril: { sword: T('Featherweight', '+6% attack speed', { speed: 0.06 }), great: T('Light', '+8% attack speed', { speed: 0.08 }), spear: T('Wind-reach', '+0.3 m reach', { reach: 0.3 }), daggers: T('Blur', '+8% attack speed', { speed: 0.08 }), bow: T('Swift draw', '+8% attack speed', { speed: 0.08 }) },
     bogiron: { sword: T('Rot', 'poison +3%', { poison: 0.03 }), great: T('Miasma', 'heavy hits leave a poison cloud', {}, 'poisonCloud'), spear: T('Barbed', 'poison +5%', { poison: 0.05 }), daggers: T('Venom', 'poison +6%', { poison: 0.06 }), bow: T('Bog arrows', 'poison +8%', { poison: 0.08 }) },
   };
   // ores: mined from veins (each region has its own mix), smelted at an anvil
@@ -11715,6 +11762,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     iron_ore: { name: 'Iron ore', g: '■', color: 0x9aa0a8 },
     copper: { name: 'Copper ore', g: '■', color: 0xd88a4a },
     coal: { name: 'Coal', g: '●', color: 0x4a4a52, fuel: true },
+    tin: { name: 'Tin ore', g: '■', color: 0xc8ccc0 },
+    mithril_ore: { name: 'Mithril ore', g: '◆', color: 0xd8f0f0 },
     silver_ore: { name: 'Silver ore', g: '■', color: 0xe8ecff },
     gold_ore: { name: 'Gold ore', g: '■', color: 0xffd060 },
     ember: { name: 'Emberite ore', g: '◆', color: 0xff7a3a },
@@ -11726,17 +11775,18 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   };
   // what each region's veins hold (weights) — every region is "the place you go for" something
   const VEINS = {
-    vale: { iron_ore: 0.55, copper: 0.3, coal: 0.15 },
-    high: { iron_ore: 0.35, copper: 0.3, silver_ore: 0.12, coal: 0.23 },
-    frost: { rime: 0.45, silver_ore: 0.35, iron_ore: 0.2 },
+    vale: { iron_ore: 0.5, copper: 0.25, tin: 0.12, coal: 0.13 },
+    high: { iron_ore: 0.3, copper: 0.22, tin: 0.12, silver_ore: 0.12, mithril_ore: 0.06, coal: 0.18 },
+    frost: { rime: 0.45, silver_ore: 0.3, iron_ore: 0.18, mithril_ore: 0.07 },
     ash: { coal: 0.45, ember: 0.35, iron_ore: 0.2 },
-    salt: { saltc: 0.45, gold_ore: 0.35, copper: 0.2 },
+    salt: { saltc: 0.45, gold_ore: 0.3, copper: 0.15, tin: 0.1 },
     mire: { bog: 0.5, coal: 0.2, iron_ore: 0.3 },
     dusk: { dusk: 0.5, silver_ore: 0.2, iron_ore: 0.3 },
   };
-  // smelting: ore (+ coal as fuel) -> ingot
+  // smelting: ore (+ coal as fuel) -> ingot; alloys take other ingots (ing)
   const SMELT = [
-    { out: 'iron', ore: { iron_ore: 2, coal: 1 } }, { out: 'bronze', ore: { copper: 2, coal: 1 } }, { out: 'steel', ore: { iron_ore: 2, coal: 2 } },
+    { out: 'iron', ore: { iron_ore: 2, coal: 1 } }, { out: 'bronze', ore: { copper: 2, tin: 1, coal: 1 } }, { out: 'steel', ore: { coal: 2 }, ing: { iron: 2 } },
+    { out: 'electrum', ore: { coal: 1 }, ing: { silver: 1, gold: 1 } }, { out: 'blacksteel', ore: { coal: 1 }, ing: { steel: 1, duskglass: 1 } }, { out: 'mithril', ore: { mithril_ore: 3, coal: 1 } },
     { out: 'silver', ore: { silver_ore: 2, coal: 1 } }, { out: 'gold', ore: { gold_ore: 2, coal: 1 } },
     { out: 'emberite', ore: { ember: 2, coal: 1 } }, { out: 'rimesteel', ore: { rime: 2, iron_ore: 1, coal: 1 } }, { out: 'saltglass', ore: { saltc: 3 } },
     { out: 'bogiron', ore: { bog: 2, coal: 1 } }, { out: 'duskglass', ore: { dusk: 3 } }, { out: 'starfall', ore: { star: 2, coal: 1 } },
@@ -11753,8 +11803,20 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     thirst: { name: 'Thirst', g: '&', color: 0xd02040, adj: 'Thirsting', of: 'of the Leech', desc: 'Heal 3% of damage dealt.' },
   };
   const F = GW.Forge = { METALS, RUNES, ORES, VEINS, SMELT };
-  F.canSmelt = (P, r) => Object.entries(r.ore).every(([k, n]) => ((P.inv.ores || {})[k] || 0) >= n);
-  F.smelt = (P, r) => { if (!F.canSmelt(P, r)) return false; for (const [k, n] of Object.entries(r.ore)) P.inv.ores[k] -= n; P.inv.ingots[r.out] = (P.inv.ingots[r.out] || 0) + 1; return true; };
+  F.canSmelt = (P, r) => Object.entries(r.ore).every(([k, n]) => ((P.inv.ores || {})[k] || 0) >= n) && Object.entries(r.ing || {}).every(([k, n]) => ((P.inv.ingots || {})[k] || 0) >= n);
+  F.smelt = (P, r) => { if (!F.canSmelt(P, r)) return false; for (const [k, n] of Object.entries(r.ore)) P.inv.ores[k] -= n; for (const [k, n] of Object.entries(r.ing || {})) P.inv.ingots[k] -= n; P.inv.ingots[r.out] = (P.inv.ingots[r.out] || 0) + 1; return true; };
+  F.needText = r => Object.entries(r.ore).map(([k, n]) => n + ' ' + ORES[k].name).concat(Object.entries(r.ing || {}).map(([k, n]) => n + ' ' + METALS[k].name + ' ingot')).join(' + ');
+
+  // ---- tiers and where things come from ----
+  // tier 1 common · 2 fine · 3 rare (region metals only drop in their own land) · 4 masterwork · 5 legendary (one guardian each)
+  F.TIER = { iron: 1, bronze: 1, steel: 2, silver: 2, gold: 2, electrum: 3, emberite: 3, rimesteel: 3, saltglass: 3, bogiron: 3, mithril: 3, duskglass: 4, blacksteel: 4, starfall: 4, cinderheart: 5, rimefang: 5, mirethorn: 5, cragcrown: 5 };
+  F.REGION_OF = { emberite: 'ash', rimesteel: 'frost', saltglass: 'salt', bogiron: 'mire', duskglass: 'dusk', mithril: 'high' };
+  F.CRAFT_ONLY = { steel: 1, electrum: 1, blacksteel: 1 };            // alloys: made, never found
+  F.BOSS_ONLY = { starfall: 'the Mire Warden' };                     // plus the legendaries
+  // how good a find can be: by the level of the enemy or place, one step better for elites, vaults and hoards
+  F.maxTier = (lvl, bonus) => Math.min(4, (lvl <= 2 ? 1 : lvl <= 4 ? 2 : lvl <= 7 ? 3 : 4) + (bonus || 0));
+  F.dropMetals = (lvl, region, bonus) => Object.keys(METALS).filter(k => !METALS[k].legendary && !F.CRAFT_ONLY[k] && !F.BOSS_ONLY[k] && F.TIER[k] <= F.maxTier(lvl, bonus) && (!F.REGION_OF[k] || F.REGION_OF[k] === region));
+  F.dropOres = (lvl, region) => { const V = VEINS[region] || VEINS.vale; return Object.keys(V).filter(k => k !== 'mithril_ore' || lvl >= 5); };
 
   F.TRAITS = TRAITS;
   F.weaponStats = function (w, level) {
@@ -11959,12 +12021,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       const ores = P.inv.ores || {}, hex = c => '#' + c.toString(16).padStart(6, '0');
       for (const r of SMELT) {
         const M = METALS[r.out], ok = F.canSmelt(P, r);
-        const need = Object.entries(r.ore).map(([k, n]) => `<span style="color:${hex(ORES[k].color)}">${ORES[k].g}</span>${(ores[k] || 0)}/${n}`).join(' ');
+        const ingH = P.inv.ingots || {}, need = Object.entries(r.ore).map(([k, n]) => `<span style="color:${hex(ORES[k].color)}">${ORES[k].g}</span>${(ores[k] || 0)}/${n}`).concat(Object.entries(r.ing || {}).map(([k, n]) => `<span style="color:${hex(METALS[k].color)}">${METALS[k].glyph}</span>${(ingH[k] || 0)}/${n}`)).join(' ');
         const b = document.createElement('button'); b.className = 'chip smelt' + (ok ? '' : ' off');
         b.innerHTML = `${need} → <span style="color:${hex(M.color)}">${M.glyph}</span> ${M.name}`;
-        b.onclick = () => { if (!F.smelt(P, r)) { G.ui.toast('Not enough ore: ' + Object.entries(r.ore).map(([k, n]) => n + ' ' + ORES[k].name).join(', '), 1.8); return; }
+        b.onclick = () => { if (!F.smelt(P, r)) { G.ui.toast('Not enough: ' + F.needText(r), 1.8); return; }
           GWAudio.sfx('anvil'); G.ui.toast(`<span style="color:${hex(M.color)}">${M.glyph}</span> ${M.name} ingot smelted`, 1.6); G.save(); F.render(); };
-        tip(b, M.name + ' ingot\n' + M.desc + '\nneeds ' + Object.entries(r.ore).map(([k, n]) => n + ' ' + ORES[k].name).join(' + '));
+        tip(b, M.name + ' ingot' + (F.CRAFT_ONLY[r.out] ? ' (alloy)' : '') + ' · tier ' + F.TIER[r.out] + '\n' + M.desc + '\nneeds ' + F.needText(r));
         sm.appendChild(b);
       } }
   };
@@ -12151,7 +12213,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   UI.updateHUD = function (P) {
     const n = window.innerWidth < 640 ? 18 : 26;
     setText('hp-bar', bar(P.hp, P.maxHp, n)); setText('hp-num', Math.ceil(P.hp) + '/' + P.maxHp);
-    setText('st-bar', bar(P.st, 100, Math.round(n * 0.75)));
+    setText('st-bar', bar(P.st, P.maxSt || 100, Math.round(n * 0.75 * (P.maxSt || 100) / 100)));
     setText('fo-bar', bar(P.fo, 100, Math.round(n * 0.75)));
     const need = P.need();
     $('xp-fill').style.width = (P.xp / need * 100).toFixed(1) + '%';
@@ -12178,9 +12240,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     o = o || {};
     const el = pool.pop() || document.createElement('div');
     el.className = 'fl' + (o.cls ? ' ' + o.cls : '');
-    el.textContent = text; el.style.color = o.color || '#fff'; el.style.fontSize = (o.size || 13) + 'px'; el.style.opacity = 1;
+    el.textContent = text; el.style.color = o.color || '#fff'; el.style.fontSize = Math.round((o.size || 13) * (UI.settings.floatK || 1.45)) + 'px'; el.style.opacity = 1;
     $('floaters').appendChild(el);
-    active.push({ el, p: pos.clone(), life: o.life || 0.9, max: o.life || 0.9, rise: o.rise === undefined ? 1.6 : o.rise, dx: (Math.random() - 0.5) * 30, y0: o.y || 2.2 });
+    const lf = (o.life || 0.9) * 1.9; active.push({ el, p: pos.clone(), life: lf, max: lf, rise: (o.rise === undefined ? 1.6 : o.rise) * 0.7, dx: (Math.random() - 0.5) * 30, y0: o.y || 2.2 });
   };
   const labels = new Map();
   UI.label = function (key, text, pos, cls, color) {
@@ -12422,6 +12484,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   $('dialog').addEventListener('pointerdown', e => { e.stopPropagation(); UI.dialogAdvance(); });
 
   // ---------------- minimap ----------------
+  // the hero on the minimap: an arrow that turns with the way you face (yaw 0 faces +z, which is down on the map)
+  UI.heroArrow = function (g, x, y, yaw, k) {
+    g.save(); g.translate(x, y); g.rotate(Math.PI - yaw); g.scale(k, k);
+    g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath();
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#000'; g.lineWidth = 1.6; g.stroke(); g.fill(); g.restore();
+  };
   // dungeons: the map fills in as you explore (minimap, and M for the whole floor)
   const dmap = { open: false, c: null };
   UI.toggleDMap = function (on) {
@@ -12442,7 +12510,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     for (const gt of lv.gates) mark(gt.x, gt.z, gt.open ? '·' : '#', gt.open ? '#808890' : '#ff7050');
     for (const it of lv.inter) { if (it.type === 'dlever') mark(it.x, it.z, '/', '#ffd070'); else if (it.type === 'chest' && !G.opened[it.id]) mark(it.x, it.z, '■', '#ffcf6a'); else if (it.type === 'dstairs') mark(it.x, it.z, '⇡', '#ffd070'); else if (it.type === 'dshrine' && !it.used) mark(it.x, it.z, '✶', '#c890ff'); }
     for (const e of G.enemies) if (e.alive && e.dungeon && !e.sleep && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 24) mark(e.pos.x, e.pos.z, e.elite ? 'Ω' : '·', e.elite ? '#ff9040' : '#d04040');
-    const [px, py] = to(P.pos.x, P.pos.z); g.save(); g.translate(px, py); g.rotate(-P.visYaw + Math.PI); g.fillStyle = '#fff'; g.fillText('▲', 0, 0); g.restore();
+    const [px, py] = to(P.pos.x, P.pos.z); UI.heroArrow(g, px, py, P.visYaw, full ? 1.5 : 1);
     if (full) { g.fillStyle = '#c8ccd8'; g.font = '12px monospace'; g.fillText((lv.title || '').toLowerCase() + '  ·  M to close', size / 2, size - 12); }
   };
   let mapImg = null;
@@ -12455,7 +12523,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       else { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); } return; }
     const LM = GW.World.getLocalMap(); g.imageSmoothingEnabled = false;
     // heading-up: turn the whole map so the way you face points to the top (the corners need a wider patch)
-    const rot = UI.settings.mmRotate ? P.visYaw - Math.PI : 0;
+    const rot = 0;   // the map stays north-up; the hero's arrow turns
     g.save(); if (rot) { g.translate(64, 64); g.rotate(rot); g.translate(-64, -64); }
     const sp2 = rot ? span * 1.45 : span, px2 = rot ? 128 * 1.45 : 128, o2 = (px2 - 128) / 2;
     g.drawImage(LM.canvas, (P.pos.x - sp2 / 2 - LM.x0) / LM.mpp, (P.pos.z - sp2 / 2 - LM.z0) / LM.mpp, sp2 / LM.mpp, sp2 / LM.mpp, -o2, -o2, px2, px2);
@@ -12467,7 +12535,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const obj = G.objective();
     if (obj) { let [x, y] = to(obj.x, obj.z); const dx = x - 64, dy = y - 64, d = Math.hypot(dx, dy); if (d > 56) { x = 64 + dx / d * 56; y = 64 + dy / d * 56; } g.fillStyle = '#ffd860'; g.fillText('◆', x, y); }
     g.restore();
-    g.save(); g.translate(64, 64); g.rotate(rot ? 0 : -P.visYaw + Math.PI); g.fillStyle = '#fff'; g.fillText('▲', 0, 0); g.restore();
+    UI.heroArrow(g, 64, 64, P.visYaw, 1);
     if (rot) { const nx = 64 + Math.sin(rot) * 54, ny = 64 - Math.cos(rot) * 54; g.fillStyle = '#ffcf6a'; g.font = 'bold 11px monospace'; g.fillText('N', nx, ny); }   // where north is now
   };
 
@@ -12509,7 +12577,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   UI.settings.follow = UI.settings.control === 'follow';
   let zoomSaveT = null;
   UI.setZoom = function (z) {
-    UI.settings.zoom = GW.clamp(z, 0.35, 2.2);
+    UI.settings.zoom = GW.clamp(z, 0.35, 3.6);
     const el = document.getElementById('o-zoom'); if (el) { el.value = UI.settings.zoom; document.getElementById('o-zoom-v').textContent = Math.round(UI.settings.zoom * 100) + '%'; }
     clearTimeout(zoomSaveT); zoomSaveT = setTimeout(UI.saveSettings, 400);
   };
@@ -12536,7 +12604,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       else prompt('Copy your save:', txt);
     };
     const ma = $('o-mmalways'); if (ma) { ma.checked = !!S.mapAlways; ma.onchange = () => { S.mapAlways = ma.checked; UI.saveSettings(); }; }
-    const mr = $('o-mmrot'); if (mr) { mr.checked = !!S.mmRotate; mr.onchange = () => { S.mmRotate = mr.checked; UI.saveSettings(); }; }
+
     const rv = $('o-reveal'); if (rv) { rv.checked = S.revealMap !== false; rv.onchange = () => { S.revealMap = rv.checked; UI.saveSettings(); }; }
     const rsp = $('o-respawn'), hun = $('o-hunts');
     rsp.checked = !!S.respawn; rsp.onchange = () => { S.respawn = rsp.checked; UI.saveSettings(); };
@@ -13353,7 +13421,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     G.parts.spark.burst(it.x, P.pos.y + 0.9, it.z, 12, 4, O.color, 0.4, 1, -6);
     G.addHitGlyphs(it.x, P.pos.y + 1, it.z, 6, col);
     if (it.hits < 3) { UI.float(it.hits + '/3', new V3(it.x, P.pos.y, it.z), { color: col, size: 12, y: 2.2, life: 0.6 }); return; }
-    const n = 1 + (Math.random() < 0.5 ? 1 : 0) + ((it.lvl || 1) >= 6 ? 1 : 0) + (Math.random() < (P.ws.xp || 0) ? 1 : 0);
+    const n = 1 + (Math.random() < 0.5 ? 1 : 0) + ((it.lvl || 1) >= 6 ? 1 : 0) + (Math.random() < (P.ws.xp || 0) ? 1 : 0) + (GW.Skills.r(P, 'w_forage') ? 1 : 0);
     give('ore', it.ore, n); it.hits = 0; G.mined[it.id] = Date.now(); if (it.crystals) it.crystals.visible = false;
     G.glyphRing(it.x, P.pos.y + 1, it.z, 0.6, 14, O.g + '*·', col, 5, 0.6, 15); save();
   };
@@ -13694,6 +13762,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   function buildFire() {
     const P = G.player, W = GW.World;
     if (P.state === 'dead' || P.floor) return;
+    // standing by one of your own fires: F puts it out and you take the kindling back (if it hasn't burned low)
+    { const mine = G.ownFires.find(f => Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 3.2);
+      if (mine) { const back = mine.left > FIRE_LIFE * 0.4; douse(mine); G.scene.remove(mine.g); if (mine.col) W.removeCollider(mine.col); W.flames = W.flames.filter(fl => !mine.flames.includes(fl)); W.fires = W.fires.filter(o => o !== mine); if (back) P.inv.kindling = (P.inv.kindling || 0) + 1; GWAudio.sfx('ui'); UI.toast(back ? 'You put the fire out and take the kindling back.' : 'You stamp out the embers.', 2.2); save(); return; } }
     if (!(P.inv.kindling > 0)) { UI.toast('No kindling. Enemies sometimes drop it.', 2.5); return; }
     const x = P.pos.x + Math.sin(P.yaw) * 1.8, z = P.pos.z + Math.cos(P.yaw) * 1.8;
     if (W.blocked(x, z, 1.1) || W.riverAt(x, z) < 6 || G.nearFire(x, z, 4) || Math.abs(W.heightAt(x, z) - P.pos.y) > 0.8) { UI.toast("Can't build a fire here.", 2); return; }
@@ -13709,6 +13780,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (!quiet) for (let k = 0; k < 30; k++) G.parts.spark.emit(x, W.heightAt(x, z) + 0.4, z, (Math.random() - 0.5) * 2, 2 + Math.random() * 4, (Math.random() - 0.5) * 2, 1.5, 1.2, 0xffa040, -1);
     W.burn(x, z, 2.3);
     f.left = left; G.ownFires.push(f);
+    if (f.rest) f.rest.label = 'Rest by your fire  ·  F: put it out';
   }
   function douse(f) {
     const W = GW.World;
@@ -13740,7 +13812,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   const AFFIX = [['Swift', e => { e.spdK = 1.4; }], ['Stout', e => { e.maxHp = e.hp = Math.round(e.maxHp * 1.6); e.model.scale.multiplyScalar(1.12); }], ['Fierce', e => { e.dmgMul *= 1.35; }], ['Warded', e => { e.wardK = 0.65; }], ['Vampiric', e => { e.leech = 0.25; }]];
   G.makeChampion = function (e, R) {
     const a = AFFIX[Math.floor((R ? R() : Math.random()) * AFFIX.length)];
-    e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.dmgMul *= 1.25; e.model.scale.multiplyScalar(1.2); a[1](e);
+    const was = e.elite; e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * (was ? 1.35 : 2.2)); e.dmgMul *= was ? 1.15 : 1.25; e.model.scale.multiplyScalar(was ? 1.08 : 1.2); a[1](e);
     e.title = a[0] + ' ' + e.T.name + ' · champion · lv ' + (e.lvl || 1); e.champ = a[0];
   };
   // ---------------- game flow ----------------
@@ -13815,7 +13887,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const P = G.player;
     if (!it.own) G.discovered[it.name] = true;
     fade(() => {
-      P.hp = P.maxHp; P.flasks = P.maxFlasks; P.fo = 100; P.st = 100;
+      P.hp = P.maxHp; P.flasks = P.maxFlasks; P.fo = 100; P.st = P.maxSt || 100;
       G.respawn = { x: it.x, z: it.z };
       resetEnemies();
       P.place(it.x, it.z + 2.2);
@@ -13932,7 +14004,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     fade(() => {
       if (G.dungeon) leaveLevel(true);
       const P = G.player, sp = G.respawn || { x: GW.World.L.start.x, z: GW.World.L.start.z + 5 };
-      P.state = 'move'; P.hp = P.maxHp; P.flasks = P.maxFlasks; P.st = 100; P.fo = 60;
+      P.state = 'move'; P.hp = P.maxHp; P.flasks = P.maxFlasks; P.st = P.maxSt || 100; P.fo = 60;
       resetEnemies(); P.place(sp.x, sp.z + 2.2);
       G.state = 'play'; $('hud').classList.remove('hidden');
     });
@@ -14101,18 +14173,16 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (P.ws.flags && P.ws.flags.drainKill && (e.status.poison || 0) > 0) { P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.06); UI.float('+' + Math.round(P.maxHp * 0.06), P.pos, { color: '#8aff6a', size: 12, y: 2.4 }); }
     if (e.keyDrop && !(G.items && G.items.keepKey)) { G.items = G.items || {}; G.items.keepKey = true; UI.toast('<span style="color:#c8ccd8">⚷</span> The Hollow Captain drops an iron key', 3); GWAudio.sfx('pickup'); save(); }
     if (e.type === 'husk') { count('husk'); if (QUESTS[G.stage].id !== 'wake') gainXP(1); else gainXP(e.T.xp); return; }
-    gainXP(e.T.xp * (1 + P.ws.xp) * (1 + 0.15 * ((e.lvl || 1) - 1)) * (e.elite ? 3 : 1));
+    const gap = P.level - (e.lvl || 1), xpK = gap <= 1 ? 1 : Math.max(0.15, 1 - 0.2 * (gap - 1));   // foes far below you teach little
+    gainXP(e.T.xp * (1 + P.ws.xp) * (1 + 0.15 * ((e.lvl || 1) - 1)) * (e.elite ? 3 : 1) * xpK);
     count(e.type);
     give('shards', Math.round((2 + (e.lvl || 1)) * (e.elite ? 5 : 1)), true);
     // drops
     const luck = 1 + P.ws.xp;
-    const drops = { wolf: [['rune', ['ember', 'frost', 'venom', 'swift'], 0.12], ['ingot', ['bronze'], 0.12]],
-      hollow: [['rune', ['keen', 'ward', 'storm', 'vigor'], 0.16], ['ingot', ['steel', 'silver'], 0.2]],
-      wisp: [['rune', ['storm', 'frost', 'thirst'], 0.16], ['ingot', ['duskglass', 'gold'], 0.14]] }[e.base] || [];
-    const armorDrops = { wolf: [['armor', ['leather', 'coif'], 0.05]], hollow: [['armor', ['hauberk', 'coif', 'sallet'], 0.08]], wisp: [['armor', ['scale', 'night'], 0.07]] }[e.base] || [];
-    drops.push(...armorDrops.filter(([, pool]) => pool.some(k => !P.inv.armor[k])).map(([k, pool, ch]) => [k, pool.filter(x => !P.inv.armor[x]), ch]));
+    // drop rules: what a foe can carry depends on what it is, how strong it is and where it lives (see the README's loot table)
+    const drops = G.dropTable(e);
     for (const [kind, pool, ch] of drops) if (Math.random() < ch * luck) spawnPickup(kind, pool[Math.floor(Math.random() * pool.length)], e.pos);
-    if (!e.T.boss && Math.random() < (e.hunter ? 0.5 : 0.3)) spawnPickup('kindling', 'kindling', e.pos);
+    if (!e.T.boss && Math.random() < (e.hunter ? 0.5 : 0.3) * (GW.Skills.r(P, 'w_forage') >= 2 ? 1.5 : 1)) spawnPickup('kindling', 'kindling', e.pos);
     if (e.elite && Math.random() < 0.25) { const k = G.unknownAbil(); if (k) spawnPickup('abil', k, e.pos); }
     if (e.bossKey) regionBossDefeated(e);
     else if (e.type === 'widow') widowDefeated(e);
@@ -14137,7 +14207,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     });
   };
   function spawnPickup(kind, key, at, fixedY, tag) {
-    const col = kind === 'arms' ? new THREE.Color(GW.Arms.CLS[key].col).getHex() : kind === 'abil' ? new THREE.Color(GW.Abil.LIST[key].col).getHex() : kind === 'kindling' ? 0xd08040 : kind === 'rune' ? GW.Forge.RUNES[key].color : kind === 'armor' ? (GW.Knight.GEAR[GW.Knight.SLOTS.find(sl => GW.Knight.GEAR[sl][key])][key].color) : GW.Forge.METALS[key].color;
+    const col = kind === 'arms' ? new THREE.Color(GW.Arms.CLS[key].col).getHex() : kind === 'abil' ? new THREE.Color(GW.Abil.LIST[key].col).getHex() : kind === 'kindling' ? 0xd08040 : kind === 'rune' ? GW.Forge.RUNES[key].color : kind === 'armor' ? (GW.Knight.GEAR[GW.Knight.SLOTS.find(sl => GW.Knight.GEAR[sl][key])][key].color) : kind === 'ore' ? GW.Forge.ORES[key].color : GW.Forge.METALS[key].color;
     const m = new THREE.Mesh(kind === 'arms' ? new THREE.BoxGeometry(0.12, 0.08, 0.9) : kind === 'abil' ? new THREE.TorusGeometry(0.26, 0.07, 6, 12) : kind === 'rune' ? new THREE.OctahedronGeometry(0.28, 0) : new THREE.BoxGeometry(0.5, 0.2, 0.3), GW.mat({ id: ID.RUNE, color: 0, emissive: col, unlit: true }));
     const p = at.clone(); p.x += (Math.random() - 0.5) * 1.2; p.z += (Math.random() - 0.5) * 1.2;
     m.position.copy(p); G.scene.add(m);
@@ -14146,7 +14216,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   }
   G.hurtPlayer = function (dmg, from, o) {
     o = o || {};
-    if (G.player.horse && G.player.horse.ridden && G.player.iframe <= 0) { dismount(true); UI.toast('Thrown from the saddle!', 1.5); }
+    if (G.player.horse && G.player.horse.ridden && G.player.iframe <= 0 && !GW.Skills.r(G.player, 'w_rider')) { dismount(true); UI.toast('Thrown from the saddle!', 1.5); }
     if (G.buff && G.buff.kind === 'ward' && G.t < G.buff.until) dmg *= 0.75;
     const P = G.player;
     if (P.wardT > 0) { dmg *= 0.4; o = Object.assign({}, o, { noStagger: true }); }
@@ -14155,7 +14225,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       // perfect dodge: rolled at the last instant -> glyph-time
       const aft = GW.Skills.r(P, 'g_after');
       if (P.state === 'roll' && P.t < (aft ? 0.32 : 0.22) && !o.dot && (!G.pdCd || G.t > G.pdCd)) {
-        G.pdCd = G.t + 1.4; G.slowmo(0.3, aft ? 1.3 : 0.9); P.critNext = true; P.st = Math.min(100, P.st + 30);
+        G.pdCd = G.t + 1.4; G.slowmo(0.3, aft ? 1.3 : 0.9); P.critNext = true; P.st = Math.min(P.maxSt || 100, P.st + 30);
         G.fuseReady('dodge');
         if (P.ws.flags && P.ws.flags.dodgeFreeze) { for (const n of G.enemies) if (n.alive && Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z) < 6) n.status.slow = Math.max(n.status.slow || 0, 4); G.glyphRing(P.pos.x, P.pos.y + 0.5, P.pos.z, 1, 22, '*❄·', '#bfefff', 7, 0.7, 16); }
         UI.float('PERFECT', P.pos, { color: '#ffd860', size: 15, y: 2.6, life: 1 }); GWAudio.sfx('socket'); G.addHitGlyphs(P.pos.x, P.pos.y + 1, P.pos.z, 14, '#9fd8ff');
@@ -14167,7 +14237,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       if (Math.abs(GW.angDiff(P.yaw, ang)) < 1.9) {
         const BK = GW.Arms.cur(P).block;
         if (G.t - P.blockStart < BK.parry + 0.04 * GW.Skills.r(P, 'g_parry')) {   // PARRY: the blow is turned aside, the attacker reels, time slows, riposte ready
-          G.slowmo(0.25, 0.45); P.riposteT = 1.5; P.st = Math.min(100, P.st + 15);
+          G.slowmo(0.25, 0.45); P.riposteT = 1.5; P.st = Math.min(P.maxSt || 100, P.st + 15);
           GWAudio.sfx('block'); GWAudio.sfx('crit'); G.shake(0.3); G.hitstop = 0.08;
           G.fuseReady('parry');
           UI.float('PARRY', P.pos, { color: '#ffd860', size: 16, y: 2.6, life: 1 }); G.addHitGlyphs(P.pos.x + Math.sin(P.yaw) * 0.8, P.pos.y + 1.3, P.pos.z + Math.cos(P.yaw) * 0.8, 16, '#ffe8a0');
@@ -14181,7 +14251,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         else { P.hp -= dmg - soak; P.hurtT = 0.1; if (P.hp <= 0) { P.hp = 1; } return 'block'; }
       }
     }
-    dmg = Math.round(dmg * (1 - P.ws.ward) * (1 - (P.gs ? P.gs.reduce : 0)));
+    dmg = Math.round(dmg * (1 - P.ws.ward) * (1 - (P.gs ? P.gs.reduce : 0)) * (GW.Skills.r(P, 'w_hardy') ? 0.92 : 1)); P.lastHurtT = G.t;
     P.hp -= dmg; P.hurtT = 0.35; G.hurtFx = Math.min(1, G.hurtFx + 0.6);
     UI.float(String(dmg), P.pos, { color: '#ff5050', size: 15, y: 2.4 });
     GWAudio.sfx('hurt'); G.shake(o.heavy ? 0.6 : 0.3); G.hitstop = 0.06;
@@ -14348,7 +14418,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const lv = d.lv = GW.Dungeon.build(G.scene, d.seed + f * 977, d.kind, 0, d.layout), pool = DPOOL[d.region] || DPOOL.vale, R = GW.rand(d.seed + f * 31);
     // enemies where the layout put them: guards in the rooms, the dead asleep in their niches, a champion on the dais
     for (const sp of lv.spawns) {
-      const e = G.spawnEnemy(pool[Math.floor(R() * pool.length)], sp.x, sp.z, { x: sp.x, z: sp.z }, false, d.lvl + f + (sp.boss ? 1 : 0), sp.boss);
+      // the depths keep pace: never weaker than you are, less one; deeper floors and the keeper a step above
+      const dl = Math.max(d.lvl, G.player.level - 1) + f;
+      const e = G.spawnEnemy(pool[Math.floor(R() * pool.length)], sp.x, sp.z, { x: sp.x, z: sp.z }, false, dl + (sp.boss ? 2 : 0), sp.boss);
+      if (sp.boss) { G.makeChampion(e, R); e.maxHp = e.hp = Math.round(e.maxHp * 1.1); e.title = 'Keeper · ' + e.title; e.keeper = true; }
       e.dungeon = true; d.enemies.push(e);
       if (sp.dormant) { e.sleep = true; e.aggro = false; }
       if (sp.champ) G.makeChampion(e, R);
@@ -14506,15 +14579,31 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       fade(() => { P.place(T.x - 0.4 * GW.World.BS, T.z + 1.6 * GW.World.BS); P.floor = 2; P.pos.y = T.topY; P.yaw = Math.PI; G.snapCam = true; UI.banner('', 'THE IVY WATCH · ROOF', 2.2); });
     }
   }
+  // ---- loot rules ----
+  // beasts carry no metal (runes they've swallowed, kindling); the armed dead carry ingots and armour of their tier;
+  // wisps carry runes and the shards of their own land. Better finds need stronger foes; region metals stay in their region.
+  G.lootRegion = (x, z) => G.dungeon ? (G.dungeon.region || 'vale') : GW.World.regionAt(x, z);
+  G.dropTable = function (e) {
+    const F = GW.Forge, P = G.player, lvl = e.lvl || 1, region = G.lootRegion(e.pos.x, e.pos.z), bonus = e.elite ? 1 : 0, mt = F.maxTier(lvl, bonus);
+    const metals = F.dropMetals(lvl, region, bonus), armor = GW.Knight.dropArmor(Math.min(3, mt), P.inv.armor);
+    const runesBy = { 1: ['ember', 'frost', 'venom', 'swift'], 2: ['keen', 'ward', 'vigor'], 3: ['storm', 'thirst'] }, runes = [1, 2, 3].filter(t => t <= Math.max(1, mt)).flatMap(t => runesBy[t]);
+    const out = [];
+    if (e.base === 'wolf') { out.push(['rune', runes.filter(r => runesBy[1].includes(r)), 0.08]); if (armor.includes('leather') || armor.includes('hood')) out.push(['armor', armor.filter(k => GW.Knight.GEAR.chest[k] || GW.Knight.GEAR.helm[k]).filter(k => ['leather', 'hood'].includes(k)), 0.03]); }
+    else if (e.base === 'hollow') { out.push(['rune', runes, 0.12], ['ingot', metals, 0.16]); if (armor.length) out.push(['armor', armor, 0.06]); }
+    else if (e.base === 'wisp') { const sh = region === 'dusk' ? ['dusk'] : []; out.push(['rune', runes, 0.16]); if (sh.length && lvl >= 5) out.push(['ore', sh, 0.12]); }
+    if (e.elite && !e.T.boss) { out.push(['ingot', metals.filter(k => F.TIER[k] >= mt - 1), 0.5]); if (armor.length) out.push(['armor', armor, 0.25]); }
+    return out.filter(d => d[1].length);
+  };
   function openChest(it) {
     G.opened[it.id] = true; save();
     const P = G.player, y = P.pos.y, at = new V3(it.x, y, it.z);
     GWAudio.sfx('quest'); G.parts.spark.burst(it.x, y + 0.6, it.z, 30, 4, 0xffd070, 0.8, 1, -3, 2);
     if (it.poi) {   // wilderness chests: shards and a random find
-      const p = it.poi, R = GW.rand(p.seed + 3), F = GW.Forge, rk = Object.keys(F.RUNES), mk = Object.keys(F.METALS).filter(k => k !== 'iron' && !F.METALS[k].legendary);
+      const p = it.poi, R = GW.rand(p.seed + 3), F = GW.Forge, rk = Object.keys(F.RUNES), region = G.lootRegion(it.x, it.z), bonus = p.type === 'elite' ? 1 : 0;
+      const mk = F.dropMetals(p.lvl || 1, region, bonus).filter(k => k !== 'iron' || (p.lvl || 1) <= 2), mk2 = mk.length ? mk : ['iron'];
       give('shards', 14 + p.lvl * 5 + Math.floor(R() * 10));
-      const loot = [['kindling', 'kindling'], R() < 0.5 ? ['rune', rk[Math.floor(R() * rk.length)]] : ['ingot', mk[Math.floor(R() * mk.length)]]];
-      const left = GW.Knight.SLOTS.flatMap(sl => Object.keys(GW.Knight.GEAR[sl])).filter(k => !P.inv.armor[k] && !/^none/.test(k));
+      const loot = [['kindling', 'kindling'], R() < 0.5 ? ['rune', rk[Math.floor(R() * rk.length)]] : ['ingot', mk2[Math.floor(R() * mk2.length)]]];
+      const left = GW.Knight.dropArmor(Math.min(3, F.maxTier(p.lvl || 1, bonus)), P.inv.armor);
       if (left.length && R() < (p.type === 'elite' ? 0.6 : 0.15)) loot.push(['armor', left[Math.floor(R() * left.length)]]);
       if (R() < (p.type === 'elite' ? 0.5 : 0.18)) { const k = G.unknownAbil(); if (k) loot.push(['abil', k]); }
       if (p.type === 'elite' && R() < 0.3) { const ow = GW.Arms.ensure(P).owned, left = Object.keys(GW.Arms.CLS).filter(k => !ow[k]); if (left.length) loot.push(['arms', left[Math.floor(R() * left.length)]]); }
@@ -14721,7 +14810,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const fovF = G.R.aspect < 0.8 ? 2.4 : 2;   // near-orthographic: no parallax, so pixel snapping holds for every depth
     C.aspect = G.R.aspect; C.fov = flatLens ? fovF : fovN; C.updateProjectionMatrix();
     const lensK = flatLens ? Math.tan(fovN * Math.PI / 360) / Math.tan(fovF * Math.PI / 360) : 1;
-    const VD = UI.settings.viewDist || 1;
+    // zoomed far out, the world loads further so the edges don't show
+    const VD = Math.round((UI.settings.viewDist || 1) * Math.max(1, (UI.settings.zoom || 1.3) / 1.6) * 10) / 10;
     C.far = 400 * lensK * Math.max(1, VD); C.near = 0.5 * Math.max(1, lensK * 0.5);
     if (title) {
       // a still, high view of Emberhold through the same flat lens as play: no rotation shimmer, no horizon

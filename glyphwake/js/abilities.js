@@ -143,7 +143,7 @@
       anim(P, R, b, fresh) { slash(R, fresh, 1.3); } },
     cry: { name: 'War Cry', g: '‼', col: '#ffcf6a', cd: 20, fo: 20, dur: 0.6, src: 'shop', region: 'high',
       desc: '8 s of +25% damage, +50 stamina, and nearby foes reel.',
-      start(P, G) { P.mightT = 8; P.st = Math.min(100, P.st + 50); GWAudio.sfx('roar'); G.shake(0.3);
+      start(P, G) { P.mightT = 8; P.st = Math.min(P.maxSt || 100, P.st + 50); GWAudio.sfx('roar'); G.shake(0.3);
         ring(G, P.pos.x, P.pos.y + 0.5, P.pos.z, 2, 36, 0xffcf6a, '!)(', 10); ring(G, P.pos.x, P.pos.y + 1.2, P.pos.z, 1.2, 24, 0xffe8a0, '!', 6);
         for (const e of near(G, P.pos.x, P.pos.z, 6)) if (!e.T.boss) { e.setState('stagger'); e.aggro = true; } },
       anim(P, R, b, fresh) { if (fresh) R.play('Interact', { loop: false, restart: true, fade: 0.05 }); b.rotation.x = -0.25; } },

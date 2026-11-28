@@ -237,7 +237,7 @@ body.touch #hotbar { display: none; }
 #book-tabs #bt-pts { color: #ffd860; }
 .sk-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
 .sk-head .btn.sm { width: auto; padding: 3px 10px; font-size: 11px; margin: 0; }
-.sk-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sk-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .sk-br { font-size: 14px; font-weight: 700; letter-spacing: .15em; margin-bottom: 6px; }
 .sk-br span { display: block; font-size: 10px; font-weight: 400; letter-spacing: .05em; color: #8a90a0; }
 .sk-tier { border-top: 1px dashed #2a2e38; padding: 4px 0; }

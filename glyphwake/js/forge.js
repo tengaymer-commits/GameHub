@@ -16,6 +16,10 @@
     rimesteel: { name: 'Rimesteel', glyph: '*%', color: 0xa8e0ff, glow: 0x8ad8ff, dmg: 19, slow: 1, desc: 'Frostmere ore. Hits chill: foes slow for 2s.' },
     saltglass: { name: 'Saltglass', glyph: '<>', color: 0xf4ecd8, glow: 0xfff4d0, dmg: 17, crit: 0.12, speed: 0.04, desc: 'Salt Wastes crystal. +12% crit, +4% speed.' },
     bogiron: { name: 'Bog-iron', glyph: '~#', color: 0x7a8a4a, glow: 0x9aff6a, dmg: 18, poison: 0.05, desc: 'Mire ore. Hits poison (stacks).' },
+    // alloys: forged from other ingots, never found
+    electrum: { name: 'Electrum', glyph: '$0', color: 0xf0e0a0, glow: 0xffe8a0, dmg: 20, undead: 0.25, xp: 0.15, desc: 'Silver and gold, folded. +25% vs undead, +15% experience.' },
+    blacksteel: { name: 'Blacksteel', glyph: '@N', color: 0x4a4a6a, glow: 0x8a7aff, dmg: 25, crit: 0.07, focus: 0.3, desc: 'Steel quenched in duskglass. +7% crit, +30% focus regen.' },
+    mithril: { name: 'Mithril', glyph: '%%', color: 0xd8f0f0, glow: 0xb0ffff, dmg: 23, speed: 0.1, crit: 0.04, desc: 'Highland deep-ore, light as cloth. +10% speed, +4% crit.' },
     // legendary metals: one from each guardian of the outer lands, each with a power of its own
     cinderheart: { name: 'Cinderheart', glyph: '♨', color: 0xff5a20, glow: 0xff3a10, dmg: 32, burn: 0.25, leg: 'killBurst', legendary: true, desc: "LEGENDARY · the Ash Colossus's heart. Burn 25%, and foes you kill burst into flame." },
     rimefang: { name: 'Rimefang', glyph: '❄', color: 0xc8f0ff, glow: 0x9ae8ff, dmg: 30, slow: 2, crit: 0.06, leg: 'dodgeFreeze', legendary: true, desc: "LEGENDARY · the Rime Knight's tooth. Deep chill, and a perfect dodge freezes every foe around you." },
@@ -34,6 +38,9 @@
     emberite: { sword: T('Smouldering', 'burn +10%', { burn: 0.1 }), great: T('Ashfall', 'heavy hits set nearby foes burning', {}, 'emberGround'), spear: T('Firebrand', 'burn +15%', { burn: 0.15 }), daggers: T('Kindling', 'burn +8%, and it stacks', { burn: 0.08 }, 'burnStack'), bow: T('Fire arrows', 'burn +20%', { burn: 0.2 }) },
     rimesteel: { sword: T('Frostbite', 'chill lasts longer', { slow: 0.5 }), great: T('Glacier', 'heavy hits on chilled foes shatter 50% harder', {}, 'shatterK'), spear: T('Icicle', 'thrusts freeze deep (long chill)', { slow: 1.5 }), daggers: T('Cold snap', 'crits chill', {}, 'critChill'), bow: T('Frost arrows', 'arrows chill', { slow: 1 }) },
     saltglass: { sword: T('Glassedge', '+4% crit', { crit: 0.04 }), great: T('Splinter', 'crits break guards twice as fast', {}, 'critBreak'), spear: T('Long glass', '+0.5 m reach', { reach: 0.5 }), daggers: T('Shard', '+8% crit', { crit: 0.08 }), bow: T('Far sight', '+25% damage on shots past 12 m', {}, 'longShot') },
+    electrum: { sword: T('Gilded', '+10% vs undead', { undead: 0.1 }), great: T('Bright', '+10% xp', { xp: 0.1 }), spear: T('Gilded', '+10% vs undead', { undead: 0.1 }), daggers: T('Coin-edge', '+8% xp & drops', { xp: 0.08 }), bow: T('Gilded', '+10% vs undead', { undead: 0.1 }) },
+    blacksteel: { sword: T('Nightedge', '+5% crit', { crit: 0.05 }), great: T('Eclipse', '+10% damage', {}, 'dmg10'), spear: T('Nightpoint', '+5% crit', { crit: 0.05 }), daggers: T('Shade', '+6% crit', { crit: 0.06 }), bow: T('Black fletch', '+5% crit', { crit: 0.05 }) },
+    mithril: { sword: T('Featherweight', '+6% attack speed', { speed: 0.06 }), great: T('Light', '+8% attack speed', { speed: 0.08 }), spear: T('Wind-reach', '+0.3 m reach', { reach: 0.3 }), daggers: T('Blur', '+8% attack speed', { speed: 0.08 }), bow: T('Swift draw', '+8% attack speed', { speed: 0.08 }) },
     bogiron: { sword: T('Rot', 'poison +3%', { poison: 0.03 }), great: T('Miasma', 'heavy hits leave a poison cloud', {}, 'poisonCloud'), spear: T('Barbed', 'poison +5%', { poison: 0.05 }), daggers: T('Venom', 'poison +6%', { poison: 0.06 }), bow: T('Bog arrows', 'poison +8%', { poison: 0.08 }) },
   };
   // ores: mined from veins (each region has its own mix), smelted at an anvil
@@ -41,6 +48,8 @@
     iron_ore: { name: 'Iron ore', g: '■', color: 0x9aa0a8 },
     copper: { name: 'Copper ore', g: '■', color: 0xd88a4a },
     coal: { name: 'Coal', g: '●', color: 0x4a4a52, fuel: true },
+    tin: { name: 'Tin ore', g: '■', color: 0xc8ccc0 },
+    mithril_ore: { name: 'Mithril ore', g: '◆', color: 0xd8f0f0 },
     silver_ore: { name: 'Silver ore', g: '■', color: 0xe8ecff },
     gold_ore: { name: 'Gold ore', g: '■', color: 0xffd060 },
     ember: { name: 'Emberite ore', g: '◆', color: 0xff7a3a },
@@ -52,17 +61,18 @@
   };
   // what each region's veins hold (weights) — every region is "the place you go for" something
   const VEINS = {
-    vale: { iron_ore: 0.55, copper: 0.3, coal: 0.15 },
-    high: { iron_ore: 0.35, copper: 0.3, silver_ore: 0.12, coal: 0.23 },
-    frost: { rime: 0.45, silver_ore: 0.35, iron_ore: 0.2 },
+    vale: { iron_ore: 0.5, copper: 0.25, tin: 0.12, coal: 0.13 },
+    high: { iron_ore: 0.3, copper: 0.22, tin: 0.12, silver_ore: 0.12, mithril_ore: 0.06, coal: 0.18 },
+    frost: { rime: 0.45, silver_ore: 0.3, iron_ore: 0.18, mithril_ore: 0.07 },
     ash: { coal: 0.45, ember: 0.35, iron_ore: 0.2 },
-    salt: { saltc: 0.45, gold_ore: 0.35, copper: 0.2 },
+    salt: { saltc: 0.45, gold_ore: 0.3, copper: 0.15, tin: 0.1 },
     mire: { bog: 0.5, coal: 0.2, iron_ore: 0.3 },
     dusk: { dusk: 0.5, silver_ore: 0.2, iron_ore: 0.3 },
   };
-  // smelting: ore (+ coal as fuel) -> ingot
+  // smelting: ore (+ coal as fuel) -> ingot; alloys take other ingots (ing)
   const SMELT = [
-    { out: 'iron', ore: { iron_ore: 2, coal: 1 } }, { out: 'bronze', ore: { copper: 2, coal: 1 } }, { out: 'steel', ore: { iron_ore: 2, coal: 2 } },
+    { out: 'iron', ore: { iron_ore: 2, coal: 1 } }, { out: 'bronze', ore: { copper: 2, tin: 1, coal: 1 } }, { out: 'steel', ore: { coal: 2 }, ing: { iron: 2 } },
+    { out: 'electrum', ore: { coal: 1 }, ing: { silver: 1, gold: 1 } }, { out: 'blacksteel', ore: { coal: 1 }, ing: { steel: 1, duskglass: 1 } }, { out: 'mithril', ore: { mithril_ore: 3, coal: 1 } },
     { out: 'silver', ore: { silver_ore: 2, coal: 1 } }, { out: 'gold', ore: { gold_ore: 2, coal: 1 } },
     { out: 'emberite', ore: { ember: 2, coal: 1 } }, { out: 'rimesteel', ore: { rime: 2, iron_ore: 1, coal: 1 } }, { out: 'saltglass', ore: { saltc: 3 } },
     { out: 'bogiron', ore: { bog: 2, coal: 1 } }, { out: 'duskglass', ore: { dusk: 3 } }, { out: 'starfall', ore: { star: 2, coal: 1 } },
@@ -79,8 +89,20 @@
     thirst: { name: 'Thirst', g: '&', color: 0xd02040, adj: 'Thirsting', of: 'of the Leech', desc: 'Heal 3% of damage dealt.' },
   };
   const F = GW.Forge = { METALS, RUNES, ORES, VEINS, SMELT };
-  F.canSmelt = (P, r) => Object.entries(r.ore).every(([k, n]) => ((P.inv.ores || {})[k] || 0) >= n);
-  F.smelt = (P, r) => { if (!F.canSmelt(P, r)) return false; for (const [k, n] of Object.entries(r.ore)) P.inv.ores[k] -= n; P.inv.ingots[r.out] = (P.inv.ingots[r.out] || 0) + 1; return true; };
+  F.canSmelt = (P, r) => Object.entries(r.ore).every(([k, n]) => ((P.inv.ores || {})[k] || 0) >= n) && Object.entries(r.ing || {}).every(([k, n]) => ((P.inv.ingots || {})[k] || 0) >= n);
+  F.smelt = (P, r) => { if (!F.canSmelt(P, r)) return false; for (const [k, n] of Object.entries(r.ore)) P.inv.ores[k] -= n; for (const [k, n] of Object.entries(r.ing || {})) P.inv.ingots[k] -= n; P.inv.ingots[r.out] = (P.inv.ingots[r.out] || 0) + 1; return true; };
+  F.needText = r => Object.entries(r.ore).map(([k, n]) => n + ' ' + ORES[k].name).concat(Object.entries(r.ing || {}).map(([k, n]) => n + ' ' + METALS[k].name + ' ingot')).join(' + ');
+
+  // ---- tiers and where things come from ----
+  // tier 1 common · 2 fine · 3 rare (region metals only drop in their own land) · 4 masterwork · 5 legendary (one guardian each)
+  F.TIER = { iron: 1, bronze: 1, steel: 2, silver: 2, gold: 2, electrum: 3, emberite: 3, rimesteel: 3, saltglass: 3, bogiron: 3, mithril: 3, duskglass: 4, blacksteel: 4, starfall: 4, cinderheart: 5, rimefang: 5, mirethorn: 5, cragcrown: 5 };
+  F.REGION_OF = { emberite: 'ash', rimesteel: 'frost', saltglass: 'salt', bogiron: 'mire', duskglass: 'dusk', mithril: 'high' };
+  F.CRAFT_ONLY = { steel: 1, electrum: 1, blacksteel: 1 };            // alloys: made, never found
+  F.BOSS_ONLY = { starfall: 'the Mire Warden' };                     // plus the legendaries
+  // how good a find can be: by the level of the enemy or place, one step better for elites, vaults and hoards
+  F.maxTier = (lvl, bonus) => Math.min(4, (lvl <= 2 ? 1 : lvl <= 4 ? 2 : lvl <= 7 ? 3 : 4) + (bonus || 0));
+  F.dropMetals = (lvl, region, bonus) => Object.keys(METALS).filter(k => !METALS[k].legendary && !F.CRAFT_ONLY[k] && !F.BOSS_ONLY[k] && F.TIER[k] <= F.maxTier(lvl, bonus) && (!F.REGION_OF[k] || F.REGION_OF[k] === region));
+  F.dropOres = (lvl, region) => { const V = VEINS[region] || VEINS.vale; return Object.keys(V).filter(k => k !== 'mithril_ore' || lvl >= 5); };
 
   F.TRAITS = TRAITS;
   F.weaponStats = function (w, level) {
@@ -285,12 +307,12 @@
       const ores = P.inv.ores || {}, hex = c => '#' + c.toString(16).padStart(6, '0');
       for (const r of SMELT) {
         const M = METALS[r.out], ok = F.canSmelt(P, r);
-        const need = Object.entries(r.ore).map(([k, n]) => `<span style="color:${hex(ORES[k].color)}">${ORES[k].g}</span>${(ores[k] || 0)}/${n}`).join(' ');
+        const ingH = P.inv.ingots || {}, need = Object.entries(r.ore).map(([k, n]) => `<span style="color:${hex(ORES[k].color)}">${ORES[k].g}</span>${(ores[k] || 0)}/${n}`).concat(Object.entries(r.ing || {}).map(([k, n]) => `<span style="color:${hex(METALS[k].color)}">${METALS[k].glyph}</span>${(ingH[k] || 0)}/${n}`)).join(' ');
         const b = document.createElement('button'); b.className = 'chip smelt' + (ok ? '' : ' off');
         b.innerHTML = `${need} → <span style="color:${hex(M.color)}">${M.glyph}</span> ${M.name}`;
-        b.onclick = () => { if (!F.smelt(P, r)) { G.ui.toast('Not enough ore: ' + Object.entries(r.ore).map(([k, n]) => n + ' ' + ORES[k].name).join(', '), 1.8); return; }
+        b.onclick = () => { if (!F.smelt(P, r)) { G.ui.toast('Not enough: ' + F.needText(r), 1.8); return; }
           GWAudio.sfx('anvil'); G.ui.toast(`<span style="color:${hex(M.color)}">${M.glyph}</span> ${M.name} ingot smelted`, 1.6); G.save(); F.render(); };
-        tip(b, M.name + ' ingot\n' + M.desc + '\nneeds ' + Object.entries(r.ore).map(([k, n]) => n + ' ' + ORES[k].name).join(' + '));
+        tip(b, M.name + ' ingot' + (F.CRAFT_ONLY[r.out] ? ' (alloy)' : '') + ' · tier ' + F.TIER[r.out] + '\n' + M.desc + '\nneeds ' + F.needText(r));
         sm.appendChild(b);
       } }
   };

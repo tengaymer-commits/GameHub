@@ -191,7 +191,7 @@
       if (ml >= 5) { s.flags['m5_' + k] = 1; if (k === 'bow') s.crit += 0.08; } this.mastery = ml; }
     // a save from an older build can leave a stat undefined: never let one poison movement or combat
     const fin = (v, d) => (Number.isFinite(v) ? v : d);
-    this.moveMul = fin(this.moveMul, 1); this.stMul = fin(this.stMul, 1);
+    this.moveMul = fin(this.moveMul, 1) * (1 + 0.04 * SK('w_stride')); this.stMul = fin(this.stMul, 1) * (1 + 0.12 * SK('w_lungs')); this.maxSt = 100 + 15 * SK('w_endure');
     for (const [k, d] of [['dmg', 10], ['crit', 0.05], ['speed', 1], ['focusRegen', 1], ['burn', 0], ['slow', 0], ['chain', 0], ['poison', 0], ['ward', 0], ['vigor', 0], ['steal', 0], ['xp', 0], ['undead', 0]]) s[k] = fin(s[k], d);
     for (const k in gs) gs[k] = fin(gs[k], 0);
     if (!(this.level >= 1)) this.level = 1;
@@ -225,7 +225,8 @@
     if (this.state === 'dead') { this.animate(dt); return; }
     // regen
     this.stDelay -= dt;
-    if (this.stDelay <= 0 && this.state !== 'roll') this.st = Math.min(100, this.st + 38 * (this.stMul || 1) * dt);
+    if (this.stDelay <= 0 && this.state !== 'roll') this.st = Math.min(this.maxSt || 100, this.st + 38 * (this.stMul || 1) * dt);
+    if (GW.Skills.r(this, 'w_mend') && G.t - (this.lastHurtT || -99) > 6 && !(G.enemies || []).some(e => e.alive && e.aggro)) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.006 * GW.Skills.r(this, 'w_mend') * dt);
     this.fo = Math.min(100, this.fo + dt * 4.5 * (this.ws.focusRegen || 1));
     if (this.healT > 0) { const h = Math.min(this.healT, dt * 1.6) * this.maxHp * 0.45 / 0.6; this.healT -= dt * 1.6; this.hp = Math.min(this.maxHp, this.hp + h); }
 
@@ -240,7 +241,7 @@
     // ---- riding: the horse carries you; steer with the move keys, faster on roads ----
     if (this.horse && this.horse.ridden) {
       const H = this.horse, onRoad = W.pathAt(this.pos.x, this.pos.z) < 3;
-      const maxS = (onRoad ? 24 : 18) * (wading ? 0.45 : 1) * (this.buffMove || 1);
+      const maxS = (onRoad ? 24 : 18) * (wading ? 0.45 : 1) * (this.buffMove || 1) * (1 + 0.15 * GW.Skills.r(this, 'w_rider'));
       const want = ml > 0.1 ? maxS * ml : 0;
       H.speed += (want - H.speed) * Math.min(1, dt * (want > H.speed ? 1.5 : 3.2));
       if (ml > 0.1) H.yaw += GW.angDiff(H.yaw, Math.atan2(mv.x, mv.z)) * Math.min(1, dt * (H.speed > 9 ? 2.4 : 3.6));
@@ -326,7 +327,7 @@
         faceTarget();
         this.cur.dmg *= 1 + 0.05 * GW.Skills.r(this, 'b_moment') * Math.min(3, next);
         this.st -= this.cur.st * (1 - 0.15 * GW.Skills.r(this, 'b_flow')); this.stDelay = 0.6;
-        if (this.riposteT > 0 && GW.Skills.r(this, 'g_ripo')) { this.cur.dmg *= 4.5 / 3.5; this.st = Math.min(100, this.st + 20); }
+        if (this.riposteT > 0 && GW.Skills.r(this, 'g_ripo')) { this.cur.dmg *= 4.5 / 3.5; this.st = Math.min(this.maxSt || 100, this.st + 20); }
         if (this.riposteT > 0) { this.cur.dmg *= 3.5 * (this.ws.flags && this.ws.flags.m5_sword ? 1.3 : 1); this.cur.riposte = true; this.cur.brk = 3; this.riposteT = 0; GWAudio.sfx('crit'); }
         GWAudio.sfx(this.cur.heavy ? 'heavy' : 'swing');
       } else if (/^a[1-4]$/.test(q)) {
@@ -381,7 +382,7 @@
         break;
       }
       case 'roll': {
-        const k = this.t / this.cur.dur, sp = 13 * (1 - k * 0.75) * (wading ? 0.7 : 1);
+        const k = this.t / this.cur.dur, sp = 13 * (1 - k * 0.75) * (wading ? 0.7 : 1) * (1 + 0.15 * GW.Skills.r(this, 'w_roll'));
         vx = Math.sin(this.rollDir) * sp; vz = Math.cos(this.rollDir) * sp;
         if (this.t >= this.cur.dur) { this.state = 'move'; this.t = 0; if (this.mvel) this.mvel.set(vx * 0.7, 0, vz * 0.7); }
         break;

@@ -7,6 +7,7 @@
     blade: { name: 'BLADE', g: '†', col: '#ffb070', sub: 'the edge and the swing' },
     guard: { name: 'GUARD', g: '⛨', col: '#8ac8ff', sub: 'the wall and the timing' },
     glyph: { name: 'GLYPH', g: '✶', col: '#c8a0ff', sub: 'the ink and the arts' },
+    body: { name: 'BODY', g: '❖', col: '#9ad08a', sub: 'the legs, the lungs, the road' },
   };
   // tier t needs 2·t points already spent in the branch
   const NODES = [
@@ -34,6 +35,14 @@
     { id: 'y_potent', br: 'glyph', t: 2, max: 2, g: '✶', name: 'Potency', desc: r => `abilities deal +${12 * (r || 1)}% damage` },
     { id: 'y_echo', br: 'glyph', t: 3, max: 1, g: '"', name: 'Echo', desc: () => '15% chance an ability comes straight back off cooldown' },
     { id: 'y_fuse', br: 'glyph', t: 3, max: 1, g: '⊕', name: 'Fusion', desc: () => 'after a parry (fire), perfect dodge (frost) or finisher (storm), your next ability within 1.8 s is free, +50% and carries the element' },
+    { id: 'w_stride', br: 'body', t: 0, max: 3, g: '»', name: 'Long Stride', desc: r => `+${4 * (r || 1)}% movement speed` },
+    { id: 'w_lungs', br: 'body', t: 0, max: 3, g: '≋', name: 'Deep Lungs', desc: r => `stamina refills ${12 * (r || 1)}% faster` },
+    { id: 'w_endure', br: 'body', t: 1, max: 2, g: '▮', name: 'Endurance', desc: r => `+${15 * (r || 1)} maximum stamina` },
+    { id: 'w_mend', br: 'body', t: 1, max: 2, g: '+', name: 'Mending', desc: r => `out of combat, heal ${(0.6 * (r || 1)).toFixed(1)}% of your health each second` },
+    { id: 'w_roll', br: 'body', t: 2, max: 2, g: '⟲', name: 'Tumbler', desc: r => `rolls carry you ${15 * (r || 1)}% further` },
+    { id: 'w_forage', br: 'body', t: 2, max: 2, g: '♣', name: 'Forager', desc: r => `+1 ore from veins${r >= 2 ? ', and kindling drops 50% more often' : ' (rank 2: more kindling)'}` },
+    { id: 'w_rider', br: 'body', t: 3, max: 1, g: '♞', name: 'Born to the Saddle', desc: () => 'your horse runs 15% faster and blows never throw you' },
+    { id: 'w_hardy', br: 'body', t: 3, max: 1, g: '■', name: 'Hardy', desc: () => 'take 8% less damage from everything' },
   ];
   const BYID = {}; NODES.forEach(n => { BYID[n.id] = n; });
   const S = GW.Skills = { BR, NODES, BYID };

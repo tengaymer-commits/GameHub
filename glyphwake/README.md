@@ -107,17 +107,55 @@ python tools/blender/build_armor.py glyphwake/assets/models/armor.glb
 
 | Region | Ores |
 |---|---|
-| Vale | iron, copper, coal |
-| Highlands | iron, copper, silver, coal |
-| Frostmere | rimesteel, silver |
+| Vale | iron, copper, tin, coal |
+| Highlands | iron, copper, tin, silver, coal, mithril (rare) |
+| Frostmere | rimesteel, silver, mithril (rare) |
 | Ashen Barrens | coal, emberite |
-| Salt Wastes | salt crystal, gold |
+| Salt Wastes | salt crystal, gold, tin |
 | Mire | bog-iron |
 | Duskwood | duskglass shards |
 
   Rare **starfall** veins appear beyond 2.4 km.
-- **Smelt at any anvil** (the Forge's new section): 2 ore + coal → 1 ingot. Steel needs 2 iron ore + 2 coal, rimesteel adds an iron ore, and saltglass and duskglass need no fuel. Traders sell coal (3 for 10 shards).
+- **Smelt at any anvil** (the Forge's smelting section): 2 ore + coal → 1 ingot. Bronze is copper and tin (2 + 1 + coal). Rimesteel adds an iron ore, saltglass and duskglass need no fuel, and mithril takes 3 ore. Traders sell coal (3 for 10 shards).
+- **Alloys are made from other ingots and never drop:**
+  - **steel:** 2 iron ingots + 2 coal;
+  - **electrum:** silver + gold ingot (+25% vs undead, +15% xp);
+  - **blacksteel:** steel + duskglass ingot (25 damage, +7% crit, +30% focus regen).
+- **Mithril** (23 damage, +10% speed, +4% crit) is a Highland and Frostmere deep-ore. Its veins and drops only appear at level 5 and above.
 - **New metals with built-in traits:** **Emberite** (hits burn), **Rimesteel** (hits chill), **Saltglass** (+12% crit, +4% speed), **Bog-iron** (hits poison).
+
+## Loot tiers and drop rules
+Every find has a tier. What can drop depends on **what** the foe is, **how strong** it is, and **where** it lives.
+
+| Tier | Metals | Armor | Runes |
+|---|---|---|---|
+| 1 common | iron, bronze | hood, leather jerkin, mail coif | ember, frost, venom, swift |
+| 2 fine | silver, gold *(steel is an alloy)* | iron sallet, mail hauberk | keen, ward, vigor |
+| 3 rare | emberite, rimesteel, saltglass, bog-iron, mithril *(electrum is an alloy)* | wyrmscale coat, nightweave mantle, emberlined cloak | storm, thirst |
+| 4 masterwork | duskglass *(blacksteel is an alloy; starfall is the Warden's)* | — | — |
+| 5 legendary | cinderheart, rimefang, mirethorn, cragcrown | — | — |
+
+- **The best tier a find can be** comes from the level of the foe or place:
+  - level 1–2 → tier 1;
+  - level 3–4 → tier 2;
+  - level 5–7 → tier 3;
+  - level 8+ → tier 4.
+  
+  Elites, champions, vaults and dungeon hoards reach one tier higher.
+- **Region metals only drop in their own land.** Emberite comes from the Ashen Barrens, rimesteel from Frostmere, saltglass from the Salt Wastes, bog-iron from the Mire, duskglass from Duskwood and mithril from the Highlands. Tombs and the Vale never give them.
+- **Boss-only items never come from chests or ordinary foes:**
+  - the **Warden-bone Helm** and **starfall** come only from the Mire Warden;
+  - each legendary metal comes only from its own guardian.
+- **What each kind of foe carries:**
+
+| Foe | Can drop |
+|---|---|
+| Beasts (wolves, hounds) | no metal. Tier-1 runes, now and then a leather piece, and kindling. |
+| The armed dead (Hollows) | ingots and armor of their tier, and runes |
+| Wisps | runes, and duskglass shards in Duskwood (level 5+) |
+| Elites and champions | an ingot near the top of their tier (50%), and armor of their tier (25%) |
+
+- **Chests** follow the same rules, using the chest's level and region.
 
 ## Forging each weapon
 Every weapon you own keeps its **own** metal, runes and upgrade level. The forge works on the weapon in your hand. Switch between your two carried weapons under *On the anvil*.
@@ -138,6 +176,15 @@ Names show the level, for example *Searing Steel Blade +3*.
 One point per level; reset is free while testing. Deeper rows need 2, 4 or 6 points already spent in that branch.
 - **Blade:** Honed Edge (+6% damage per rank), Flow (cheaper light attacks), Quick Draw (faster charge), Momentum (deeper combo hits hit harder), Sunder (+break), Keen Eye (+crit), Executioner (finishers +50% and heal more), Shatterpoint (reactions +40%).
 - **Guard:** Steady Hand (+0.04 s parry window per rank), Vigor (+15 health), Iron Wall (cheaper blocks), Light Feet (cheaper rolls), Riposte Master (×4.5 riposte and +20 stamina), Afterimage (wider perfect-dodge window), Deep Flask (+1 flask), Second Wind (survive a killing blow at 30% health, every 2 minutes).
+- **Body:**
+  - **Long Stride:** +4% movement speed per rank.
+  - **Deep Lungs:** stamina refills 12% faster per rank.
+  - **Endurance:** +15 maximum stamina per rank.
+  - **Mending:** regenerate health out of combat.
+  - **Tumbler:** rolls go 15% further per rank.
+  - **Forager:** +1 ore from veins, and at rank 2 kindling drops more often.
+  - **Born to the Saddle:** your horse runs 15% faster, and hits never throw you off.
+  - **Hardy:** take 8% less damage.
 - **Glyph:** Wellspring (+focus regeneration), Thrift (cheaper abilities), Quickened Ink (shorter cooldowns), Ink Thirst (+focus per hit), Attunement (longer rune effects), Potency (+ability damage), Echo (15% instant cooldown refresh), Fusion (see below).
 
 **Fusion:** a parry, a perfect dodge or a finisher charges a fusion for 1.8 s (`⊕ FUSE`, and the ability slots glow). The next ability you cast costs no focus, hits 50% harder and carries an element: **parry → fire** (burn), **perfect dodge → frost** (chill), **finisher → storm** (shock). These feed the reactions. For example, a perfect dodge into Whirl chills the foe, and Whirl's own heavy second spin then Shatters it.
@@ -253,6 +300,19 @@ About one wilderness site in ten is a puzzle (a purple **?** on the map). Each g
   3. **Four Seals of the Unwritten:** defeat the Ash Colossus, the Rime Knight, the Mire Hag and the Crag Warlord. The marker points to the nearest one still standing.
   4. **The Crown of Dunmaer:** climb Castle Dunmaer. The Crowned Guardian waits in the last hall of the Crown Tower.
   5. **The Ninefold, Rewritten:** free roam.
+
+## Difficulty
+- **Dungeons keep pace with you.** Their foes are never more than one level below you, deeper floors add a level, and the reward chamber's keeper is a champion two levels above the floor.
+- **Champions** (elite pack leaders) carry an affix:
+  - **swift:** +40% speed;
+  - **stout:** +60% health;
+  - **fierce:** +35% damage;
+  - **warded:** takes 35% less damage;
+  - **vampiric:** heals for 25% of the damage it deals.
+- **XP falloff:** foes more than one level below you give 20% less experience per level of difference, down to 15%. To keep levelling, go where the danger is.
+
+## Roadmap
+- **Music and ambience:** a score per region and for dungeons, bosses and night; layered ambient beds (wind, water, drips, crickets, distant howls); more variants for each repeated sound so nothing loops audibly.
 
 ## Region levels and danger
 - Each region's map label shows its level band (the 5th–95th percentile of its land): the Vale is lv 2–6, the outer regions about lv 6–18, rising toward the world's edge. Crossing into a region shows its band in the banner.
