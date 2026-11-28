@@ -7158,6 +7158,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     h += ss(98 * VS, 128 * VS, r) * 2.2 * (1 - ss(150 * VS, 220 * VS, r));   // the old forest rise around the Vale, softened
     const far = ss(150 * VS, 340 * VS, r);
     h += far * ((vnoise(x * 0.0032, z * 0.0032) - 0.5) * 16 + (vnoise(x * 0.011 + 7, z * 0.011 + 3) - 0.5) * 5);
+    // rolling land: broad swells about a kilometre apart and smaller rises on them, so the country has valleys and
+    // skylines (gentle inside the Vale; the salt pans and the mire flatten it again below)
+    { const hk = 0.25 + 0.75 * ss(70 * VS, 200 * VS, r);
+      h += hk * ((vnoise(x * 0.0011 + 11, z * 0.0011 - 4) - 0.5) * 40 + (vnoise(x * 0.0045 + 5, z * 0.0045 + 9) - 0.5) * 14 + (vnoise(x * 0.014 - 3, z * 0.014 + 2) - 0.5) * 3); }
     const b = bw || biomeW(x, z);
     if (b[1] > 0) { const rg = 1 - Math.abs(2 * vnoise(x * 0.0042 + 3, z * 0.0042 + 8) - 1); h += b[1] * (rg * rg * 38 + vnoise(x * 0.02, z * 0.02) * 6); }   // highlands: ridges
     if (b[0] > 0) h += b[0] * (vnoise(x * 0.006 + 1, z * 0.006) - 0.3) * 12;                                                  // frost: soft drifts
@@ -9109,15 +9113,16 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           float wpx = speck ? uLineW * 3.9 * uSpeckK : uLineW;
           if (uWorldGrass > 0.5) {   // third person: real-sized blades (about half a metre) standing up from the ground, dandelions to match
             vec2 upv = (cu.xy / cu.w - cr.xy / cr.w) / uPx; float ppm = length(upv) / 0.5;
-            if (length(upv) > 0.01) dir = normalize(mix(normalize(upv), dir, 0.3 + 0.4 * flatK));
-            L2 = speck ? 0.16 * ppm : (lenPx / max(uLen, 1.0)) * 0.5 * ppm;
-            wpx = speck ? 0.06 * ppm : clamp(0.012 * ppm, 0.6, 5.0) * uLineW;
-          }
+            if (length(upv) > 0.01) dir = normalize(mix(normalize(upv), dir, 0.22 + 0.4 * flatK));
+            L2 = speck ? 0.16 * ppm : (lenPx / max(uLen, 1.0)) * (0.28 + 0.55 * fract(sd * 5.1)) * ppm;   // 0.2 to 0.8 m, mixed
+            wpx = speck ? 0.06 * ppm : clamp(0.004 * ppm, 0.45, 2.2) * uLineW;                           // thin, not paper triangles
+          } else if (!speck) dir = normalize(mix(dir, vec2(0.0, 1.0), 0.3));   // top-down: straws stand a little, so the turf has depth
           if (speck) dir = vec2(0.0, 1.0);
           vec4 cp = cr;
           float sx = aV.x, st = t;
           if (speck) { st = min(t * 2.0, 1.0); sx = t > 0.75 ? 0.0 : aV.x / (t > 0.25 ? 0.6 : 1.0); }   // blade -> rectangle
           cp.xy += (dir * (speck ? st - 0.5 : t) * L2 + nrm * sx * wpx * (speck ? 1.0 : (1.0 - 0.25 * t))) * uPx * cr.w;
+          if (uWorldGrass > 0.5 && !speck) cp.xy += nrm * t * t * (fract(sd * 7.7) - 0.5) * 0.7 * L2 * uPx * cr.w;   // each blade bends a little as it rises
           vW = root; vT = speck ? min(t * 2.0, 1.0) : t; vAc = speck ? -(t > 0.75 ? 0.0 : aV.x / (t > 0.25 ? 0.6 : 1.0)) : aV.x;
           float tone = fract(sd * 17.0);
           vec3 sea = mix(vec3(0.1, 0.31, 0.25), vec3(0.17, 0.43, 0.35), tone);
