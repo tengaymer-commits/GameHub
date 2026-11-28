@@ -1448,7 +1448,7 @@
     if (!g) return;
     g.t += dt;
     // fly ahead of the hero toward the find, but never too far: it waits, circling, until you follow
-    const dxp = g.p.x - P.pos.x, dzp = g.p.z - P.pos.z, dp = Math.hypot(dxp, dzp) || 1, lead = Math.min(16, dp);
+    const dxp = g.p.x - P.pos.x, dzp = g.p.z - P.pos.z, dp = Math.hypot(dxp, dzp) || 1, lead = Math.min(GW.clamp((UI.settings.zoom || 1.3) * 4.2, 4.5, 14), dp);
     const tx = P.pos.x + dxp / dp * lead + Math.sin(g.t * 1.7) * 1.6, tz = P.pos.z + dzp / dp * lead + Math.cos(g.t * 1.3) * 1.6;
     const k = Math.min(1, dt * (fight ? 1 : 2.2)); g.x += (tx - g.x) * k; g.z += (tz - g.z) * k;
     g.y += (GW.World.groundY(g.x, g.z) + 2.2 + Math.sin(g.t * 3.1) * 0.5 - g.y) * Math.min(1, dt * 3);
@@ -2056,7 +2056,7 @@
             UI.toast('<span style="color:#ff8a7a">debug</span> movement reset · ' + bad, 12); }
           const g = G._lastGood || G.respawn || GW.World.L.start; P.pos.set(g.x, GW.World.heightAt(g.x, g.z), g.z); if (P.vel) P.vel.set(0, 0, 0); if (P.mvel) { P.mvel.x = 0; P.mvel.z = 0; } P.state = 'move'; G.snapCam = true;
         } else G._lastGood = { x: P.pos.x, z: P.pos.z };
-        for (const e of G.enemies) if (!e.sleep) e.update(sdt, G);
+        for (const e of G.enemies) if (!e.sleep) { try { e.update(sdt, G); } catch (err) { if (!e._errd) { e._errd = true; console.error('enemy update', e.type, err); } if (e.setState) e.setState('chase'); } }   // one broken foe must never freeze the world
         for (const n of G.npcs) n.update(sdt, G);
         updateProjectiles(sdt); updateBoulders(sdt); updatePickups(sdt);
         G.telegraphs = G.telegraphs.filter(t => { t.update(sdt); return !t.done; });

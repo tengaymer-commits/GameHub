@@ -1198,7 +1198,7 @@
     begin(e, c) { e.jt = { x: c.P.pos.x, z: c.P.pos.z }; e.j0 = { x: e.pos.x, z: e.pos.z }; c.G.telegraph({ shape: 'circle', x: e.jt.x, z: e.jt.z, r: 4.5, dur: 0.9 }); GWAudio.sfx('roar'); },
     special(e, c) {
       const { G, P } = c, k = GW.clamp((e.t - 0.35) / 0.55, 0, 1);
-      e.pos.x = GW.lerp(e.j0.x, e.jt.x, k); e.pos.z = GW.lerp(e.j0.z, e.jt.z, k);
+      if (e.jt) { e.pos.x = GW.lerp(e.j0.x, e.jt.x, k); e.pos.z = GW.lerp(e.j0.z, e.jt.z, k); }   // after the slam lands the leap is over
       if (k >= 1 && !e.didHit) {
         e.didHit = true; e.jt = null; G.shake(1.0); GWAudio.sfx('slam'); G.parts.dust.burst(e.pos.x, e.pos.y + 0.3, e.pos.z, 40, 8, 0x8a8070, 0.9, 1.5, -4, 2);
         if (e.distTo(P.pos) < 4.8) G.hurtPlayer(30 * (e.dmgMul || 1), e.pos, { heavy: true });
