@@ -11,6 +11,7 @@
       sallet: { name: 'Iron Sallet', set: ID.PLATE, color: 0x8a909c, armor: 3, crit: 0.04, desc: 'Swept-back sallet. Better sight: +4% crit.' },
       coif: { name: 'Mail Coif', set: ID.MAIL, color: 0xb8bcc8, armor: 2, hp: 10, desc: 'Riveted rings over a padded cap. +10 health.' },
       hood: { name: 'Ranger\'s Hood', set: ID.LEATHER, color: 0x4f5e3c, armor: 1, crit: 0.07, desc: 'Oiled leather hood. +7% crit.' },
+      circlet: { name: 'Electrum Circlet', set: ID.PLATE, color: 0xf0e0a0, armor: 2, focus: 0.25, crit: 0.03, look: 'coif', crafted: true, desc: 'A band of folded electrum over mail. +25% focus regen, +3% crit.' },
       horned: { name: 'Warden-bone Helm', set: ID.BONEPLATE, color: 0xd8d0b8, armor: 5, hp: 20, desc: 'Carved from the Warden\'s crown. +20 health.' },
     },
     chest: {
@@ -18,19 +19,29 @@
       hauberk: { name: 'Mail Hauberk', set: ID.MAIL, color: 0xb0b4c0, armor: 4, stam: 0.2, desc: 'Knee-length mail. +20% stamina regen.' },
       leather: { name: 'Leather Jerkin', set: ID.LEATHER, color: 0x6a4a2e, armor: 2, move: 0.1, desc: 'Light and quiet. +10% move speed.' },
       scale: { name: 'Wyrmscale Coat', set: ID.SCALE, color: 0x4a8a72, armor: 5, focus: 0.2, desc: 'Overlapping green scales. +20% focus regen.' },
+      mithrilmail: { name: 'Mithril Mail', set: ID.MAIL, color: 0xd8f0f0, armor: 6, move: 0.04, look: 'hauberk', crafted: true, desc: 'Rings of mithril, light as linen. +4% move speed.' },
+      blackplate: { name: 'Blacksteel Harness', set: ID.PLATE, color: 0x4a4a6a, armor: 9, hp: 20, move: -0.05, look: 'knightplate', crafted: true, desc: 'Plate quenched in duskglass. +20 health, -5% move speed.' },
     },
     cloak: {
       crimson: { name: 'Shadow Cloak', set: ID.CLOTH, color: 0x3c414c, armor: 0, desc: 'A knight\'s cloak, wool-heavy, dark as the vale.' },
       night: { name: 'Nightweave Mantle', set: ID.SILK, color: 0x30307a, armor: 0, focus: 0.25, desc: 'Woven at dusk. +25% focus regen.' },
       ember: { name: 'Emberlined Cloak', set: ID.SILK, color: 0xd0601e, armor: 1, hp: 15, desc: 'Lined with warm ash-silk. +15 health.' },
       none: { name: 'No cloak', set: ID.CLOTH, color: 0, armor: 0, desc: 'Nothing on your back.' },
+      furcloak: { name: 'Wolfpelt Mantle', set: ID.LEATHER, color: 0x7a6a5a, armor: 1, stam: 0.15, crafted: true, desc: 'Stitched from thornwolf hides. +15% stamina regen.' },
     },
   };
   // tiers for drops: 0 = what you start with (never dropped), 1 common, 2 fine, 3 rare; boss: only that foe gives it
-  const TIERS = { greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
+  const TIERS = { furcloak: 1, circlet: 3, mithrilmail: 3, blackplate: 4, greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
   for (const sl in K.GEAR) for (const k in K.GEAR[sl]) K.GEAR[sl][k].tier = TIERS[k] !== undefined ? TIERS[k] : 3;
   K.GEAR.helm.horned.boss = 'the Mire Warden';
-  K.dropArmor = (maxT, owned) => Object.keys(K.GEAR).flatMap(sl => Object.keys(K.GEAR[sl]).filter(k => { const g = K.GEAR[sl][k]; return g.tier >= 1 && g.tier <= maxT && !g.boss && !(owned && owned[k]); }));
+  K.dropArmor = (maxT, owned) => Object.keys(K.GEAR).flatMap(sl => Object.keys(K.GEAR[sl]).filter(k => { const g = K.GEAR[sl][k]; return g.tier >= 1 && g.tier <= maxT && !g.boss && !g.crafted && !(owned && owned[k]); }));
+  // armour crafting at the anvil: what each piece takes (ingots, hides, shards)
+  K.RECIPES = {
+    hood: { hide: 3, shards: 30 }, leather: { hide: 5, shards: 50 }, furcloak: { hide: 6, shards: 60 },
+    coif: { iron: 3, shards: 60 }, hauberk: { iron: 4, steel: 1, shards: 120 }, sallet: { steel: 2, shards: 100 },
+    scale: { hide: 4, bogiron: 2, shards: 200 }, night: { duskglass: 2, hide: 3, shards: 220 }, ember: { emberite: 2, hide: 3, shards: 200 },
+    circlet: { electrum: 2, shards: 240 }, mithrilmail: { mithril: 3, shards: 300 }, blackplate: { blacksteel: 4, steel: 2, shards: 420 },
+  };
   K.SLOTS = ['helm', 'chest', 'cloak'];
   K.DEFAULT = { helm: 'greathelm', chest: 'knightplate', cloak: 'crimson' };
   K.pattern = function (set) { return { [ID.PLATE]: '=#H#', [ID.MAIL]: 'o0O8', [ID.LEATHER]: ';x%&', [ID.SCALE]: 'vVwW', [ID.SILK]: '~^*&', [ID.BONEPLATE]: '!|IX', [ID.CLOTH]: ':ox%' }[set] || '##'; };
@@ -83,7 +94,9 @@
 
   // ---------- dress the player (rigged knight) ----------
   K.dress = function (P) {
-    const gear = P.gear;
+    // crafted pieces borrow an existing piece's shape (look) and keep their own colour and set
+    const gear = {}; for (const sl of K.SLOTS) { const g = K.GEAR[sl][P.gear[sl]]; gear[sl] = g && g.look ? g.look : P.gear[sl]; }
+    const real = P.gear;
     if (!P.rig) {
       P.rig = new GW.Rig('monarch', 1.05, () => ({}));
       P.body.add(P.rig.root);
@@ -91,7 +104,7 @@
     const rig = P.rig;
     (P.attachments || []).forEach(o => o && o.parent && o.parent.remove(o));
     P.attachments = [];
-    const H = K.GEAR.helm[gear.helm], C = K.GEAR.chest[gear.chest], CL = K.GEAR.cloak[gear.cloak];
+    const H = K.GEAR.helm[real.helm], C = K.GEAR.chest[real.chest], CL = K.GEAR.cloak[real.cloak];
     const closed = gear.helm === 'greathelm' || gear.helm === 'sallet' || gear.helm === 'horned';
     const spec = {
       knightplate: [{ id: ID.PLATE, color: 0xf2f4f8, rim: 0.25, spec: 2.6, fill: 0.14 }, { id: ID.MAIL, color: 0x6c717c, rim: 0.1, fill: 0.08 }],
@@ -99,6 +112,7 @@
       leather: [{ id: ID.LEATHER, color: 0x7a5434, rim: 0.4 }, { id: ID.LEATHER, color: 0x4a3220, rim: 0.3 }],
       scale: [{ id: ID.SCALE, color: 0x4a8a72, rim: 0.6 }, { id: ID.SCALE, color: 0x2e5a4a, rim: 0.5 }],
     }[gear.chest];
+    if (spec && C && C.crafted) spec.forEach((m, i) => { m.color = new THREE.Color(C.color).multiplyScalar(i ? 0.6 : 1).getHex(); });
     rig.remap((mn, o) => {
       const head = /head/i.test(o.name) || /head/i.test((o.parent && o.parent.name) || '');
       if (head && (closed || mn === 'Gold' || mn === 'Hair_White')) return null;

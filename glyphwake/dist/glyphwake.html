@@ -277,6 +277,43 @@ table.jr td { padding: 3px 6px; border-bottom: 1px solid rgba(200,205,220,.08); 
 .jl .done { color: #9ad08a; }
 body.minhud.mapalways #minimap-wrap { opacity: 1; }
 
+#wp-arrow { position: absolute; left: 0; top: 0; color: #6ae8ff; font-size: 16px; text-shadow: 0 0 6px #000; transform-origin: 50% 50%; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#wp-arrow.on { opacity: .85; }
+#wp-dist { display: block; font-size: 9px; text-align: center; color: #bff4ff; }
+.qrow { border: 1px solid #2a2e38; border-left: 3px solid #3a4050; padding: 8px 10px; margin: 6px 0; background: rgba(20,22,28,.6); }
+.qrow.on { border-left-color: var(--gold); background: rgba(48,40,20,.35); }
+.qrow.done { opacity: .5; }
+.qrow .qh { display: flex; justify-content: space-between; gap: 8px; letter-spacing: .08em; }
+.qrow .qd { color: #8a90a0; font-size: 11px; }
+.qrow .qt { color: #b8bcc8; font-size: 12px; margin: 4px 0 6px; }
+.qnote { color: #6a7080; font-size: 11px; margin-top: 10px; }
+
+#disc { position: fixed; left: 50%; top: 17%; transform: translate(-50%, -10px); text-align: center; pointer-events: none; z-index: 30; opacity: 0; transition: opacity .5s, transform .5s; --k: 1.3;
+  text-shadow: 0 0 6px #000, 0 0 14px #000; font-family: inherit; }
+#disc.on { opacity: 1; transform: translate(-50%, 0); }
+#disc .d1 { font-size: calc(11px * var(--k)); letter-spacing: .5em; color: #b0a070; }
+#disc .d2 { font-size: calc(24px * var(--k)); letter-spacing: .16em; color: #ffe8b0; text-transform: uppercase; margin: 2px 0; }
+#disc .d3 { font-size: calc(12px * var(--k)); letter-spacing: .2em; color: #c8ccd8; }
+#disc .d4 { font-size: calc(10px * var(--k)); color: #8a90a0; margin-top: 3px; }
+
+/* ---- UI polish: panels read as carved slates with a gold rule, controls get clear hover and focus states ---- */
+.panel { background: linear-gradient(180deg, rgba(14,15,22,.96), rgba(5,6,10,.96)); border: 1px solid #2c303c; box-shadow: 0 0 0 1px #000, 0 18px 60px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,232,170,.06); border-radius: 3px; }
+.panel h2 { position: relative; padding-bottom: 8px; margin-bottom: 8px; text-shadow: 0 0 12px rgba(255,200,90,.25); }
+.panel h2::after { content: ''; position: absolute; left: 18%; right: 18%; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: .55; }
+.btn { border-radius: 2px; }
+.btn:hover, .btn:focus-visible { background: rgba(40,32,14,.6); box-shadow: 0 0 12px rgba(255,200,90,.12); }
+.btn.sm { min-width: 0; padding: 5px 10px; font-size: 11px; }
+.chip { border-radius: 2px; transition: border-color .12s, background .12s, transform .08s; }
+.chip:hover { border-color: #6a6040; background: #12141a; }
+.chip:active { transform: translateY(1px); }
+.panel label { padding: 3px 0; border-bottom: 1px dashed rgba(60,64,78,.35); }
+.panel select { padding: 3px 4px; border-radius: 2px; }
+#book-tabs .bt { border-radius: 2px 2px 0 0; transition: color .12s, border-color .12s; }
+.sec2 { letter-spacing: .3em; color: #b0a070; font-size: 11px; margin: 12px 0 6px; border-bottom: 1px solid #2a2e38; padding-bottom: 4px; }
+.f-sec { letter-spacing: .25em; color: #b0a070; border-bottom: 1px solid #2a2e38; padding-bottom: 3px; }
+#quest { background: linear-gradient(270deg, rgba(0,0,0,.45), transparent); padding: 6px 8px; border-right: 2px solid rgba(255,200,90,.5); }
+#toasts > *, .toast { border-radius: 2px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+
 </style>
 </head>
 <body>
@@ -350,6 +387,8 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
     <button id="f-up" class="btn">Upgrade</button>
     <div class="f-sec">Smelt ore into ingots</div>
     <div id="f-smelt" class="f-row"></div>
+    <div class="f-sec">Craft armour</div>
+    <div id="f-armor" class="f-row"></div>
   </div>
   <div class="f-foot">drag: turn · wheel / pinch: zoom · tap a slot to remove a rune</div>
   <div id="f-tip" class="hidden"></div>
@@ -400,7 +439,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>Dark earth patches <input type="range" id="o-groundO" min="0" max="1" step="0.05" /><span id="o-groundO-v"></span></label>
   <div class="s-sec">Controls</div>
   <label>Control style
-    <select id="o-control"><option value="free">Free aim: camera stays</option><option value="follow">Follow camera</option></select>
+    <select id="o-control"><option value="free">Free aim: camera stays</option><option value="follow">Follow camera</option><option value="third">Third person (behind the shoulder)</option></select>
   </label>
   <div class="s-note" id="o-control-note"></div>
   <div class="s-sec">Camera</div>
@@ -459,6 +498,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>Render distance
     <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option><option value="3">Extreme (very strong PC)</option></select>
   </label>
+  <label>Discovery notices <select id="o-disc"><option value="0">Off</option><option value="1">Small</option><option value="1.3">Normal</option><option value="1.7">Large</option><option value="2.2">Huge</option></select></label>
   <label>Show FPS <input type="checkbox" id="o-fps" /></label>
   <label>Weather (rain, snow, ash) <input type="checkbox" id="o-weather" /></label>
   <label>Volume <input type="range" id="o-vol" min="0" max="1" step="0.05" /></label>
@@ -472,7 +512,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
 <canvas id="compass" width="720" height="44"></canvas>
 <div id="shop" class="panel hidden"><h2 id="shop-who">TRADER</h2><div class="s-note">Your shards: <b id="shop-shards" style="color:#9fd8ff"></b> ◈</div><div id="shop-list"></div><button class="btn ghost" id="shop-close">Leave</button></div>
 <div id="inv" class="panel hidden"><h2>INVENTORY</h2><div id="inv-body"></div><button class="btn" id="inv-close">Close (I)</button></div>
-<div id="book" class="panel hidden"><h2>BOOK OF GLYPHS</h2><div id="book-tabs"><button class="bt on" data-tab="load">Loadout</button><button class="bt" data-tab="skills">Skills <span id="bt-pts"></span></button><button class="bt" data-tab="journal">Journal</button></div><div id="book-arms"></div><div id="book-slots"></div><div id="book-body"></div><button class="btn" id="book-close">Close (B)</button></div>
+<div id="book" class="panel hidden"><h2>BOOK OF GLYPHS</h2><div id="book-tabs"><button class="bt on" data-tab="load">Loadout</button><button class="bt" data-tab="skills">Skills <span id="bt-pts"></span></button><button class="bt" data-tab="quests">Quests</button><button class="bt" data-tab="journal">Journal</button></div><div id="book-arms"></div><div id="book-slots"></div><div id="book-body"></div><button class="btn" id="book-close">Close (B)</button></div>
 <div id="travel" class="panel hidden"><h2>TRAVEL</h2><div class="s-note">Fires you have found. The road remembers.</div><div id="travel-list"></div><button class="btn ghost" id="travel-stay">Stay here</button></div>
 <div id="worldmap" class="hidden"><canvas id="wm"></canvas><button id="wm-style" class="btn ghost">◈ Touring map</button><div class="wm-foot">M / Esc close · wheel or + − zoom · drag to pan · click to set your mark · Space: back to you · V: map style</div></div>
 
@@ -6606,6 +6646,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       sallet: { name: 'Iron Sallet', set: ID.PLATE, color: 0x8a909c, armor: 3, crit: 0.04, desc: 'Swept-back sallet. Better sight: +4% crit.' },
       coif: { name: 'Mail Coif', set: ID.MAIL, color: 0xb8bcc8, armor: 2, hp: 10, desc: 'Riveted rings over a padded cap. +10 health.' },
       hood: { name: 'Ranger\'s Hood', set: ID.LEATHER, color: 0x4f5e3c, armor: 1, crit: 0.07, desc: 'Oiled leather hood. +7% crit.' },
+      circlet: { name: 'Electrum Circlet', set: ID.PLATE, color: 0xf0e0a0, armor: 2, focus: 0.25, crit: 0.03, look: 'coif', crafted: true, desc: 'A band of folded electrum over mail. +25% focus regen, +3% crit.' },
       horned: { name: 'Warden-bone Helm', set: ID.BONEPLATE, color: 0xd8d0b8, armor: 5, hp: 20, desc: 'Carved from the Warden\'s crown. +20 health.' },
     },
     chest: {
@@ -6613,19 +6654,29 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       hauberk: { name: 'Mail Hauberk', set: ID.MAIL, color: 0xb0b4c0, armor: 4, stam: 0.2, desc: 'Knee-length mail. +20% stamina regen.' },
       leather: { name: 'Leather Jerkin', set: ID.LEATHER, color: 0x6a4a2e, armor: 2, move: 0.1, desc: 'Light and quiet. +10% move speed.' },
       scale: { name: 'Wyrmscale Coat', set: ID.SCALE, color: 0x4a8a72, armor: 5, focus: 0.2, desc: 'Overlapping green scales. +20% focus regen.' },
+      mithrilmail: { name: 'Mithril Mail', set: ID.MAIL, color: 0xd8f0f0, armor: 6, move: 0.04, look: 'hauberk', crafted: true, desc: 'Rings of mithril, light as linen. +4% move speed.' },
+      blackplate: { name: 'Blacksteel Harness', set: ID.PLATE, color: 0x4a4a6a, armor: 9, hp: 20, move: -0.05, look: 'knightplate', crafted: true, desc: 'Plate quenched in duskglass. +20 health, -5% move speed.' },
     },
     cloak: {
       crimson: { name: 'Shadow Cloak', set: ID.CLOTH, color: 0x3c414c, armor: 0, desc: 'A knight\'s cloak, wool-heavy, dark as the vale.' },
       night: { name: 'Nightweave Mantle', set: ID.SILK, color: 0x30307a, armor: 0, focus: 0.25, desc: 'Woven at dusk. +25% focus regen.' },
       ember: { name: 'Emberlined Cloak', set: ID.SILK, color: 0xd0601e, armor: 1, hp: 15, desc: 'Lined with warm ash-silk. +15 health.' },
       none: { name: 'No cloak', set: ID.CLOTH, color: 0, armor: 0, desc: 'Nothing on your back.' },
+      furcloak: { name: 'Wolfpelt Mantle', set: ID.LEATHER, color: 0x7a6a5a, armor: 1, stam: 0.15, crafted: true, desc: 'Stitched from thornwolf hides. +15% stamina regen.' },
     },
   };
   // tiers for drops: 0 = what you start with (never dropped), 1 common, 2 fine, 3 rare; boss: only that foe gives it
-  const TIERS = { greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
+  const TIERS = { furcloak: 1, circlet: 3, mithrilmail: 3, blackplate: 4, greathelm: 0, knightplate: 0, crimson: 0, none: 0, hood: 1, leather: 1, coif: 1, sallet: 2, hauberk: 2, scale: 3, night: 3, ember: 3 };
   for (const sl in K.GEAR) for (const k in K.GEAR[sl]) K.GEAR[sl][k].tier = TIERS[k] !== undefined ? TIERS[k] : 3;
   K.GEAR.helm.horned.boss = 'the Mire Warden';
-  K.dropArmor = (maxT, owned) => Object.keys(K.GEAR).flatMap(sl => Object.keys(K.GEAR[sl]).filter(k => { const g = K.GEAR[sl][k]; return g.tier >= 1 && g.tier <= maxT && !g.boss && !(owned && owned[k]); }));
+  K.dropArmor = (maxT, owned) => Object.keys(K.GEAR).flatMap(sl => Object.keys(K.GEAR[sl]).filter(k => { const g = K.GEAR[sl][k]; return g.tier >= 1 && g.tier <= maxT && !g.boss && !g.crafted && !(owned && owned[k]); }));
+  // armour crafting at the anvil: what each piece takes (ingots, hides, shards)
+  K.RECIPES = {
+    hood: { hide: 3, shards: 30 }, leather: { hide: 5, shards: 50 }, furcloak: { hide: 6, shards: 60 },
+    coif: { iron: 3, shards: 60 }, hauberk: { iron: 4, steel: 1, shards: 120 }, sallet: { steel: 2, shards: 100 },
+    scale: { hide: 4, bogiron: 2, shards: 200 }, night: { duskglass: 2, hide: 3, shards: 220 }, ember: { emberite: 2, hide: 3, shards: 200 },
+    circlet: { electrum: 2, shards: 240 }, mithrilmail: { mithril: 3, shards: 300 }, blackplate: { blacksteel: 4, steel: 2, shards: 420 },
+  };
   K.SLOTS = ['helm', 'chest', 'cloak'];
   K.DEFAULT = { helm: 'greathelm', chest: 'knightplate', cloak: 'crimson' };
   K.pattern = function (set) { return { [ID.PLATE]: '=#H#', [ID.MAIL]: 'o0O8', [ID.LEATHER]: ';x%&', [ID.SCALE]: 'vVwW', [ID.SILK]: '~^*&', [ID.BONEPLATE]: '!|IX', [ID.CLOTH]: ':ox%' }[set] || '##'; };
@@ -6678,7 +6729,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
 
   // ---------- dress the player (rigged knight) ----------
   K.dress = function (P) {
-    const gear = P.gear;
+    // crafted pieces borrow an existing piece's shape (look) and keep their own colour and set
+    const gear = {}; for (const sl of K.SLOTS) { const g = K.GEAR[sl][P.gear[sl]]; gear[sl] = g && g.look ? g.look : P.gear[sl]; }
+    const real = P.gear;
     if (!P.rig) {
       P.rig = new GW.Rig('monarch', 1.05, () => ({}));
       P.body.add(P.rig.root);
@@ -6686,7 +6739,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const rig = P.rig;
     (P.attachments || []).forEach(o => o && o.parent && o.parent.remove(o));
     P.attachments = [];
-    const H = K.GEAR.helm[gear.helm], C = K.GEAR.chest[gear.chest], CL = K.GEAR.cloak[gear.cloak];
+    const H = K.GEAR.helm[real.helm], C = K.GEAR.chest[real.chest], CL = K.GEAR.cloak[real.cloak];
     const closed = gear.helm === 'greathelm' || gear.helm === 'sallet' || gear.helm === 'horned';
     const spec = {
       knightplate: [{ id: ID.PLATE, color: 0xf2f4f8, rim: 0.25, spec: 2.6, fill: 0.14 }, { id: ID.MAIL, color: 0x6c717c, rim: 0.1, fill: 0.08 }],
@@ -6694,6 +6747,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       leather: [{ id: ID.LEATHER, color: 0x7a5434, rim: 0.4 }, { id: ID.LEATHER, color: 0x4a3220, rim: 0.3 }],
       scale: [{ id: ID.SCALE, color: 0x4a8a72, rim: 0.6 }, { id: ID.SCALE, color: 0x2e5a4a, rim: 0.5 }],
     }[gear.chest];
+    if (spec && C && C.crafted) spec.forEach((m, i) => { m.color = new THREE.Color(C.color).multiplyScalar(i ? 0.6 : 1).getHex(); });
     rig.remap((mn, o) => {
       const head = /head/i.test(o.name) || /head/i.test((o.parent && o.parent.name) || '');
       if (head && (closed || mn === 'Gold' || mn === 'Hair_White')) return null;
@@ -7625,6 +7679,26 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       pos.needsUpdate = true; col.needsUpdate = true; nrm.needsUpdate = true;
     };
     W.terrainRefresh(true, L.start.x, L.start.z);
+    // ---- far ground: a coarse 3.8 km ring from the world map's grid under and beyond the near terrain, so the land
+    // reaches the horizon (and what stands on it never floats over nothing). It sits a little low, so the near terrain wins.
+    { const FS = 3840, FSEG = 160, fg = new THREE.PlaneGeometry(FS, FS, FSEG, FSEG); fg.rotateX(-Math.PI / 2);
+      fg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(fg.attributes.position.count * 3), 3));
+      const fxz = Float32Array.from({ length: fg.attributes.position.count * 2 }, (_, k) => k % 2 ? fg.attributes.position.getZ(k >> 1) : fg.attributes.position.getX(k >> 1));
+      const far = new THREE.Mesh(fg, GW.mat({ id: ID.GROUND, vertexColors: true, color: 0xffffff }));
+      far.frustumCulled = false; far.layers.set(1); far.renderOrder = -7; scene.add(far); W.farTerrain = far;
+      const bb = [0, 0, 0, 0, 0, 0];
+      W.farRefresh = function (px, pz, force) {
+        const cx = Math.round(px / 192) * 192, cz = Math.round(pz / 192) * 192; if (!force && W._fc && W._fc[0] === cx && W._fc[1] === cz) return; W._fc = [cx, cz];
+        const D = W.mapData(), Nm = D.N, cell = D.cell, pos = fg.attributes.position, col = fg.attributes.color;
+        const smp = (A, x, z) => { const fi = GW.clamp((x + HALF) / cell - 0.5, 0, Nm - 1.001), fj = GW.clamp((z + HALF) / cell - 0.5, 0, Nm - 1.001), i = Math.floor(fi), j = Math.floor(fj), tx = fi - i, tz = fj - j, k = j * Nm + i;
+          return GW.lerp(GW.lerp(A[k], A[k + 1], tx), GW.lerp(A[k + Nm], A[k + Nm + 1], tx), tz); };
+        for (let i = 0; i < pos.count; i++) { const x = fxz[i * 2] + cx, z = fxz[i * 2 + 1] + cz, h = smp(D.H, x, z), r = Math.hypot(x - px, z - pz);
+          pos.setXYZ(i, x, h - (r < 360 ? 2.5 : 0.6), z);
+          const fi = GW.clamp(Math.floor((x + HALF) / cell), 0, Nm - 1), fj = GW.clamp(Math.floor((z + HALF) / cell), 0, Nm - 1), k = fj * Nm + fi; bb.fill(0); if (D.B[k]) bb[D.B[k] - 1] = D.BW[k];
+          const c = mapColour(bb, D.R[k], D.Pd[k], x, z, h); col.setXYZ(i, c[0] / 255 * 0.62, c[1] / 255 * 0.62, c[2] / 255 * 0.62); }
+        fg.computeVertexNormals(); pos.needsUpdate = true; col.needsUpdate = true;
+      };
+    }
 
     // ---- water ----
     W.waterMat = buildWater(scene);
@@ -9229,14 +9303,14 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
 (function () {
   'use strict';
   const GW = window.GW, ID = GW.ID;
-  const N = 300, X0 = 20000;                     // 300 x 300 cells of 1 m
+  const N = 380, X0 = 20000;                     // 380 x 380 cells of 1 m
   const D = GW.Dungeon = { X0, cur: null, N };
   const STYLE = {
-    cave: { wall: { id: ID.ROCK, tex: 6, color: 0x3a3632, fill: 0.12 }, floor: { id: ID.ROCK, tex: 6, color: 0x948c80, fill: 0.04 }, trim: { id: ID.ROCK, tex: 6, color: 0x7a766e }, torch: 1.0,
+    cave: { wall: { id: ID.ROCK, tex: 6, color: 0x4a4540, fill: 0.12 }, floor: { id: ID.ROCK, tex: 6, color: 0x5c564e, fill: 0.04 }, trim: { id: ID.ROCK, tex: 6, color: 0x7a766e }, torch: 1.0,
       layouts: ['cavern', 'mine', 'flooded'] },
-    castle: { wall: { id: ID.MASONRY, tex: 8, color: 0x44464c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x9a9ca4, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 8, color: 0x9a9ca0 }, torch: 1.5,
+    castle: { wall: { id: ID.MASONRY, tex: 8, color: 0x505258, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x606268, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 8, color: 0x9a9ca0 }, torch: 1.5,
       layouts: ['pillared', 'chapel', 'pillared'] },
-    tomb: { wall: { id: ID.MASONRY, tex: 1, color: 0x30323c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x8e909e, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 1, color: 0x80828e }, torch: 1.0,
+    tomb: { wall: { id: ID.MASONRY, tex: 1, color: 0x3e404c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x585a66, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 1, color: 0x80828e }, torch: 1.0,
       layouts: ['crypt', 'chapel', 'descent', 'flooded', 'pillared'] },
   };
   D.LAYOUTS = { crypt: 'CRYPT HALLS', flooded: 'THE FLOODED CISTERN', pillared: 'THE PILLARED HALLS', cavern: 'THE WARREN', descent: 'THE DESCENT', mine: 'THE OLD MINE', chapel: 'THE SUNKEN CHAPEL' };
@@ -9268,8 +9342,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     let cx = 26, cz = N / 2, h = 0, dir = 0;
     for (let k = 0; k < nMain; k++) {
       const last = k === nMain - 1, big = last || rnd() < 0.35;
-      let w = V === 'caverns' ? R(18, big ? 32 : 25) : R(big ? 24 : 17, big ? 32 : 24), d = V === 'caverns' ? w * R(0.7, 1.05) : R(15, big ? 26 : 21);
-      if (k === 0) { w = V === 'caverns' ? 18 : 17; d = 15; }
+      let w = V === 'caverns' ? R(24, big ? 40 : 32) : R(big ? 30 : 22, big ? 40 : 30), d = V === 'caverns' ? w * R(0.72, 1.05) : R(19, big ? 32 : 26);
+      if (k === 0) { w = V === 'caverns' ? 22 : 21; d = 18; }
       if (k > 0) { const prev = rooms[rooms.length - 1]; let best = null;
         for (let t = 0; t < 50; t++) { const dd = GW.clamp(dir + R(-1.4, 1.4), -1.5, 1.5), step = (Math.max(prev.w, prev.d) + Math.max(w, d)) / 2 + R(11, 20), nx = prev.x + Math.cos(dd) * step, nzz = prev.z + Math.sin(dd) * step;
           if (nx < w / 2 + 10 || nzz < d / 2 + 10 || nx > N - w / 2 - 10 || nzz > N - d / 2 - 10) continue;
@@ -9286,10 +9360,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       if (x < w / 2 + 8 || z < d / 2 + 8 || x > N - w / 2 - 8 || z > N - d / 2 - 8) continue;
       if (rooms.some(r => Math.abs(r.x - x) < (r.w + w) / 2 + 4 && Math.abs(r.z - z) < (r.d + d) / 2 + 4)) continue;
       const r = { x, z, w, d, h: host.h + R(-0.6, 0.6), type, host, i: rooms.length }; rooms.push(r); return r; } return null; };
-    const leverRoom = sideRoom(main[Ri(1, gateAt - 1)], R(12, 17), R(11, 15), 'side');
+    const leverRoom = sideRoom(main[Ri(1, gateAt - 1)], R(15, 21), R(14, 19), 'side');
     if (leverRoom) leverRoom.lever = true;
-    const vault = sideRoom(main[Ri(1, main.length - 2)], R(9, 12), R(8, 11), 'vault');
-    for (let k = 0; k < Ri(1, 2); k++) sideRoom(main[Ri(1, main.length - 2)], R(12, 18), R(11, 16), 'side');
+    const vault = sideRoom(main[Ri(1, main.length - 2)], R(11, 14), R(10, 13), 'vault');
+    for (let k = 0; k < Ri(1, 2); k++) sideRoom(main[Ri(1, main.length - 2)], R(15, 22), R(14, 20), 'side');
     // a quiet chamber: nothing lives here (a breathing space, a set piece)
     const qc = main.filter(r => r.type === 'main' && r.i !== gateAt && r.i !== gateAt - 1); if (qc.length > 1) qc[Ri(0, qc.length - 1)].quiet = true;
     // ---- carve the chambers
@@ -9317,7 +9391,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           disc(x, z, Math.max(1.7, w / 2), hh); guard(x, z, 1.8); pts.push({ x, z, h: hh, w }); } }
       const L = { a, b, pts, tag }; links.push(L); return L;
     };
-    const W0 = V === 'caverns' ? [4, 9, 1] : V === 'halls' ? [5, 8, 0.2] : [4, 5.5, 0.08];
+    const W0 = V === 'caverns' ? [8, 14, 1] : V === 'halls' ? [8, 12, 0.2] : [6, 8, 0.08];
     const join = (a, b, tag) => V === 'halls' ? tube([a, { x: b.x, z: a.z, h: (a.h + b.h) / 2 }, b], W0[0], W0[1], W0[2], tag, a, b) : tube([a, b], W0[0], W0[1], W0[2], tag, a, b);
     for (let k = 1; k < main.length; k++) join(main[k - 1], main[k], 'main');
     for (const r of rooms) if (r.host) join(r.host, r, r.type);
@@ -9327,7 +9401,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       let zmin = N, zmax = 0; for (const r of rooms) { zmin = Math.min(zmin, r.z - r.d / 2); zmax = Math.max(zmax, r.z + r.d / 2); }
       const lz = zmax + 14 < N - 10 ? zmax + 14 : zmin - 14 > 10 ? zmin - 14 : null;
       if (lz !== null) { const lh = (reward.h + entry.h) / 2;
-        lane = tube([reward, { x: reward.x, z: lz, h: reward.h }, { x: entry.x, z: lz, h: lh }, entry], 4, 5.5, V === 'caverns' ? 0.6 : 0.15, 'short', reward, entry); }
+        lane = tube([reward, { x: reward.x, z: lz, h: reward.h }, { x: entry.x, z: lz, h: lh }, entry], 6, 8, V === 'caverns' ? 0.6 : 0.15, 'short', reward, entry); }
     }
     // ---- erosion: no edge stays straight
     const edges = () => { const eF = [], eW = []; for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { let n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) n += F[I(x + dx, z + dz)]; if (F[I(x, z)] && n < 4) eF.push([x, z]); else if (!F[I(x, z)] && n > 0) eW.push([x, z]); } return [eF, eW]; };
@@ -9482,14 +9556,23 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const nearLo = (x, z, r) => { let lo = 99, any = false; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (isF(x + dx, z + dz)) { any = true; lo = Math.min(lo, H[I(x + dx, z + dz)]); } return any ? lo : null; };
     const wallMat = GW.mat(Object.assign({ side: THREE.DoubleSide }, st.wall));
     if (V !== 'abyss') {
+      // distance (in cells) from every solid cell to the floor, and the floor height it leans on: the walls are a thick mass
+      // of uneven stone out to RIM cells, not a thin line round a black void
+      const RIM = 9, DIST = new Uint8Array(N * N).fill(255), LO = new Float32Array(N * N), q = [];
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (F[I(x, z)]) { DIST[I(x, z)] = 0; LO[I(x, z)] = H[I(x, z)]; q.push(I(x, z)); }
+      for (let qi = 0; qi < q.length; qi++) { const k = q[qi], x = k % N, z = (k / N) | 0, d = DIST[k]; if (d >= RIM) continue;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const a2 = x + dx, b2 = z + dz; if (a2 < 0 || b2 < 0 || a2 >= N || b2 >= N) continue; const k2 = I(a2, b2); if (DIST[k2] <= d + 1) continue; DIST[k2] = d + 1; LO[k2] = Math.min(LO[k], d === 0 ? H[k] : LO[k]); q.push(k2); } }
+      // camera side: how far south of the floor a cell lies (walls there stay low so they never hide the hero)
+      const southOf = (x, z) => { for (let d = 1; d <= 7; d++) for (const dx of [-1, 0, 1]) if (isF(x + dx, z - d)) return d; return 0; };
       const blocks = [];
-      for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { if (F[I(x, z)]) continue; const lo1 = nearLo(x, z, 1), lo2 = lo1 === null ? nearLo(x, z, 2) : lo1; if (lo2 === null) continue;
-        const ring = lo1 === null ? 2 : 1, wx = ox + x + 0.5, wz = oz + z + 0.5;
-        // camera-side walls (floor just north of them) are cut down low, Diablo-style, so they never hide the hero
-        const cut = !isF(x, z + 1) && (isF(x, z - 1) || isF(x - 1, z - 1) || isF(x + 1, z - 1) || (ring === 2 && (isF(x, z - 2) || isF(x - 1, z - 2) || isF(x + 1, z - 2))));
-        if (V === 'halls') { const broken = ring === 1 && rnd() < 0.14, hh = cut ? 0.5 + rnd() * 0.9 : broken ? 0.8 + rnd() * 1.6 : 3.6 + rnd() * 2.0 + (ring === 2 ? 1 : 0);
-          blocks.push({ x: wx + (rnd() - 0.5) * 0.45, y: lo2 - 1.5 + (hh + 1.5) / 2, z: wz + (rnd() - 0.5) * 0.45, sx: 1.05 + rnd() * 0.35, sy: hh + 1.5, sz: 1.05 + rnd() * 0.35, ry: (rnd() - 0.5) * 0.3, c: 0.6 + rnd() * 0.5 }); }
-        else if (ring === 1 || rnd() < 0.5) { const s = 1.1 + rnd() * 1.1, sy = cut ? s * (0.5 + rnd() * 0.4) : s * (1.4 + rnd() * 1.6); blocks.push({ x: wx + (rnd() - 0.5) * 0.6, y: cut ? lo2 - 0.2 : lo2 + s * (0.6 + rnd()), z: wz + (rnd() - 0.5) * 0.6, sx: s, sy, sz: s, rx: rnd() * 3, ry: rnd() * 3, rz: rnd() * 3, c: 0.7 + rnd() * 0.45 }); }
+      for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const k = I(x, z), ring = DIST[k]; if (ring === 0 || ring > RIM) continue;
+        if (ring >= 3 && (x + z) % 2) continue;   // the outer mass in bigger, sparser stones
+        const lo2 = LO[k], wx = ox + x + 0.5, wz = oz + z + 0.5, so = isF(x, z + 1) ? 0 : southOf(x, z), cut = so > 0 && so <= Math.max(2, ring + 1);
+        const nzv = (Math.sin(x * 0.37 + z * 0.21) + Math.sin(x * 0.13 - z * 0.29)) * 0.5;
+        if (V === 'halls') { const broken = ring === 1 && rnd() < 0.14, big = ring >= 3 ? 1.6 + rnd() * 0.6 : 1;
+          const hh = cut ? 0.4 + rnd() * 0.8 + Math.min(ring, 4) * 0.12 : broken ? 0.8 + rnd() * 1.6 : ring <= 2 ? 3.6 + rnd() * 2.0 + (ring === 2 ? 1 : 0) : 3.2 + nzv * 1.6 + rnd() * 2.2;
+          blocks.push({ x: wx + (rnd() - 0.5) * 0.45, y: lo2 - 1.5 + (hh + 1.5) / 2, z: wz + (rnd() - 0.5) * 0.45, sx: (1.05 + rnd() * 0.35) * big, sy: hh + 1.5, sz: (1.05 + rnd() * 0.35) * big, ry: (rnd() - 0.5) * 0.3, c: ring <= 2 ? 0.6 + rnd() * 0.5 : 0.5 + rnd() * 0.45 }); }
+        else { const s = (ring >= 3 ? 1.7 : 1.1) + rnd() * 1.1, sy = cut ? s * (0.45 + rnd() * 0.35) : s * (1.3 + rnd() * 1.6 + nzv * 0.4); blocks.push({ x: wx + (rnd() - 0.5) * 0.6, y: cut ? lo2 - 0.2 : lo2 + s * (0.5 + rnd()), z: wz + (rnd() - 0.5) * 0.6, sx: s, sy, sz: s, rx: rnd() * 3, ry: rnd() * 3, rz: rnd() * 3, c: ring <= 2 ? 0.7 + rnd() * 0.45 : 0.55 + rnd() * 0.4 }); }
         if (ring === 1) lv.cols.push(W.addCollider(wx, wz, 0.75, 'dwall'));
       }
       const geo = V === 'halls' ? unitBox : (() => { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, r2 = GW.rand(seed); for (let i = 0; i < p.count; i++) { const k = 0.78 + r2() * 0.4; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; })();
@@ -11772,6 +11855,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     bog: { name: 'Bog-iron', g: '◆', color: 0x9aaa5a },
     dusk: { name: 'Duskglass shard', g: '◇', color: 0x8a6aff },
     star: { name: 'Starfall fragment', g: '✦', color: 0x9ae8ff },
+    hide: { name: 'Wolf hide', g: '≈', color: 0x9a7a5a, mat: true },
   };
   // what each region's veins hold (weights) — every region is "the place you go for" something
   const VEINS = {
@@ -12029,6 +12113,18 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         tip(b, M.name + ' ingot' + (F.CRAFT_ONLY[r.out] ? ' (alloy)' : '') + ' · tier ' + F.TIER[r.out] + '\n' + M.desc + '\nneeds ' + F.needText(r));
         sm.appendChild(b);
       } }
+    // armour: crafted at the anvil from ingots, hides and shards
+    const ar2 = document.getElementById('f-armor'); if (ar2) { ar2.innerHTML = '';
+      const K = GW.Knight, hex = c => '#' + c.toString(16).padStart(6, '0'), have = k => k === 'shards' ? (P.inv.shards || 0) : k === 'hide' ? ((P.inv.ores || {}).hide || 0) : ((P.inv.ingots || {})[k] || 0);
+      for (const k in K.RECIPES) { const sl = K.SLOTS.find(q => K.GEAR[q][k]), it = K.GEAR[sl][k], rc = K.RECIPES[k], owned = !!P.inv.armor[k], ok = !owned && Object.entries(rc).every(([m, n]) => have(m) >= n);
+        const need = Object.entries(rc).map(([m, n]) => { const g = m === 'shards' ? '◈' : m === 'hide' ? '≈' : METALS[m].glyph, c = m === 'shards' ? 0x9fd8ff : m === 'hide' ? 0x9a7a5a : METALS[m].color; return `<span style="color:${hex(c)}">${g}</span>${have(m)}/${n}`; }).join(' ');
+        const b = document.createElement('button'); b.className = 'chip smelt' + (ok ? '' : ' off') + (owned ? ' sel' : '');
+        b.innerHTML = owned ? `<span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name} ✓` : `${need} → <span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name}`;
+        b.onclick = () => { if (owned) return; if (!ok) { G.ui.toast('Not enough for the ' + it.name, 1.6); return; }
+          for (const [m, n] of Object.entries(rc)) { if (m === 'shards') P.inv.shards -= n; else if (m === 'hide') P.inv.ores.hide -= n; else P.inv.ingots[m] -= n; }
+          P.inv.armor[k] = 1; GWAudio.sfx('anvil'); G.ui.toast(`<span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name} crafted · wear it from the Gear screen (C)`, 2.6); G.save(); F.render(); };
+        tip(b, it.name + ' · ' + sl + ' · tier ' + it.tier + (it.crafted ? ' (crafted only)' : '') + '\narmour ' + it.armor + (it.hp ? ', +' + it.hp + ' health' : '') + '\n' + it.desc);
+        ar2.appendChild(b); } }
   };
   function tip(el, text) {
     const t = document.getElementById('f-tip');
@@ -12284,6 +12380,15 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   UI.hint = function (text, dur) { $('hint').innerHTML = text; $('hint').classList.add('on'); hintT = dur || 5; };
   UI.clearHint = function () { $('hint').classList.remove('on'); hintT = 0; };
   let bannerT = 0;
+  // discoveries: a card at the top of the screen; size and on/off are settings
+  let discT = null;
+  UI.discovery = function (what, where, sub) {
+    const k = UI.settings.discSize !== undefined ? +UI.settings.discSize : 1.3; if (!k) return;
+    let el = $('disc'); if (!el) { el = document.createElement('div'); el.id = 'disc'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="d1">DISCOVERED</div><div class="d2">${what}</div>${where ? `<div class="d3">${where}</div>` : ''}${sub ? `<div class="d4">${sub}</div>` : ''}`;
+    el.style.setProperty('--k', k); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(discT); discT = setTimeout(() => el.classList.remove('on'), 2600 + 900 * k);
+  };
   UI.banner = function (small, big, dur, col) { $('zb-small').textContent = small; $('zb-big').textContent = big; $('zb-big').style.color = col || ''; $('zb-small').style.color = col || ''; $('zone-banner').classList.add('on'); bannerT = dur || 3.2; };
   // travel panel: list of discovered fires
   UI.showTravel = function (list, pick) {
@@ -12327,6 +12432,15 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const open = on === undefined ? !UI.bookOpen() : on; $('book').classList.toggle('hidden', !open);
     if (open) UI.renderBook(G); else UI.refreshAbil();
   };
+  // ---- quests: browse the main road and the side stories, pick the one to follow ----
+  UI.renderQuests = function (G, el) {
+    const L = G.questList(), tr = G.trackedQuest(), P = G.player;
+    const row = q => { const on = tr && tr.id === q.id, d = q.target ? Math.round(Math.hypot(q.target.x - P.pos.x, q.target.z - P.pos.z)) : null;
+      return `<div class="qrow${on ? ' on' : ''}${q.done ? ' done' : ''}" data-q="${q.id}"><div class="qh"><b>${q.done ? '✓ ' : ''}${q.title}</b>${d !== null && !q.done ? `<span class="qd">${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m'}</span>` : ''}</div><div class="qt">${q.text}</div>${q.done ? '' : `<button class="btn sm ${on ? '' : 'ghost'}" data-track="${q.id}">${on ? '◆ Tracking' : 'Track'}</button>`}</div>`; };
+    el.innerHTML = '<div class="sec2">THE MAIN ROAD</div>' + L.filter(q => q.kind === 'main').map(row).join('') + '<div class="sec2">SIDE STORIES</div>' + L.filter(q => q.kind === 'side' && !q.done).map(row).join('') +
+      (L.some(q => q.done) ? '<div class="sec2">DONE</div>' + L.filter(q => q.done).map(row).join('') : '') + '<div class="qnote">The tracked quest gets the gold ◆ marker, the arrow and the line under the minimap. Your own map mark (✚) gets a cyan arrow of its own.</div>';
+    el.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => { G.track(b.dataset.track); GWAudio.sfx('ui'); UI.renderQuests(G, el); }; });
+  };
   // ---- the Journal: what you've found, region by region, and the stories left half-told ----
   UI.renderJournal = function (G, el) {
     const W = GW.World, tot = W.poiTotals(), fnd = G.foundByRegion(), me = G.player.level, I = G.items || {}, O = G.opened || {};
@@ -12356,6 +12470,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     $('book-body').classList.toggle('skills', tab === 'skills');
     if (tab === 'skills') { GW.Skills.render(G, $('book-body')); return; }
     if (tab === 'journal') { UI.renderJournal(G, $('book-body')); return; }
+    if (tab === 'quests') { UI.renderQuests(G, $('book-body')); return; }
     const P = G.player, A = GW.Abil, b = A.ensure(P), atStation = G.craftStation && G.craftStation();
     // weapons: two carried, X swaps between them
     const AR = GW.Arms, ar = AR.ensure(P);
@@ -12448,6 +12563,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (!text) { el.classList.add('hidden'); $('t-interact').style.visibility = 'hidden'; return; }
     el.innerHTML = (I.touch ? '' : '<span class="kbd">E</span> ') + text; el.classList.remove('hidden');
     $('t-interact').style.visibility = 'visible';
+  };
+  UI.wpArrow = function (on, x, y, ang, dist) {
+    let el = $('wp-arrow'); if (!el) { el = document.createElement('div'); el.id = 'wp-arrow'; el.innerHTML = '▲<span id="wp-dist"></span>'; ($('obj-arrow').parentNode).appendChild(el); }
+    el.classList.toggle('on', on); if (!on) return;
+    el.style.transform = `translate(${x - 8}px, ${y - 10}px) rotate(${ang}rad)`; $('wp-dist').textContent = '✚ ' + Math.round(dist) + 'm';
   };
   UI.arrow = function (on, x, y, ang, dist) {
     const el = $('obj-arrow'); el.classList.toggle('on', on);
@@ -12593,6 +12713,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       el.value = S[id] !== undefined ? S[id] : def; txt(); el.oninput = () => { S[id] = +el.value; txt(); UI.saveSettings(); }; };
     const see = $('o-see'); see.value = String(S.seeMode !== undefined ? S.seeMode : 2); see.onchange = () => { S.seeMode = +see.value; UI.saveSettings(); };
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
+    const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };
     const fpsEl = $('o-fps'); fpsEl.checked = S.showFps !== false; fpsEl.onchange = () => { S.showFps = fpsEl.checked; UI.saveSettings(); };
     const ms = $('o-mapstyle'); if (ms) { ms.value = S.mapStyle || 'tour'; ms.onchange = () => { S.mapStyle = ms.value; UI.saveSettings(); }; }
@@ -12616,11 +12737,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     };
     const gl = $('o-glyph'), q = $('o-quality'), v = $('o-vol'), m = $('o-mus'), sh = $('o-shake'), pu = $('o-pure');
     const ti = $('o-tilt'), ctl = $('o-control');
-    const ctlNote = () => { $('o-control-note').textContent = S.control === 'follow'
+    const ctlNote = () => { $('o-control-note').textContent = S.control === 'third' ? 'A low camera just behind the knight, turning with him. Look around with middle mouse; the wheel sets the distance. Attacks still go toward the cursor.' : S.control === 'follow'
       ? 'The camera swings behind the knight as he runs. Hold middle mouse to look around.'
       : 'Move with WASD or the stick: the knight faces where he walks. The camera stays put. Attacks and skills go toward the mouse cursor.'; };
     ctl.value = S.control || 'free'; ctlNote();
-    ctl.onchange = () => { S.control = ctl.value; S.follow = S.control === 'follow'; if (!S.follow) S.camYaw = 0; ctlNote(); UI.saveSettings(); UI.applyControl(); };
+    ctl.onchange = () => { S.control = ctl.value; S.follow = S.control === 'follow' || S.control === 'third'; if (!S.follow) S.camYaw = 0; if (S.control === 'third') { S.tpZoom = S.tpZoom || 0.55; } ctlNote(); UI.saveSettings(); UI.applyControl(); };
     const tiltTxt = () => { $('o-tilt-v').textContent = Math.round((S.camPitch || 0.98) * 57.3) + '°'; };
     ti.value = S.camPitch || 0.98; tiltTxt(); ti.oninput = () => { S.camPitch = +ti.value; tiltTxt(); UI.saveSettings(); };
     const zm = $('o-zoom'); zm.value = S.zoom; $('o-zoom-v').textContent = Math.round(S.zoom * 100) + '%';
@@ -13120,8 +13241,28 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     save();
   }
   G.quest = () => QUESTS[G.stage];
-  G.objective = function () { const q = QUESTS[G.stage]; return q && q.target ? q.target() : null; };
-  function refreshQuest() { const q = QUESTS[G.stage]; UI.quest(q.title, q.text(G.counters)); G.questShownT = G.t; }
+  // ---- the quest list: the main road and the side stories; one is tracked (its marker, arrow and HUD line) ----
+  const atType = t => { const it = GW.World.interact.find(i => i.type === t); return it ? { x: it.x, z: it.z } : null; };
+  G.questList = function () {
+    const Lw = GW.World.L, I = G.items || {}, O = G.opened || {}, out = [], q = QUESTS[G.stage];
+    if (q) out.push({ id: 'main', kind: 'main', title: q.title, text: q.text(G.counters), target: q.target ? q.target() : null, done: false });
+    const candles = [0, 1, 2, 3].filter(k => G.candleLit && G.candleLit(k)).length;
+    const side = [
+      ['chapel', 'The Pale Chapel', candles + ' of 4 altar candles lit; then the reliquary', O.chapelRelic, Lw.chapel],
+      ['keep', "The Steward's Strongbox", I.keepKey ? "you carry the iron key: the strongbox is in Greymoss Keep's hall" : 'a Hollow Captain in Greymoss Keep carries the key', O.keepBox, Lw.castle],
+      ['ledger', "The Steward's Ledger", 'upstairs in Greymoss Keep', I.ledger, atType('ledger') || Lw.castle],
+      ['abbey', 'The Frozen Prayer', "kneel at Rimeglass Abbey's ice altar, under the moon", O.abbeyRelic, Lw.abbey],
+      ['watch', 'The Ivy Watch', 'a spyglass waits on the roof', I.spyglass, atType('spyglass')],
+    ];
+    for (const [id, title, text, done, target] of side) out.push({ id, kind: 'side', title: title.toUpperCase(), text, target: target ? { x: target.x, z: target.z } : null, done: !!done });
+    for (const r in G.bounty) { const b = G.bounty[r]; if (b.need) out.push({ id: 'bounty:' + r, kind: 'side', title: 'BOUNTY · ' + GW.World.REGIONS[r].name.toUpperCase(), text: `Break ${b.need} camps (${b.done}/${b.need})`, target: null, done: false }); }
+    return out;
+  };
+  G.tracked = 'main';
+  G.trackedQuest = function () { const L = G.questList(); return L.find(q => q.id === G.tracked && !q.done) || L[0]; };
+  G.track = function (id) { G.tracked = id; refreshQuest(); save(); };
+  G.objective = function () { const q = G.trackedQuest(); return q && q.target ? q.target : null; };
+  function refreshQuest() { const q = G.trackedQuest(); if (q) UI.quest((q.kind === 'side' ? '◇ ' : '') + q.title, q.text); G.questShownT = G.t; }
   function advance() {
     const prev = QUESTS[G.stage];
     G.stage = Math.min(QUESTS.length - 1, G.stage + 1); G.counters = {};
@@ -13825,7 +13966,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         const d = loadData();
         if (d) {
           Object.assign(P, { level: d.level, xp: d.xp, flasks: d.flasks }); if (!(P.level >= 1)) P.level = 1;   // older saves stored the castle floor here
-          G.opened = d.opened || {}; G.mined = d.mined || {}; G.solved = d.solved || {}; G.pzKnown = d.pzKnown || {}; for (const it of GW.World.interact) if (it.type === 'vein' && it.crystals) it.crystals.visible = !GW.World.isMined(it.id); G.discovered = d.discovered || {}; G.cleared = d.cleared || {}; G.poiSeen = d.poiSeen || {}; G.waystones = d.waystones || {}; G.bounty = d.bounty || {}; G.waypoint = d.waypoint || null;
+          G.opened = d.opened || {}; G.mined = d.mined || {}; G.solved = d.solved || {}; G.pzKnown = d.pzKnown || {}; for (const it of GW.World.interact) if (it.type === 'vein' && it.crystals) it.crystals.visible = !GW.World.isMined(it.id); G.discovered = d.discovered || {}; G.cleared = d.cleared || {}; G.poiSeen = d.poiSeen || {}; G.waystones = d.waystones || {}; G.bounty = d.bounty || {}; G.waypoint = d.waypoint || null; G.tracked = d.tracked || 'main';
           P.extraHp = d.extraHp || 0; G.dayCount = d.dayCount || 0;
           if (d.extraFlasks) { P.extraFlasks = d.extraFlasks; P.maxFlasks = 3 + d.extraFlasks; } if (d.fog) fogUnpack(d.fog);
           P.weapon = d.weapon; P.inv = d.inv; if (P.inv.kindling === undefined) P.inv.kindling = 3;
@@ -13913,7 +14054,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const i0 = Math.floor((P.pos.x - R + S / 2) / FC), i1 = Math.floor((P.pos.x + R + S / 2) / FC), j0 = Math.floor((P.pos.z - R + S / 2) / FC), j1 = Math.floor((P.pos.z + R + S / 2) / FC);
     for (let j = Math.max(0, j0); j <= Math.min(FN - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(FN - 1, i1); i++)
       if (Math.hypot((i + 0.5) * FC - S / 2 - P.pos.x, (j + 0.5) * FC - S / 2 - P.pos.z) < R) { if (!G.fog[j * FN + i]) G.fogVer = (G.fogVer || 0) + 1; G.fog[j * FN + i] = 1; }
-    for (const f of GW.World.fires) if (!f.rest.own && !G.discovered[f.rest.name] && Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 16) { G.discovered[f.rest.name] = true; UI.toast(`<span style="color:#ff9a40">▲</span> Found a fire: ${f.rest.name}`, 3); }
+    for (const f of GW.World.fires) if (!f.rest.own && !G.discovered[f.rest.name] && Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 16) { G.discovered[f.rest.name] = true; UI.discovery('a fire', f.rest.name, 'rest and travel from here'); }
     const r = GW.World.regionAt(P.pos.x, P.pos.z);
     if (r !== G.region) { const R0 = GW.World.REGIONS[r], lv = GW.World.regionLevels(r); if (G.region) UI.banner(R0.sub + '  ·  lv ' + lv[0] + '–' + lv[1], R0.name, 3.6, R0.col); G.region = r; }
   }
@@ -14520,7 +14661,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     if (b.done < b.need) return UI.dialog([{ who: npc.name, text: `${b.done} of ${b.need} camps broken. The rest are still out there. Your map marks them once you have seen them.` }]);
     const reward = 80 + b.tier * 50;
     return UI.dialog([{ who: npc.name, text: 'Good work. The roads breathe easier. Take this.' }], () => {
-      give('shards', reward); const P = G.player, armorLeft = GW.Knight.SLOTS.flatMap(sl => Object.keys(GW.Knight.GEAR[sl])).filter(k => !P.inv.armor[k] && !/^none/.test(k));
+      give('shards', reward); const P = G.player, armorLeft = GW.Knight.dropArmor(Math.min(3, GW.Forge.maxTier(P.level, 1)), P.inv.armor);
       if (armorLeft.length) give('armor', armorLeft[Math.floor(Math.random() * armorLeft.length)]); else give('rune', 'thirst');
       gainXP(150 + b.tier * 100); b.tier++; b.need = 0; b.done = 0; save();
     });
@@ -14530,7 +14671,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   const POI_ENEMY = { vale: ['wolf', 'hollow', 'wisp'], frost: ['frostwolf', 'rimeshade'], high: ['cragwolf', 'highguard'], ash: ['ashhound', 'cinderling', 'hollow'], salt: ['dunehollow', 'saltwraith'], mire: ['mirehollow', 'bogwisp'], dusk: ['duskwolf', 'wisp'] };
   G.discover = function (p) {
     if (p.type === 'unique' || p.type === 'moonwell') { UI.banner('a landmark · ' + (GW.World.REGIONS[p.region] || {}).name.toLowerCase(), p.name, 3.4, '#ffe08a'); gainXP(120 + p.lvl * 15); GWAudio.sfx('quest'); }
-    else { const xp = 6 + (p.lvl || 1) * 2; gainXP(xp); UI.float('discovered · ' + (p.pz ? 'a puzzle' : p.type), G.player.pos, { color: '#c8ccd8', size: 10, y: 2.8, life: 1.4 }); }
+    else { const xp = 6 + (p.lvl || 1) * 2; gainXP(xp); UI.discovery(p.pz ? 'a puzzle' : ({ camp: 'a camp', ruin: 'ruins', elite: 'an elite\'s lair', cave: 'a cave', vista: 'a vista', shrine: 'a shrine', waystone: 'a waystone', wanderer: 'a wanderer', tomb: 'a tomb', ambush: 'an ambush' }[p.type] || p.type), (GW.World.REGIONS[p.region] || {}).name || '', '+' + xp + ' xp'); }
     G._found = null;
   };
   // places you have found, per region (for the map and the journal)
@@ -14588,7 +14729,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const metals = F.dropMetals(lvl, region, bonus), armor = GW.Knight.dropArmor(Math.min(3, mt), P.inv.armor);
     const runesBy = { 1: ['ember', 'frost', 'venom', 'swift'], 2: ['keen', 'ward', 'vigor'], 3: ['storm', 'thirst'] }, runes = [1, 2, 3].filter(t => t <= Math.max(1, mt)).flatMap(t => runesBy[t]);
     const out = [];
-    if (e.base === 'wolf') { out.push(['rune', runes.filter(r => runesBy[1].includes(r)), 0.08]); if (armor.includes('leather') || armor.includes('hood')) out.push(['armor', armor.filter(k => GW.Knight.GEAR.chest[k] || GW.Knight.GEAR.helm[k]).filter(k => ['leather', 'hood'].includes(k)), 0.03]); }
+    if (e.base === 'wolf') { out.push(['ore', ['hide'], 0.4], ['rune', runes.filter(r => runesBy[1].includes(r)), 0.08]); if (armor.includes('leather') || armor.includes('hood')) out.push(['armor', armor.filter(k => GW.Knight.GEAR.chest[k] || GW.Knight.GEAR.helm[k]).filter(k => ['leather', 'hood'].includes(k)), 0.03]); }
     else if (e.base === 'hollow') { out.push(['rune', runes, 0.12], ['ingot', metals, 0.16]); if (armor.length) out.push(['armor', armor, 0.06]); }
     else if (e.base === 'wisp') { const sh = region === 'dusk' ? ['dusk'] : []; out.push(['rune', runes, 0.16]); if (sh.length && lvl >= 5) out.push(['ore', sh, 0.12]); }
     if (e.elite && !e.T.boss) { out.push(['ingot', metals.filter(k => F.TIER[k] >= mt - 1), 0.5]); if (armor.length) out.push(['armor', armor, 0.25]); }
@@ -14619,7 +14760,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   function save() {
     if (G.state === 'title') return;
     const P = G.player;
-    const d = { v: 1, tod: G.tod, gear: P.gear, level: P.level, xp: P.xp, flasks: P.flasks, weapon: P.weapon, inv: P.inv, stage: G.stage, counters: G.counters, respawn: G.respawn, bossDead: !!G.bossDead, castleLooted: !!G.castleLooted, items: G.items || {}, opened: G.opened, mined: G.mined, solved: G.solved, pzKnown: G.pzKnown || {}, widowDead: !!G.widowDead, bossesDead: G.bossesDead, cleared: G.cleared, poiSeen: G.poiSeen, waystones: G.waystones, bounty: G.bounty, waypoint: G.waypoint || null, extraFlasks: G.player.extraFlasks || 0, extraHp: G.player.extraHp || 0, dayCount: G.dayCount || 0, discovered: G.discovered, fog: fogPack(),
+    const d = { v: 1, tod: G.tod, gear: P.gear, level: P.level, xp: P.xp, flasks: P.flasks, weapon: P.weapon, inv: P.inv, stage: G.stage, counters: G.counters, respawn: G.respawn, bossDead: !!G.bossDead, castleLooted: !!G.castleLooted, items: G.items || {}, opened: G.opened, mined: G.mined, solved: G.solved, pzKnown: G.pzKnown || {}, widowDead: !!G.widowDead, bossesDead: G.bossesDead, cleared: G.cleared, poiSeen: G.poiSeen, waystones: G.waystones, bounty: G.bounty, waypoint: G.waypoint || null, tracked: G.tracked || 'main', extraFlasks: G.player.extraFlasks || 0, extraHp: G.player.extraHp || 0, dayCount: G.dayCount || 0, discovered: G.discovered, fog: fogPack(),
       fires: G.ownFires.map(f => ({ x: f.x, z: f.z, left: f.left })) };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { /* storage blocked */ }
   }
@@ -14824,9 +14965,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       return;
     }
     const portrait = G.R.aspect < 0.8;
-    let D = (portrait ? 16.5 : 16) * (UI.settings.zoom || 1.3);
+    const TP = UI.settings.control === 'third' && !G.dungeon;   // third person: low and close behind the hero (dungeons stay top-down)
+    let D = (portrait ? 16.5 : 16) * (TP ? GW.clamp((UI.settings.zoom || 1.3) * 0.45, 0.35, 0.9) : (UI.settings.zoom || 1.3));
     if (G.bossActive) D *= 1.2;
     GW.LU.uFogStart.value = D * lensK + (D * 2.5 + 10) * VD;
+    if (!G.dungeon) { GW.LU.uFog.value = 0.012 / Math.max(1, VD * 1.4); if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
     if (G._vd !== VD) { G._vd = VD; GW.World.setViewDistance(VD); }
     // close up the glyphs grow so the letters read; far out they shrink into a dense texture
     const gz = GW.clamp(Math.pow(16 / D, 1.4), 1, 3.2);
@@ -14859,10 +15002,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     // follow mode: swing gently behind the hero while he runs forward-ish (strafing/backpedal don't spin it)
     if (S.follow && P._mv && G.state === 'play' && !UI.orbiting) {
       const h = P.yaw, camFwd = (S.camYaw || 0) + Math.PI;
-      const a = GW.angDiff(camFwd, h), w = Math.pow(Math.max(0, Math.cos(a)), 1.5);
-      S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * 1.7);
+      const a = GW.angDiff(camFwd, h), w = TP ? 1 : Math.pow(Math.max(0, Math.cos(a)), 1.5);
+      S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
-    const pitch = S.camPitch || 0.98, yaw = S.camYaw || 0;
+    const pitch = TP ? GW.clamp((S.camPitch || 0.98) * 0.4, 0.2, 0.55) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
     const po = portrait ? 2.6 : 0;
@@ -14874,7 +15017,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     C.position.set(camLook.x + sy * Math.cos(pitch) * Dc, camLook.y + Math.sin(pitch) * Dc, camLook.z + cy * Math.cos(pitch) * Dc);
     const s = G.shakeAmt * G.shakeAmt * 0.6;
     C.position.x += (Math.random() - 0.5) * s; C.position.y += (Math.random() - 0.5) * s; C.position.z += (Math.random() - 0.5) * s;
-    C.lookAt(camLook.x, camLook.y + 0.8, camLook.z);
+    C.lookAt(camLook.x - (TP ? Math.sin(yaw) * 4 : 0), camLook.y + (TP ? 1.9 : 0.8), camLook.z - (TP ? Math.cos(yaw) * 4 : 0));
     // pixel-snap: translate the camera so the world anchor lands on a whole render pixel; the glyph grid
     // then moves in whole pixels with the world and still objects keep identical glyphs while you walk
     {
@@ -15231,7 +15374,17 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     });
   }
   const _o = {};
+  function waypointArrow() {
+    const P = G.player, w = G.waypoint;
+    if (!w || UI.inDialog() || G.dungeon) { UI.wpArrow(false); return; }
+    const d = Math.hypot(w.x - P.pos.x, w.z - P.pos.z); if (d < 8) { UI.wpArrow(false); return; }
+    const ps = UI.project(G.camera, P.pos, {}), os = UI.project(G.camera, new V3(w.x, P.pos.y, w.z), _o);
+    let dx = os.x - ps.x, dy = os.y - ps.y; if (os.z > 1) { dx = -dx; dy = -dy; }
+    const ang = Math.atan2(dx, -dy), r = Math.min(window.innerWidth, window.innerHeight) * 0.26;
+    UI.wpArrow(true, ps.x + Math.sin(ang) * r, ps.y - 30 - Math.cos(ang) * r, ang, d);
+  }
   function objectiveArrow() {
+    waypointArrow();
     const P = G.player, d0 = G.dungeon;
     // underground the world's objective means nothing: once the hoard is taken, the arrow points the way out
     const obj = d0 ? (d0.lv && d0.floor >= d0.floors - 1 && G.opened[d0.id + ':chest'] ? { x: d0.lv.start[0], z: d0.lv.start[1] } : null) : G.objective();

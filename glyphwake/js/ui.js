@@ -217,6 +217,15 @@
   UI.hint = function (text, dur) { $('hint').innerHTML = text; $('hint').classList.add('on'); hintT = dur || 5; };
   UI.clearHint = function () { $('hint').classList.remove('on'); hintT = 0; };
   let bannerT = 0;
+  // discoveries: a card at the top of the screen; size and on/off are settings
+  let discT = null;
+  UI.discovery = function (what, where, sub) {
+    const k = UI.settings.discSize !== undefined ? +UI.settings.discSize : 1.3; if (!k) return;
+    let el = $('disc'); if (!el) { el = document.createElement('div'); el.id = 'disc'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="d1">DISCOVERED</div><div class="d2">${what}</div>${where ? `<div class="d3">${where}</div>` : ''}${sub ? `<div class="d4">${sub}</div>` : ''}`;
+    el.style.setProperty('--k', k); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(discT); discT = setTimeout(() => el.classList.remove('on'), 2600 + 900 * k);
+  };
   UI.banner = function (small, big, dur, col) { $('zb-small').textContent = small; $('zb-big').textContent = big; $('zb-big').style.color = col || ''; $('zb-small').style.color = col || ''; $('zone-banner').classList.add('on'); bannerT = dur || 3.2; };
   // travel panel: list of discovered fires
   UI.showTravel = function (list, pick) {
@@ -260,6 +269,15 @@
     const open = on === undefined ? !UI.bookOpen() : on; $('book').classList.toggle('hidden', !open);
     if (open) UI.renderBook(G); else UI.refreshAbil();
   };
+  // ---- quests: browse the main road and the side stories, pick the one to follow ----
+  UI.renderQuests = function (G, el) {
+    const L = G.questList(), tr = G.trackedQuest(), P = G.player;
+    const row = q => { const on = tr && tr.id === q.id, d = q.target ? Math.round(Math.hypot(q.target.x - P.pos.x, q.target.z - P.pos.z)) : null;
+      return `<div class="qrow${on ? ' on' : ''}${q.done ? ' done' : ''}" data-q="${q.id}"><div class="qh"><b>${q.done ? '✓ ' : ''}${q.title}</b>${d !== null && !q.done ? `<span class="qd">${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m'}</span>` : ''}</div><div class="qt">${q.text}</div>${q.done ? '' : `<button class="btn sm ${on ? '' : 'ghost'}" data-track="${q.id}">${on ? '◆ Tracking' : 'Track'}</button>`}</div>`; };
+    el.innerHTML = '<div class="sec2">THE MAIN ROAD</div>' + L.filter(q => q.kind === 'main').map(row).join('') + '<div class="sec2">SIDE STORIES</div>' + L.filter(q => q.kind === 'side' && !q.done).map(row).join('') +
+      (L.some(q => q.done) ? '<div class="sec2">DONE</div>' + L.filter(q => q.done).map(row).join('') : '') + '<div class="qnote">The tracked quest gets the gold ◆ marker, the arrow and the line under the minimap. Your own map mark (✚) gets a cyan arrow of its own.</div>';
+    el.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => { G.track(b.dataset.track); GWAudio.sfx('ui'); UI.renderQuests(G, el); }; });
+  };
   // ---- the Journal: what you've found, region by region, and the stories left half-told ----
   UI.renderJournal = function (G, el) {
     const W = GW.World, tot = W.poiTotals(), fnd = G.foundByRegion(), me = G.player.level, I = G.items || {}, O = G.opened || {};
@@ -289,6 +307,7 @@
     $('book-body').classList.toggle('skills', tab === 'skills');
     if (tab === 'skills') { GW.Skills.render(G, $('book-body')); return; }
     if (tab === 'journal') { UI.renderJournal(G, $('book-body')); return; }
+    if (tab === 'quests') { UI.renderQuests(G, $('book-body')); return; }
     const P = G.player, A = GW.Abil, b = A.ensure(P), atStation = G.craftStation && G.craftStation();
     // weapons: two carried, X swaps between them
     const AR = GW.Arms, ar = AR.ensure(P);
@@ -381,6 +400,11 @@
     if (!text) { el.classList.add('hidden'); $('t-interact').style.visibility = 'hidden'; return; }
     el.innerHTML = (I.touch ? '' : '<span class="kbd">E</span> ') + text; el.classList.remove('hidden');
     $('t-interact').style.visibility = 'visible';
+  };
+  UI.wpArrow = function (on, x, y, ang, dist) {
+    let el = $('wp-arrow'); if (!el) { el = document.createElement('div'); el.id = 'wp-arrow'; el.innerHTML = '▲<span id="wp-dist"></span>'; ($('obj-arrow').parentNode).appendChild(el); }
+    el.classList.toggle('on', on); if (!on) return;
+    el.style.transform = `translate(${x - 8}px, ${y - 10}px) rotate(${ang}rad)`; $('wp-dist').textContent = '✚ ' + Math.round(dist) + 'm';
   };
   UI.arrow = function (on, x, y, ang, dist) {
     const el = $('obj-arrow'); el.classList.toggle('on', on);
@@ -526,6 +550,7 @@
       el.value = S[id] !== undefined ? S[id] : def; txt(); el.oninput = () => { S[id] = +el.value; txt(); UI.saveSettings(); }; };
     const see = $('o-see'); see.value = String(S.seeMode !== undefined ? S.seeMode : 2); see.onchange = () => { S.seeMode = +see.value; UI.saveSettings(); };
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
+    const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };
     const fpsEl = $('o-fps'); fpsEl.checked = S.showFps !== false; fpsEl.onchange = () => { S.showFps = fpsEl.checked; UI.saveSettings(); };
     const ms = $('o-mapstyle'); if (ms) { ms.value = S.mapStyle || 'tour'; ms.onchange = () => { S.mapStyle = ms.value; UI.saveSettings(); }; }
@@ -549,11 +574,11 @@
     };
     const gl = $('o-glyph'), q = $('o-quality'), v = $('o-vol'), m = $('o-mus'), sh = $('o-shake'), pu = $('o-pure');
     const ti = $('o-tilt'), ctl = $('o-control');
-    const ctlNote = () => { $('o-control-note').textContent = S.control === 'follow'
+    const ctlNote = () => { $('o-control-note').textContent = S.control === 'third' ? 'A low camera just behind the knight, turning with him. Look around with middle mouse; the wheel sets the distance. Attacks still go toward the cursor.' : S.control === 'follow'
       ? 'The camera swings behind the knight as he runs. Hold middle mouse to look around.'
       : 'Move with WASD or the stick: the knight faces where he walks. The camera stays put. Attacks and skills go toward the mouse cursor.'; };
     ctl.value = S.control || 'free'; ctlNote();
-    ctl.onchange = () => { S.control = ctl.value; S.follow = S.control === 'follow'; if (!S.follow) S.camYaw = 0; ctlNote(); UI.saveSettings(); UI.applyControl(); };
+    ctl.onchange = () => { S.control = ctl.value; S.follow = S.control === 'follow' || S.control === 'third'; if (!S.follow) S.camYaw = 0; if (S.control === 'third') { S.tpZoom = S.tpZoom || 0.55; } ctlNote(); UI.saveSettings(); UI.applyControl(); };
     const tiltTxt = () => { $('o-tilt-v').textContent = Math.round((S.camPitch || 0.98) * 57.3) + '°'; };
     ti.value = S.camPitch || 0.98; tiltTxt(); ti.oninput = () => { S.camPitch = +ti.value; tiltTxt(); UI.saveSettings(); };
     const zm = $('o-zoom'); zm.value = S.zoom; $('o-zoom-v').textContent = Math.round(S.zoom * 100) + '%';

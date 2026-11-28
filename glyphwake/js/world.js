@@ -761,6 +761,26 @@
       pos.needsUpdate = true; col.needsUpdate = true; nrm.needsUpdate = true;
     };
     W.terrainRefresh(true, L.start.x, L.start.z);
+    // ---- far ground: a coarse 3.8 km ring from the world map's grid under and beyond the near terrain, so the land
+    // reaches the horizon (and what stands on it never floats over nothing). It sits a little low, so the near terrain wins.
+    { const FS = 3840, FSEG = 160, fg = new THREE.PlaneGeometry(FS, FS, FSEG, FSEG); fg.rotateX(-Math.PI / 2);
+      fg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(fg.attributes.position.count * 3), 3));
+      const fxz = Float32Array.from({ length: fg.attributes.position.count * 2 }, (_, k) => k % 2 ? fg.attributes.position.getZ(k >> 1) : fg.attributes.position.getX(k >> 1));
+      const far = new THREE.Mesh(fg, GW.mat({ id: ID.GROUND, vertexColors: true, color: 0xffffff }));
+      far.frustumCulled = false; far.layers.set(1); far.renderOrder = -7; scene.add(far); W.farTerrain = far;
+      const bb = [0, 0, 0, 0, 0, 0];
+      W.farRefresh = function (px, pz, force) {
+        const cx = Math.round(px / 192) * 192, cz = Math.round(pz / 192) * 192; if (!force && W._fc && W._fc[0] === cx && W._fc[1] === cz) return; W._fc = [cx, cz];
+        const D = W.mapData(), Nm = D.N, cell = D.cell, pos = fg.attributes.position, col = fg.attributes.color;
+        const smp = (A, x, z) => { const fi = GW.clamp((x + HALF) / cell - 0.5, 0, Nm - 1.001), fj = GW.clamp((z + HALF) / cell - 0.5, 0, Nm - 1.001), i = Math.floor(fi), j = Math.floor(fj), tx = fi - i, tz = fj - j, k = j * Nm + i;
+          return GW.lerp(GW.lerp(A[k], A[k + 1], tx), GW.lerp(A[k + Nm], A[k + Nm + 1], tx), tz); };
+        for (let i = 0; i < pos.count; i++) { const x = fxz[i * 2] + cx, z = fxz[i * 2 + 1] + cz, h = smp(D.H, x, z), r = Math.hypot(x - px, z - pz);
+          pos.setXYZ(i, x, h - (r < 360 ? 2.5 : 0.6), z);
+          const fi = GW.clamp(Math.floor((x + HALF) / cell), 0, Nm - 1), fj = GW.clamp(Math.floor((z + HALF) / cell), 0, Nm - 1), k = fj * Nm + fi; bb.fill(0); if (D.B[k]) bb[D.B[k] - 1] = D.BW[k];
+          const c = mapColour(bb, D.R[k], D.Pd[k], x, z, h); col.setXYZ(i, c[0] / 255 * 0.62, c[1] / 255 * 0.62, c[2] / 255 * 0.62); }
+        fg.computeVertexNormals(); pos.needsUpdate = true; col.needsUpdate = true;
+      };
+    }
 
     // ---- water ----
     W.waterMat = buildWater(scene);

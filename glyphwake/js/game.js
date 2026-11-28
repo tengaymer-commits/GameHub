@@ -60,8 +60,28 @@
     save();
   }
   G.quest = () => QUESTS[G.stage];
-  G.objective = function () { const q = QUESTS[G.stage]; return q && q.target ? q.target() : null; };
-  function refreshQuest() { const q = QUESTS[G.stage]; UI.quest(q.title, q.text(G.counters)); G.questShownT = G.t; }
+  // ---- the quest list: the main road and the side stories; one is tracked (its marker, arrow and HUD line) ----
+  const atType = t => { const it = GW.World.interact.find(i => i.type === t); return it ? { x: it.x, z: it.z } : null; };
+  G.questList = function () {
+    const Lw = GW.World.L, I = G.items || {}, O = G.opened || {}, out = [], q = QUESTS[G.stage];
+    if (q) out.push({ id: 'main', kind: 'main', title: q.title, text: q.text(G.counters), target: q.target ? q.target() : null, done: false });
+    const candles = [0, 1, 2, 3].filter(k => G.candleLit && G.candleLit(k)).length;
+    const side = [
+      ['chapel', 'The Pale Chapel', candles + ' of 4 altar candles lit; then the reliquary', O.chapelRelic, Lw.chapel],
+      ['keep', "The Steward's Strongbox", I.keepKey ? "you carry the iron key: the strongbox is in Greymoss Keep's hall" : 'a Hollow Captain in Greymoss Keep carries the key', O.keepBox, Lw.castle],
+      ['ledger', "The Steward's Ledger", 'upstairs in Greymoss Keep', I.ledger, atType('ledger') || Lw.castle],
+      ['abbey', 'The Frozen Prayer', "kneel at Rimeglass Abbey's ice altar, under the moon", O.abbeyRelic, Lw.abbey],
+      ['watch', 'The Ivy Watch', 'a spyglass waits on the roof', I.spyglass, atType('spyglass')],
+    ];
+    for (const [id, title, text, done, target] of side) out.push({ id, kind: 'side', title: title.toUpperCase(), text, target: target ? { x: target.x, z: target.z } : null, done: !!done });
+    for (const r in G.bounty) { const b = G.bounty[r]; if (b.need) out.push({ id: 'bounty:' + r, kind: 'side', title: 'BOUNTY · ' + GW.World.REGIONS[r].name.toUpperCase(), text: `Break ${b.need} camps (${b.done}/${b.need})`, target: null, done: false }); }
+    return out;
+  };
+  G.tracked = 'main';
+  G.trackedQuest = function () { const L = G.questList(); return L.find(q => q.id === G.tracked && !q.done) || L[0]; };
+  G.track = function (id) { G.tracked = id; refreshQuest(); save(); };
+  G.objective = function () { const q = G.trackedQuest(); return q && q.target ? q.target : null; };
+  function refreshQuest() { const q = G.trackedQuest(); if (q) UI.quest((q.kind === 'side' ? '◇ ' : '') + q.title, q.text); G.questShownT = G.t; }
   function advance() {
     const prev = QUESTS[G.stage];
     G.stage = Math.min(QUESTS.length - 1, G.stage + 1); G.counters = {};
@@ -765,7 +785,7 @@
         const d = loadData();
         if (d) {
           Object.assign(P, { level: d.level, xp: d.xp, flasks: d.flasks }); if (!(P.level >= 1)) P.level = 1;   // older saves stored the castle floor here
-          G.opened = d.opened || {}; G.mined = d.mined || {}; G.solved = d.solved || {}; G.pzKnown = d.pzKnown || {}; for (const it of GW.World.interact) if (it.type === 'vein' && it.crystals) it.crystals.visible = !GW.World.isMined(it.id); G.discovered = d.discovered || {}; G.cleared = d.cleared || {}; G.poiSeen = d.poiSeen || {}; G.waystones = d.waystones || {}; G.bounty = d.bounty || {}; G.waypoint = d.waypoint || null;
+          G.opened = d.opened || {}; G.mined = d.mined || {}; G.solved = d.solved || {}; G.pzKnown = d.pzKnown || {}; for (const it of GW.World.interact) if (it.type === 'vein' && it.crystals) it.crystals.visible = !GW.World.isMined(it.id); G.discovered = d.discovered || {}; G.cleared = d.cleared || {}; G.poiSeen = d.poiSeen || {}; G.waystones = d.waystones || {}; G.bounty = d.bounty || {}; G.waypoint = d.waypoint || null; G.tracked = d.tracked || 'main';
           P.extraHp = d.extraHp || 0; G.dayCount = d.dayCount || 0;
           if (d.extraFlasks) { P.extraFlasks = d.extraFlasks; P.maxFlasks = 3 + d.extraFlasks; } if (d.fog) fogUnpack(d.fog);
           P.weapon = d.weapon; P.inv = d.inv; if (P.inv.kindling === undefined) P.inv.kindling = 3;
@@ -853,7 +873,7 @@
     const i0 = Math.floor((P.pos.x - R + S / 2) / FC), i1 = Math.floor((P.pos.x + R + S / 2) / FC), j0 = Math.floor((P.pos.z - R + S / 2) / FC), j1 = Math.floor((P.pos.z + R + S / 2) / FC);
     for (let j = Math.max(0, j0); j <= Math.min(FN - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(FN - 1, i1); i++)
       if (Math.hypot((i + 0.5) * FC - S / 2 - P.pos.x, (j + 0.5) * FC - S / 2 - P.pos.z) < R) { if (!G.fog[j * FN + i]) G.fogVer = (G.fogVer || 0) + 1; G.fog[j * FN + i] = 1; }
-    for (const f of GW.World.fires) if (!f.rest.own && !G.discovered[f.rest.name] && Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 16) { G.discovered[f.rest.name] = true; UI.toast(`<span style="color:#ff9a40">▲</span> Found a fire: ${f.rest.name}`, 3); }
+    for (const f of GW.World.fires) if (!f.rest.own && !G.discovered[f.rest.name] && Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 16) { G.discovered[f.rest.name] = true; UI.discovery('a fire', f.rest.name, 'rest and travel from here'); }
     const r = GW.World.regionAt(P.pos.x, P.pos.z);
     if (r !== G.region) { const R0 = GW.World.REGIONS[r], lv = GW.World.regionLevels(r); if (G.region) UI.banner(R0.sub + '  ·  lv ' + lv[0] + '–' + lv[1], R0.name, 3.6, R0.col); G.region = r; }
   }
@@ -1460,7 +1480,7 @@
     if (b.done < b.need) return UI.dialog([{ who: npc.name, text: `${b.done} of ${b.need} camps broken. The rest are still out there. Your map marks them once you have seen them.` }]);
     const reward = 80 + b.tier * 50;
     return UI.dialog([{ who: npc.name, text: 'Good work. The roads breathe easier. Take this.' }], () => {
-      give('shards', reward); const P = G.player, armorLeft = GW.Knight.SLOTS.flatMap(sl => Object.keys(GW.Knight.GEAR[sl])).filter(k => !P.inv.armor[k] && !/^none/.test(k));
+      give('shards', reward); const P = G.player, armorLeft = GW.Knight.dropArmor(Math.min(3, GW.Forge.maxTier(P.level, 1)), P.inv.armor);
       if (armorLeft.length) give('armor', armorLeft[Math.floor(Math.random() * armorLeft.length)]); else give('rune', 'thirst');
       gainXP(150 + b.tier * 100); b.tier++; b.need = 0; b.done = 0; save();
     });
@@ -1470,7 +1490,7 @@
   const POI_ENEMY = { vale: ['wolf', 'hollow', 'wisp'], frost: ['frostwolf', 'rimeshade'], high: ['cragwolf', 'highguard'], ash: ['ashhound', 'cinderling', 'hollow'], salt: ['dunehollow', 'saltwraith'], mire: ['mirehollow', 'bogwisp'], dusk: ['duskwolf', 'wisp'] };
   G.discover = function (p) {
     if (p.type === 'unique' || p.type === 'moonwell') { UI.banner('a landmark · ' + (GW.World.REGIONS[p.region] || {}).name.toLowerCase(), p.name, 3.4, '#ffe08a'); gainXP(120 + p.lvl * 15); GWAudio.sfx('quest'); }
-    else { const xp = 6 + (p.lvl || 1) * 2; gainXP(xp); UI.float('discovered · ' + (p.pz ? 'a puzzle' : p.type), G.player.pos, { color: '#c8ccd8', size: 10, y: 2.8, life: 1.4 }); }
+    else { const xp = 6 + (p.lvl || 1) * 2; gainXP(xp); UI.discovery(p.pz ? 'a puzzle' : ({ camp: 'a camp', ruin: 'ruins', elite: 'an elite\'s lair', cave: 'a cave', vista: 'a vista', shrine: 'a shrine', waystone: 'a waystone', wanderer: 'a wanderer', tomb: 'a tomb', ambush: 'an ambush' }[p.type] || p.type), (GW.World.REGIONS[p.region] || {}).name || '', '+' + xp + ' xp'); }
     G._found = null;
   };
   // places you have found, per region (for the map and the journal)
@@ -1528,7 +1548,7 @@
     const metals = F.dropMetals(lvl, region, bonus), armor = GW.Knight.dropArmor(Math.min(3, mt), P.inv.armor);
     const runesBy = { 1: ['ember', 'frost', 'venom', 'swift'], 2: ['keen', 'ward', 'vigor'], 3: ['storm', 'thirst'] }, runes = [1, 2, 3].filter(t => t <= Math.max(1, mt)).flatMap(t => runesBy[t]);
     const out = [];
-    if (e.base === 'wolf') { out.push(['rune', runes.filter(r => runesBy[1].includes(r)), 0.08]); if (armor.includes('leather') || armor.includes('hood')) out.push(['armor', armor.filter(k => GW.Knight.GEAR.chest[k] || GW.Knight.GEAR.helm[k]).filter(k => ['leather', 'hood'].includes(k)), 0.03]); }
+    if (e.base === 'wolf') { out.push(['ore', ['hide'], 0.4], ['rune', runes.filter(r => runesBy[1].includes(r)), 0.08]); if (armor.includes('leather') || armor.includes('hood')) out.push(['armor', armor.filter(k => GW.Knight.GEAR.chest[k] || GW.Knight.GEAR.helm[k]).filter(k => ['leather', 'hood'].includes(k)), 0.03]); }
     else if (e.base === 'hollow') { out.push(['rune', runes, 0.12], ['ingot', metals, 0.16]); if (armor.length) out.push(['armor', armor, 0.06]); }
     else if (e.base === 'wisp') { const sh = region === 'dusk' ? ['dusk'] : []; out.push(['rune', runes, 0.16]); if (sh.length && lvl >= 5) out.push(['ore', sh, 0.12]); }
     if (e.elite && !e.T.boss) { out.push(['ingot', metals.filter(k => F.TIER[k] >= mt - 1), 0.5]); if (armor.length) out.push(['armor', armor, 0.25]); }
@@ -1559,7 +1579,7 @@
   function save() {
     if (G.state === 'title') return;
     const P = G.player;
-    const d = { v: 1, tod: G.tod, gear: P.gear, level: P.level, xp: P.xp, flasks: P.flasks, weapon: P.weapon, inv: P.inv, stage: G.stage, counters: G.counters, respawn: G.respawn, bossDead: !!G.bossDead, castleLooted: !!G.castleLooted, items: G.items || {}, opened: G.opened, mined: G.mined, solved: G.solved, pzKnown: G.pzKnown || {}, widowDead: !!G.widowDead, bossesDead: G.bossesDead, cleared: G.cleared, poiSeen: G.poiSeen, waystones: G.waystones, bounty: G.bounty, waypoint: G.waypoint || null, extraFlasks: G.player.extraFlasks || 0, extraHp: G.player.extraHp || 0, dayCount: G.dayCount || 0, discovered: G.discovered, fog: fogPack(),
+    const d = { v: 1, tod: G.tod, gear: P.gear, level: P.level, xp: P.xp, flasks: P.flasks, weapon: P.weapon, inv: P.inv, stage: G.stage, counters: G.counters, respawn: G.respawn, bossDead: !!G.bossDead, castleLooted: !!G.castleLooted, items: G.items || {}, opened: G.opened, mined: G.mined, solved: G.solved, pzKnown: G.pzKnown || {}, widowDead: !!G.widowDead, bossesDead: G.bossesDead, cleared: G.cleared, poiSeen: G.poiSeen, waystones: G.waystones, bounty: G.bounty, waypoint: G.waypoint || null, tracked: G.tracked || 'main', extraFlasks: G.player.extraFlasks || 0, extraHp: G.player.extraHp || 0, dayCount: G.dayCount || 0, discovered: G.discovered, fog: fogPack(),
       fires: G.ownFires.map(f => ({ x: f.x, z: f.z, left: f.left })) };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { /* storage blocked */ }
   }
@@ -1764,9 +1784,11 @@
       return;
     }
     const portrait = G.R.aspect < 0.8;
-    let D = (portrait ? 16.5 : 16) * (UI.settings.zoom || 1.3);
+    const TP = UI.settings.control === 'third' && !G.dungeon;   // third person: low and close behind the hero (dungeons stay top-down)
+    let D = (portrait ? 16.5 : 16) * (TP ? GW.clamp((UI.settings.zoom || 1.3) * 0.45, 0.35, 0.9) : (UI.settings.zoom || 1.3));
     if (G.bossActive) D *= 1.2;
     GW.LU.uFogStart.value = D * lensK + (D * 2.5 + 10) * VD;
+    if (!G.dungeon) { GW.LU.uFog.value = 0.012 / Math.max(1, VD * 1.4); if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
     if (G._vd !== VD) { G._vd = VD; GW.World.setViewDistance(VD); }
     // close up the glyphs grow so the letters read; far out they shrink into a dense texture
     const gz = GW.clamp(Math.pow(16 / D, 1.4), 1, 3.2);
@@ -1799,10 +1821,10 @@
     // follow mode: swing gently behind the hero while he runs forward-ish (strafing/backpedal don't spin it)
     if (S.follow && P._mv && G.state === 'play' && !UI.orbiting) {
       const h = P.yaw, camFwd = (S.camYaw || 0) + Math.PI;
-      const a = GW.angDiff(camFwd, h), w = Math.pow(Math.max(0, Math.cos(a)), 1.5);
-      S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * 1.7);
+      const a = GW.angDiff(camFwd, h), w = TP ? 1 : Math.pow(Math.max(0, Math.cos(a)), 1.5);
+      S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
-    const pitch = S.camPitch || 0.98, yaw = S.camYaw || 0;
+    const pitch = TP ? GW.clamp((S.camPitch || 0.98) * 0.4, 0.2, 0.55) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
     const po = portrait ? 2.6 : 0;
@@ -1814,7 +1836,7 @@
     C.position.set(camLook.x + sy * Math.cos(pitch) * Dc, camLook.y + Math.sin(pitch) * Dc, camLook.z + cy * Math.cos(pitch) * Dc);
     const s = G.shakeAmt * G.shakeAmt * 0.6;
     C.position.x += (Math.random() - 0.5) * s; C.position.y += (Math.random() - 0.5) * s; C.position.z += (Math.random() - 0.5) * s;
-    C.lookAt(camLook.x, camLook.y + 0.8, camLook.z);
+    C.lookAt(camLook.x - (TP ? Math.sin(yaw) * 4 : 0), camLook.y + (TP ? 1.9 : 0.8), camLook.z - (TP ? Math.cos(yaw) * 4 : 0));
     // pixel-snap: translate the camera so the world anchor lands on a whole render pixel; the glyph grid
     // then moves in whole pixels with the world and still objects keep identical glyphs while you walk
     {
@@ -2171,7 +2193,17 @@
     });
   }
   const _o = {};
+  function waypointArrow() {
+    const P = G.player, w = G.waypoint;
+    if (!w || UI.inDialog() || G.dungeon) { UI.wpArrow(false); return; }
+    const d = Math.hypot(w.x - P.pos.x, w.z - P.pos.z); if (d < 8) { UI.wpArrow(false); return; }
+    const ps = UI.project(G.camera, P.pos, {}), os = UI.project(G.camera, new V3(w.x, P.pos.y, w.z), _o);
+    let dx = os.x - ps.x, dy = os.y - ps.y; if (os.z > 1) { dx = -dx; dy = -dy; }
+    const ang = Math.atan2(dx, -dy), r = Math.min(window.innerWidth, window.innerHeight) * 0.26;
+    UI.wpArrow(true, ps.x + Math.sin(ang) * r, ps.y - 30 - Math.cos(ang) * r, ang, d);
+  }
   function objectiveArrow() {
+    waypointArrow();
     const P = G.player, d0 = G.dungeon;
     // underground the world's objective means nothing: once the hoard is taken, the arrow points the way out
     const obj = d0 ? (d0.lv && d0.floor >= d0.floors - 1 && G.opened[d0.id + ':chest'] ? { x: d0.lv.start[0], z: d0.lv.start[1] } : null) : G.objective();

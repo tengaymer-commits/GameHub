@@ -13,14 +13,14 @@
 (function () {
   'use strict';
   const GW = window.GW, ID = GW.ID;
-  const N = 300, X0 = 20000;                     // 300 x 300 cells of 1 m
+  const N = 380, X0 = 20000;                     // 380 x 380 cells of 1 m
   const D = GW.Dungeon = { X0, cur: null, N };
   const STYLE = {
-    cave: { wall: { id: ID.ROCK, tex: 6, color: 0x3a3632, fill: 0.12 }, floor: { id: ID.ROCK, tex: 6, color: 0x948c80, fill: 0.04 }, trim: { id: ID.ROCK, tex: 6, color: 0x7a766e }, torch: 1.0,
+    cave: { wall: { id: ID.ROCK, tex: 6, color: 0x4a4540, fill: 0.12 }, floor: { id: ID.ROCK, tex: 6, color: 0x5c564e, fill: 0.04 }, trim: { id: ID.ROCK, tex: 6, color: 0x7a766e }, torch: 1.0,
       layouts: ['cavern', 'mine', 'flooded'] },
-    castle: { wall: { id: ID.MASONRY, tex: 8, color: 0x44464c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x9a9ca4, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 8, color: 0x9a9ca0 }, torch: 1.5,
+    castle: { wall: { id: ID.MASONRY, tex: 8, color: 0x505258, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x606268, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 8, color: 0x9a9ca0 }, torch: 1.5,
       layouts: ['pillared', 'chapel', 'pillared'] },
-    tomb: { wall: { id: ID.MASONRY, tex: 1, color: 0x30323c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x8e909e, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 1, color: 0x80828e }, torch: 1.0,
+    tomb: { wall: { id: ID.MASONRY, tex: 1, color: 0x3e404c, fill: 0.12 }, floor: { id: ID.MASONRY, tex: 8, color: 0x585a66, fill: 0.05 }, trim: { id: ID.MASONRY, tex: 1, color: 0x80828e }, torch: 1.0,
       layouts: ['crypt', 'chapel', 'descent', 'flooded', 'pillared'] },
   };
   D.LAYOUTS = { crypt: 'CRYPT HALLS', flooded: 'THE FLOODED CISTERN', pillared: 'THE PILLARED HALLS', cavern: 'THE WARREN', descent: 'THE DESCENT', mine: 'THE OLD MINE', chapel: 'THE SUNKEN CHAPEL' };
@@ -52,8 +52,8 @@
     let cx = 26, cz = N / 2, h = 0, dir = 0;
     for (let k = 0; k < nMain; k++) {
       const last = k === nMain - 1, big = last || rnd() < 0.35;
-      let w = V === 'caverns' ? R(18, big ? 32 : 25) : R(big ? 24 : 17, big ? 32 : 24), d = V === 'caverns' ? w * R(0.7, 1.05) : R(15, big ? 26 : 21);
-      if (k === 0) { w = V === 'caverns' ? 18 : 17; d = 15; }
+      let w = V === 'caverns' ? R(24, big ? 40 : 32) : R(big ? 30 : 22, big ? 40 : 30), d = V === 'caverns' ? w * R(0.72, 1.05) : R(19, big ? 32 : 26);
+      if (k === 0) { w = V === 'caverns' ? 22 : 21; d = 18; }
       if (k > 0) { const prev = rooms[rooms.length - 1]; let best = null;
         for (let t = 0; t < 50; t++) { const dd = GW.clamp(dir + R(-1.4, 1.4), -1.5, 1.5), step = (Math.max(prev.w, prev.d) + Math.max(w, d)) / 2 + R(11, 20), nx = prev.x + Math.cos(dd) * step, nzz = prev.z + Math.sin(dd) * step;
           if (nx < w / 2 + 10 || nzz < d / 2 + 10 || nx > N - w / 2 - 10 || nzz > N - d / 2 - 10) continue;
@@ -70,10 +70,10 @@
       if (x < w / 2 + 8 || z < d / 2 + 8 || x > N - w / 2 - 8 || z > N - d / 2 - 8) continue;
       if (rooms.some(r => Math.abs(r.x - x) < (r.w + w) / 2 + 4 && Math.abs(r.z - z) < (r.d + d) / 2 + 4)) continue;
       const r = { x, z, w, d, h: host.h + R(-0.6, 0.6), type, host, i: rooms.length }; rooms.push(r); return r; } return null; };
-    const leverRoom = sideRoom(main[Ri(1, gateAt - 1)], R(12, 17), R(11, 15), 'side');
+    const leverRoom = sideRoom(main[Ri(1, gateAt - 1)], R(15, 21), R(14, 19), 'side');
     if (leverRoom) leverRoom.lever = true;
-    const vault = sideRoom(main[Ri(1, main.length - 2)], R(9, 12), R(8, 11), 'vault');
-    for (let k = 0; k < Ri(1, 2); k++) sideRoom(main[Ri(1, main.length - 2)], R(12, 18), R(11, 16), 'side');
+    const vault = sideRoom(main[Ri(1, main.length - 2)], R(11, 14), R(10, 13), 'vault');
+    for (let k = 0; k < Ri(1, 2); k++) sideRoom(main[Ri(1, main.length - 2)], R(15, 22), R(14, 20), 'side');
     // a quiet chamber: nothing lives here (a breathing space, a set piece)
     const qc = main.filter(r => r.type === 'main' && r.i !== gateAt && r.i !== gateAt - 1); if (qc.length > 1) qc[Ri(0, qc.length - 1)].quiet = true;
     // ---- carve the chambers
@@ -101,7 +101,7 @@
           disc(x, z, Math.max(1.7, w / 2), hh); guard(x, z, 1.8); pts.push({ x, z, h: hh, w }); } }
       const L = { a, b, pts, tag }; links.push(L); return L;
     };
-    const W0 = V === 'caverns' ? [4, 9, 1] : V === 'halls' ? [5, 8, 0.2] : [4, 5.5, 0.08];
+    const W0 = V === 'caverns' ? [8, 14, 1] : V === 'halls' ? [8, 12, 0.2] : [6, 8, 0.08];
     const join = (a, b, tag) => V === 'halls' ? tube([a, { x: b.x, z: a.z, h: (a.h + b.h) / 2 }, b], W0[0], W0[1], W0[2], tag, a, b) : tube([a, b], W0[0], W0[1], W0[2], tag, a, b);
     for (let k = 1; k < main.length; k++) join(main[k - 1], main[k], 'main');
     for (const r of rooms) if (r.host) join(r.host, r, r.type);
@@ -111,7 +111,7 @@
       let zmin = N, zmax = 0; for (const r of rooms) { zmin = Math.min(zmin, r.z - r.d / 2); zmax = Math.max(zmax, r.z + r.d / 2); }
       const lz = zmax + 14 < N - 10 ? zmax + 14 : zmin - 14 > 10 ? zmin - 14 : null;
       if (lz !== null) { const lh = (reward.h + entry.h) / 2;
-        lane = tube([reward, { x: reward.x, z: lz, h: reward.h }, { x: entry.x, z: lz, h: lh }, entry], 4, 5.5, V === 'caverns' ? 0.6 : 0.15, 'short', reward, entry); }
+        lane = tube([reward, { x: reward.x, z: lz, h: reward.h }, { x: entry.x, z: lz, h: lh }, entry], 6, 8, V === 'caverns' ? 0.6 : 0.15, 'short', reward, entry); }
     }
     // ---- erosion: no edge stays straight
     const edges = () => { const eF = [], eW = []; for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { let n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) n += F[I(x + dx, z + dz)]; if (F[I(x, z)] && n < 4) eF.push([x, z]); else if (!F[I(x, z)] && n > 0) eW.push([x, z]); } return [eF, eW]; };
@@ -266,14 +266,23 @@
     const nearLo = (x, z, r) => { let lo = 99, any = false; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (isF(x + dx, z + dz)) { any = true; lo = Math.min(lo, H[I(x + dx, z + dz)]); } return any ? lo : null; };
     const wallMat = GW.mat(Object.assign({ side: THREE.DoubleSide }, st.wall));
     if (V !== 'abyss') {
+      // distance (in cells) from every solid cell to the floor, and the floor height it leans on: the walls are a thick mass
+      // of uneven stone out to RIM cells, not a thin line round a black void
+      const RIM = 9, DIST = new Uint8Array(N * N).fill(255), LO = new Float32Array(N * N), q = [];
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (F[I(x, z)]) { DIST[I(x, z)] = 0; LO[I(x, z)] = H[I(x, z)]; q.push(I(x, z)); }
+      for (let qi = 0; qi < q.length; qi++) { const k = q[qi], x = k % N, z = (k / N) | 0, d = DIST[k]; if (d >= RIM) continue;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const a2 = x + dx, b2 = z + dz; if (a2 < 0 || b2 < 0 || a2 >= N || b2 >= N) continue; const k2 = I(a2, b2); if (DIST[k2] <= d + 1) continue; DIST[k2] = d + 1; LO[k2] = Math.min(LO[k], d === 0 ? H[k] : LO[k]); q.push(k2); } }
+      // camera side: how far south of the floor a cell lies (walls there stay low so they never hide the hero)
+      const southOf = (x, z) => { for (let d = 1; d <= 7; d++) for (const dx of [-1, 0, 1]) if (isF(x + dx, z - d)) return d; return 0; };
       const blocks = [];
-      for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { if (F[I(x, z)]) continue; const lo1 = nearLo(x, z, 1), lo2 = lo1 === null ? nearLo(x, z, 2) : lo1; if (lo2 === null) continue;
-        const ring = lo1 === null ? 2 : 1, wx = ox + x + 0.5, wz = oz + z + 0.5;
-        // camera-side walls (floor just north of them) are cut down low, Diablo-style, so they never hide the hero
-        const cut = !isF(x, z + 1) && (isF(x, z - 1) || isF(x - 1, z - 1) || isF(x + 1, z - 1) || (ring === 2 && (isF(x, z - 2) || isF(x - 1, z - 2) || isF(x + 1, z - 2))));
-        if (V === 'halls') { const broken = ring === 1 && rnd() < 0.14, hh = cut ? 0.5 + rnd() * 0.9 : broken ? 0.8 + rnd() * 1.6 : 3.6 + rnd() * 2.0 + (ring === 2 ? 1 : 0);
-          blocks.push({ x: wx + (rnd() - 0.5) * 0.45, y: lo2 - 1.5 + (hh + 1.5) / 2, z: wz + (rnd() - 0.5) * 0.45, sx: 1.05 + rnd() * 0.35, sy: hh + 1.5, sz: 1.05 + rnd() * 0.35, ry: (rnd() - 0.5) * 0.3, c: 0.6 + rnd() * 0.5 }); }
-        else if (ring === 1 || rnd() < 0.5) { const s = 1.1 + rnd() * 1.1, sy = cut ? s * (0.5 + rnd() * 0.4) : s * (1.4 + rnd() * 1.6); blocks.push({ x: wx + (rnd() - 0.5) * 0.6, y: cut ? lo2 - 0.2 : lo2 + s * (0.6 + rnd()), z: wz + (rnd() - 0.5) * 0.6, sx: s, sy, sz: s, rx: rnd() * 3, ry: rnd() * 3, rz: rnd() * 3, c: 0.7 + rnd() * 0.45 }); }
+      for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const k = I(x, z), ring = DIST[k]; if (ring === 0 || ring > RIM) continue;
+        if (ring >= 3 && (x + z) % 2) continue;   // the outer mass in bigger, sparser stones
+        const lo2 = LO[k], wx = ox + x + 0.5, wz = oz + z + 0.5, so = isF(x, z + 1) ? 0 : southOf(x, z), cut = so > 0 && so <= Math.max(2, ring + 1);
+        const nzv = (Math.sin(x * 0.37 + z * 0.21) + Math.sin(x * 0.13 - z * 0.29)) * 0.5;
+        if (V === 'halls') { const broken = ring === 1 && rnd() < 0.14, big = ring >= 3 ? 1.6 + rnd() * 0.6 : 1;
+          const hh = cut ? 0.4 + rnd() * 0.8 + Math.min(ring, 4) * 0.12 : broken ? 0.8 + rnd() * 1.6 : ring <= 2 ? 3.6 + rnd() * 2.0 + (ring === 2 ? 1 : 0) : 3.2 + nzv * 1.6 + rnd() * 2.2;
+          blocks.push({ x: wx + (rnd() - 0.5) * 0.45, y: lo2 - 1.5 + (hh + 1.5) / 2, z: wz + (rnd() - 0.5) * 0.45, sx: (1.05 + rnd() * 0.35) * big, sy: hh + 1.5, sz: (1.05 + rnd() * 0.35) * big, ry: (rnd() - 0.5) * 0.3, c: ring <= 2 ? 0.6 + rnd() * 0.5 : 0.5 + rnd() * 0.45 }); }
+        else { const s = (ring >= 3 ? 1.7 : 1.1) + rnd() * 1.1, sy = cut ? s * (0.45 + rnd() * 0.35) : s * (1.3 + rnd() * 1.6 + nzv * 0.4); blocks.push({ x: wx + (rnd() - 0.5) * 0.6, y: cut ? lo2 - 0.2 : lo2 + s * (0.5 + rnd()), z: wz + (rnd() - 0.5) * 0.6, sx: s, sy, sz: s, rx: rnd() * 3, ry: rnd() * 3, rz: rnd() * 3, c: ring <= 2 ? 0.7 + rnd() * 0.45 : 0.55 + rnd() * 0.4 }); }
         if (ring === 1) lv.cols.push(W.addCollider(wx, wz, 0.75, 'dwall'));
       }
       const geo = V === 'halls' ? unitBox : (() => { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, r2 = GW.rand(seed); for (let i = 0; i < p.count; i++) { const k = 0.78 + r2() * 0.4; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; })();

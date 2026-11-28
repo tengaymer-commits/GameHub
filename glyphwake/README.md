@@ -124,6 +124,29 @@ python tools/blender/build_armor.py glyphwake/assets/models/armor.glb
 - **Mithril** (23 damage, +10% speed, +4% crit) is a Highland and Frostmere deep-ore. Its veins and drops only appear at level 5 and above.
 - **New metals with built-in traits:** **Emberite** (hits burn), **Rimesteel** (hits chill), **Saltglass** (+12% crit, +4% speed), **Bog-iron** (hits poison).
 
+## Quests (Book → Quests)
+The main road and the side stories (the Pale Chapel, the Steward's strongbox and ledger, the Frozen Prayer, the Ivy Watch, and any bounties you've taken) are listed with their distance from you. **Track** one to give it the gold ◆ marker, the on-screen arrow and the line under the minimap. Your own map mark (✚, click the world map) gets a cyan arrow of its own.
+
+## Armor crafting (at any anvil)
+The forge's **Craft armour** row makes armor from ingots, wolf hides (thornwolves drop them) and shards.
+
+| Piece | Recipe |
+|---|---|
+| hood | 3 hides |
+| leather jerkin | 5 hides |
+| wolfpelt mantle | 6 hides · crafted only |
+| mail coif | 3 iron |
+| hauberk | 4 iron + 1 steel |
+| sallet | 2 steel |
+| wyrmscale | 4 hides + 2 bog-iron |
+| nightweave | 2 duskglass + 3 hides |
+| emberlined cloak | 2 emberite + 3 hides |
+| electrum circlet | 2 electrum · crafted only |
+| mithril mail | 3 mithril · crafted only |
+| blacksteel harness | 4 blacksteel + 2 steel · crafted only |
+
+Each recipe also costs shards. Crafted-only pieces never drop.
+
 ## Loot tiers and drop rules
 Every find has a tier. What can drop depends on **what** the foe is, **how strong** it is, and **where** it lives.
 

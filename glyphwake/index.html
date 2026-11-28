@@ -81,6 +81,8 @@
     <button id="f-up" class="btn">Upgrade</button>
     <div class="f-sec">Smelt ore into ingots</div>
     <div id="f-smelt" class="f-row"></div>
+    <div class="f-sec">Craft armour</div>
+    <div id="f-armor" class="f-row"></div>
   </div>
   <div class="f-foot">drag: turn · wheel / pinch: zoom · tap a slot to remove a rune</div>
   <div id="f-tip" class="hidden"></div>
@@ -131,7 +133,7 @@
   <label>Dark earth patches <input type="range" id="o-groundO" min="0" max="1" step="0.05" /><span id="o-groundO-v"></span></label>
   <div class="s-sec">Controls</div>
   <label>Control style
-    <select id="o-control"><option value="free">Free aim: camera stays</option><option value="follow">Follow camera</option></select>
+    <select id="o-control"><option value="free">Free aim: camera stays</option><option value="follow">Follow camera</option><option value="third">Third person (behind the shoulder)</option></select>
   </label>
   <div class="s-note" id="o-control-note"></div>
   <div class="s-sec">Camera</div>
@@ -190,6 +192,7 @@
   <label>Render distance
     <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option><option value="3">Extreme (very strong PC)</option></select>
   </label>
+  <label>Discovery notices <select id="o-disc"><option value="0">Off</option><option value="1">Small</option><option value="1.3">Normal</option><option value="1.7">Large</option><option value="2.2">Huge</option></select></label>
   <label>Show FPS <input type="checkbox" id="o-fps" /></label>
   <label>Weather (rain, snow, ash) <input type="checkbox" id="o-weather" /></label>
   <label>Volume <input type="range" id="o-vol" min="0" max="1" step="0.05" /></label>
@@ -203,7 +206,7 @@
 <canvas id="compass" width="720" height="44"></canvas>
 <div id="shop" class="panel hidden"><h2 id="shop-who">TRADER</h2><div class="s-note">Your shards: <b id="shop-shards" style="color:#9fd8ff"></b> ◈</div><div id="shop-list"></div><button class="btn ghost" id="shop-close">Leave</button></div>
 <div id="inv" class="panel hidden"><h2>INVENTORY</h2><div id="inv-body"></div><button class="btn" id="inv-close">Close (I)</button></div>
-<div id="book" class="panel hidden"><h2>BOOK OF GLYPHS</h2><div id="book-tabs"><button class="bt on" data-tab="load">Loadout</button><button class="bt" data-tab="skills">Skills <span id="bt-pts"></span></button><button class="bt" data-tab="journal">Journal</button></div><div id="book-arms"></div><div id="book-slots"></div><div id="book-body"></div><button class="btn" id="book-close">Close (B)</button></div>
+<div id="book" class="panel hidden"><h2>BOOK OF GLYPHS</h2><div id="book-tabs"><button class="bt on" data-tab="load">Loadout</button><button class="bt" data-tab="skills">Skills <span id="bt-pts"></span></button><button class="bt" data-tab="quests">Quests</button><button class="bt" data-tab="journal">Journal</button></div><div id="book-arms"></div><div id="book-slots"></div><div id="book-body"></div><button class="btn" id="book-close">Close (B)</button></div>
 <div id="travel" class="panel hidden"><h2>TRAVEL</h2><div class="s-note">Fires you have found. The road remembers.</div><div id="travel-list"></div><button class="btn ghost" id="travel-stay">Stay here</button></div>
 <div id="worldmap" class="hidden"><canvas id="wm"></canvas><button id="wm-style" class="btn ghost">◈ Touring map</button><div class="wm-foot">M / Esc close · wheel or + − zoom · drag to pan · click to set your mark · Space: back to you · V: map style</div></div>
 

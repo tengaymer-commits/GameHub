@@ -58,6 +58,7 @@
     bog: { name: 'Bog-iron', g: '◆', color: 0x9aaa5a },
     dusk: { name: 'Duskglass shard', g: '◇', color: 0x8a6aff },
     star: { name: 'Starfall fragment', g: '✦', color: 0x9ae8ff },
+    hide: { name: 'Wolf hide', g: '≈', color: 0x9a7a5a, mat: true },
   };
   // what each region's veins hold (weights) — every region is "the place you go for" something
   const VEINS = {
@@ -315,6 +316,18 @@
         tip(b, M.name + ' ingot' + (F.CRAFT_ONLY[r.out] ? ' (alloy)' : '') + ' · tier ' + F.TIER[r.out] + '\n' + M.desc + '\nneeds ' + F.needText(r));
         sm.appendChild(b);
       } }
+    // armour: crafted at the anvil from ingots, hides and shards
+    const ar2 = document.getElementById('f-armor'); if (ar2) { ar2.innerHTML = '';
+      const K = GW.Knight, hex = c => '#' + c.toString(16).padStart(6, '0'), have = k => k === 'shards' ? (P.inv.shards || 0) : k === 'hide' ? ((P.inv.ores || {}).hide || 0) : ((P.inv.ingots || {})[k] || 0);
+      for (const k in K.RECIPES) { const sl = K.SLOTS.find(q => K.GEAR[q][k]), it = K.GEAR[sl][k], rc = K.RECIPES[k], owned = !!P.inv.armor[k], ok = !owned && Object.entries(rc).every(([m, n]) => have(m) >= n);
+        const need = Object.entries(rc).map(([m, n]) => { const g = m === 'shards' ? '◈' : m === 'hide' ? '≈' : METALS[m].glyph, c = m === 'shards' ? 0x9fd8ff : m === 'hide' ? 0x9a7a5a : METALS[m].color; return `<span style="color:${hex(c)}">${g}</span>${have(m)}/${n}`; }).join(' ');
+        const b = document.createElement('button'); b.className = 'chip smelt' + (ok ? '' : ' off') + (owned ? ' sel' : '');
+        b.innerHTML = owned ? `<span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name} ✓` : `${need} → <span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name}`;
+        b.onclick = () => { if (owned) return; if (!ok) { G.ui.toast('Not enough for the ' + it.name, 1.6); return; }
+          for (const [m, n] of Object.entries(rc)) { if (m === 'shards') P.inv.shards -= n; else if (m === 'hide') P.inv.ores.hide -= n; else P.inv.ingots[m] -= n; }
+          P.inv.armor[k] = 1; GWAudio.sfx('anvil'); G.ui.toast(`<span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name} crafted · wear it from the Gear screen (C)`, 2.6); G.save(); F.render(); };
+        tip(b, it.name + ' · ' + sl + ' · tier ' + it.tier + (it.crafted ? ' (crafted only)' : '') + '\narmour ' + it.armor + (it.hp ? ', +' + it.hp + ' health' : '') + '\n' + it.desc);
+        ar2.appendChild(b); } }
   };
   function tip(el, text) {
     const t = document.getElementById('f-tip');
