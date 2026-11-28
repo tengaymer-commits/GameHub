@@ -1432,6 +1432,33 @@
     G.dungeon = null;
     if (!silent) { const P = G.player; P.place(d.back.x, d.back.z); G.snapCam = true; GW.World._streamBudget = 99; GW.World.dataWindow(d.back.x, d.back.z, true); GW.World.terrainRefresh(true, d.back.x, d.back.z); }
   }
+  // ---- the guide: a little drift of glyphs (like Tsushima's golden bird) that flies ahead toward an unfound place nearby ----
+  const GUIDE_G = ['✦', '˚', '·', '*', '·'], GUIDE_COL = ['#ffe9a8', '#ffd56a', '#ffc860', '#fff0c0', '#e8b850'];
+  G.guide = null;
+  G.guideTick = function (dt) {
+    const P = G.player, S = UI.settings; if (S.guide === false || G.dungeon || G.state !== 'play') { G.guide = null; return; }
+    const fight = G.enemies.some(e => e.alive && e.aggro && e.distTo(P.pos) < 25);
+    let g = G.guide;
+    if (g && (G.poiSeen[g.p.id] || Math.hypot(g.p.x - P.pos.x, g.p.z - P.pos.z) > 320)) { g = G.guide = null; }
+    if (!g && !fight && (G._guideCd = (G._guideCd || 0) - dt) <= 0) {
+      G._guideCd = 3; let best = null, bd = 230;
+      for (const p of GW.World.poisNear(P.pos.x, P.pos.z, 230)) { if (p.type === 'ambush' || G.poiSeen[p.id]) continue; const d = Math.hypot(p.x - P.pos.x, p.z - P.pos.z); if (d > 40 && d < bd) { bd = d; best = p; } }
+      if (best) g = G.guide = { p: best, x: P.pos.x, z: P.pos.z, y: P.pos.y + 2.4, trail: [], t: 0 };
+    }
+    if (!g) return;
+    g.t += dt;
+    // fly ahead of the hero toward the find, but never too far: it waits, circling, until you follow
+    const dxp = g.p.x - P.pos.x, dzp = g.p.z - P.pos.z, dp = Math.hypot(dxp, dzp) || 1, lead = Math.min(16, dp);
+    const tx = P.pos.x + dxp / dp * lead + Math.sin(g.t * 1.7) * 1.6, tz = P.pos.z + dzp / dp * lead + Math.cos(g.t * 1.3) * 1.6;
+    const k = Math.min(1, dt * (fight ? 1 : 2.2)); g.x += (tx - g.x) * k; g.z += (tz - g.z) * k;
+    g.y += (GW.World.groundY(g.x, g.z) + 2.2 + Math.sin(g.t * 3.1) * 0.5 - g.y) * Math.min(1, dt * 3);
+    g.trail.unshift([g.x, g.y, g.z]); if (g.trail.length > 26) g.trail.length = 26;
+    const fade = fight ? 0.35 : 1;
+    for (let i = 0; i < g.trail.length; i += 5) { const q = g.trail[i], j = i / 5;
+      G.hitGlyphs.push({ x: q[0], y: q[1] - j * 0.05, z: q[2], still: true, t: 0, life: 0.05, ch: GUIDE_G[j % GUIDE_G.length], col: GUIDE_COL[j % GUIDE_COL.length], size: Math.round((16 - j * 2) * fade) }); }
+    if (Math.random() < dt * 6) G.parts.spark.emit(g.x, g.y, g.z, (Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.4, 0.5, 0.9, 0xffd060, 0);
+    if (dp < 14) { G.glyphRing(g.p.x, GW.World.groundY(g.p.x, g.p.z) + 1, g.p.z, 0.5, 14, '✦˚·', '#ffe08a', 4, 0.8, 16); G.guide = null; G._guideCd = 20; }
+  };
   G.dungeonTick = function (dt) {
     const d = G.dungeon; if (!d || !d.lv) return; const lv = d.lv, P = G.player;
     GW.Dungeon.update(lv, dt); GW.Dungeon.reveal(lv, P.pos.x, P.pos.z, 16);
@@ -1819,6 +1846,7 @@
     G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false ? 0 : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
+      G.R.asciiMat.uniforms.uActorDots.value = v('actorDots', 1);
       GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = 0;   // with a real lens the ASCII reads well to the horizon; the painterly band stays off
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
@@ -2030,7 +2058,7 @@
         // tutorial hints + boss trigger + zones
         world(sdt);
         // respawn timers
-        updateSpawns(sdt); G.updateOwnFires(sdt); towerDoor(); G.updateHorse(sdt); tickPlayerDots(sdt); G.questTick(); G.dungeonTick(sdt); G.pzUpdate(); G.landmarkFx(sdt);
+        updateSpawns(sdt); G.updateOwnFires(sdt); towerDoor(); G.updateHorse(sdt); tickPlayerDots(sdt); G.questTick(); G.dungeonTick(sdt); G.guideTick(sdt); G.pzUpdate(); G.landmarkFx(sdt);
         if (frame % 15 === 0) explore();
         if (frame % 20 === 7) poiTick();
         if (G.t % 10 < sdt) G.enemies = G.enemies.filter(e => e.alive || !e.temp || G.t - (e.diedAt || 0) < 8 || (G.scene.remove(e.model), G.scene.remove(e.shadow), false));

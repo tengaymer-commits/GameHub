@@ -482,7 +482,7 @@
   UI.initMinimap = function () { /* the world map is drawn the first time it is opened */ };
   UI.drawMinimap = function (G) {
     const c = $('minimap'), g = c.getContext('2d'), P = G.player;
-    const span = 80; // world units shown
+    const span = UI.settings.mmSpan || 80; // world units shown (a setting)
     g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
     if (G.dungeon) { if (G.dungeon.lv && G.dungeon.lv.seen) { UI.drawDMap(g, G, P.pos.x, P.pos.z, 110, 128); if (dmap.open) { const C = dmap.c, S = Math.min(window.innerWidth, window.innerHeight) * 0.86; if (C.width !== Math.round(S)) { C.width = C.height = Math.round(S); } const lv = G.dungeon.lv, half = lv.N / 2; UI.drawDMap(C.getContext('2d'), G, lv.ox + half, lv.oz + half, lv.N, C.width, true); } }
       else { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); } return; }
@@ -559,6 +559,9 @@
     const see = $('o-see'); see.value = String(S.seeMode !== undefined ? S.seeMode : 2); see.onchange = () => { S.seeMode = +see.value; UI.saveSettings(); };
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
     const mmr = $('o-mmrot'); if (mmr) { mmr.value = S.mmRotate ? '1' : '0'; mmr.onchange = () => { S.mmRotate = mmr.value === '1'; UI.saveSettings(); }; }
+    { const e3 = $('o-guide'); if (e3) { e3.checked = S.guide !== false; e3.onchange = () => { S.guide = e3.checked; UI.saveSettings(); }; } }
+    { const e1 = $('o-adots'); if (e1) { e1.value = String(S.actorDots !== undefined ? S.actorDots : 1); e1.onchange = () => { S.actorDots = +e1.value; UI.saveSettings(); }; } }
+    { const e2 = $('o-mmspan'); if (e2) { e2.value = String(S.mmSpan || 80); e2.onchange = () => { S.mmSpan = +e2.value; UI.saveSettings(); }; } }
     const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };
     const fpsEl = $('o-fps'); fpsEl.checked = S.showFps !== false; fpsEl.onchange = () => { S.showFps = fpsEl.checked; UI.saveSettings(); };

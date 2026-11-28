@@ -82,9 +82,11 @@
               gi = idx; bright = 0.35 + 0.75 * lum;
             }
           }
-          if (gi < 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          // under the letters, the form itself in soft shade (per pixel): the piece reads as a solid in 3D
+          vec4 px = texture2D(tSrc, vU); vec3 body = uTint * (0.025 + 0.16 * pow(px.r, 1.6)) * px.a;
+          if (gi < 0.0) { gl_FragColor = vec4(body, 1.0); return; }
           float g = texture2D(tAtlas, vec2((gi + cuv.x) / uNC, cuv.y)).r;
-          gl_FragColor = vec4(uTint * g * bright, 1.0);
+          gl_FragColor = vec4(body + uTint * g * bright, 1.0);
         }`,
       depthTest: false, depthWrite: false,
     });
