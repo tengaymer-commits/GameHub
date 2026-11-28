@@ -1236,7 +1236,10 @@
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(o.r * 0.7, 1), GW.mat({ id: ID.FIRE, color: 0, emissive: o.color, unlit: true }));
     m.position.set(o.x, o.y, o.z); m.layers.set(1); G.scene.add(m);
     const light = GW.World.lights.add(o.x, o.y, o.z, new THREE.Color(o.color).multiplyScalar(0.9), 6, 0.3);
-    G.projectiles.push(Object.assign({ pos: new V3(o.x, o.y, o.z), vel: new V3(o.vx, 0, o.vz), m, light, age: 0 }, o));
+    const vel = new V3(o.vx, o.vy || 0, o.vz), hs = Math.hypot(o.vx, o.vz) || 1;
+    if (o.from === 'player' && G.aim3 && UI.mouseLook()) { const hd = Math.max(1, Math.hypot(G.aim3.x - o.x, G.aim3.z - o.z)); vel.y = GW.clamp(hs * (G.aim3.y - o.y) / hd, -hs * 0.9, hs * 0.9); }
+    else if (o.from === 'enemy') { const P = G.player, dy = P.pos.y + 1.2 - o.y, hd = Math.max(1, Math.hypot(P.pos.x - o.x, P.pos.z - o.z)); if (Math.abs(dy) > 0.6) vel.y = GW.clamp(hs * dy / hd, -hs * 0.8, hs * 0.8); }
+    G.projectiles.push(Object.assign({ pos: new V3(o.x, o.y, o.z), m, light, age: 0 }, o, { vel }));
   };
   G.spawnBoulder = function (sx, sy, sz, tx, tz, flight, dmg) {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), GW.mat({ id: ID.STONE, color: 0x8a90a0, rim: 0.4 }));
@@ -1791,7 +1794,7 @@
     let D = (portrait ? 16.5 : 16) * (TP ? GW.clamp((UI.settings.zoom || 1.3) * 0.45, 0.35, 0.9) : (UI.settings.zoom || 1.3));
     if (G.bossActive) D *= 1.2;
     GW.LU.uFogStart.value = D * lensK + (D * 2.5 + 10) * VD;
-    if (!G.dungeon && TP) { GW.LU.uFog.value = 0.0028 / Math.max(1, VD * 0.8); GW.LU.uFogStart.value = 60; if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
+    if (!G.dungeon && TP) { GW.LU.uFog.value = 0.0016 / Math.max(1, VD * 0.8); GW.LU.uFogStart.value = 90; if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
     else if (!G.dungeon) { GW.LU.uFog.value = 0.012 / Math.max(1, VD * 1.4); if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
     if (G._vd !== VD) { G._vd = VD; GW.World.setViewDistance(VD); }
     // close up the glyphs grow so the letters read; far out they shrink into a dense texture
@@ -1807,7 +1810,7 @@
     G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false ? 0 : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
-      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0;
+      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = UI.settings.control === 'third' && !G.dungeon ? 70 : 0;
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
       GW.LU.uXray.value = md === 0 ? 0 : ([1, 2, 5].includes(md) ? (G.heroInside ? 1 : 0) : (G.heroInside || G.heroHidden ? 1 : 0)); }
@@ -1829,6 +1832,7 @@
       const a = GW.angDiff(camFwd, h), w = TP ? 1 : Math.pow(Math.max(0, Math.cos(a)), 1.5);
       S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
+    if (TP && G.lockT) { const T = G.lockT, want = Math.atan2(P.pos.x - T.pos.x, P.pos.z - T.pos.z); S.camYaw = (S.camYaw || 0) + GW.angDiff(S.camYaw || 0, want) * Math.min(1, dt * 6); }
     const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.2, -0.15, 0.95) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
@@ -1880,7 +1884,17 @@
   const _gv = new V3();
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new V3(0, 1, 0), 0), ndc = new THREE.Vector2(), hit = new V3();
   function aimPoint() {
-    if (UI.mouseLook()) { const C = G.camera, P = G.player; C.getWorldDirection(_gv); _gv.y = 0; _gv.normalize(); return new V3(P.pos.x + _gv.x * 6, P.pos.y + 0.9, P.pos.z + _gv.z * 6); }
+    if (UI.mouseLook()) {
+      const C = G.camera, P = G.player, W = GW.World;
+      if (G.lockT && G.lockT.alive) { const T = G.lockT; G.aim3 = new V3(T.pos.x, T.pos.y + (T.hoverY || 0) + (T.T.flying ? 1.6 : 1.0), T.pos.z); return G.aim3.clone(); }
+      C.getWorldDirection(_gv); const o = C.position; let hitP = null;
+      for (let t = 2; t < 140 && !hitP; t += 0.6) { const x = o.x + _gv.x * t, y = o.y + _gv.y * t, z = o.z + _gv.z * t;
+        for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - x, e.pos.z - z) < e.radius + 0.5 && Math.abs(e.pos.y + (e.hoverY || 0) + (e.T.flying ? 1.6 : 1.0) - y) < 1.3) { hitP = new V3(x, y, z); break; }
+        if (!hitP && y < W.heightAt(x, z)) hitP = new V3(x, W.heightAt(x, z) + 0.2, z); }
+      G.aim3 = hitP || new V3(o.x + _gv.x * 140, o.y + _gv.y * 140, o.z + _gv.z * 140);
+      return new V3(G.aim3.x, P.pos.y + 0.9, G.aim3.z);
+    }
+    G.aim3 = null;
     if (I.touch || !I.mouse.used) return null;
     ndc.set(I.mouse.x / window.innerWidth * 2 - 1, -(I.mouse.y / window.innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, G.camera);
@@ -1907,6 +1921,15 @@
       else if (G.state === 'paused') togglePause(false);
     }
     UI.tick(dt);
+    if (pressed.lock && G.state === 'play' && UI.settings.control === 'third') {   // soft lock-on: the nearest foe in front of the camera
+      if (G.lockT) G.lockT = null;
+      else { const P = G.player, cy0 = UI.settings.camYaw || 0; let best = null, bs = 1e9;
+        for (const e of G.enemies) { if (!e.alive || e.type === 'husk') continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > 32) continue;
+          const a = Math.abs(GW.angDiff(cy0 + Math.PI, Math.atan2(dx, dz))); if (a > 1.2) continue; const sc = d * (1 + a * 2); if (sc < bs) { bs = sc; best = e; } }
+        G.lockT = best; if (!best) UI.toast('Nothing to lock on to', 1); }
+    }
+    if (G.lockT && (!G.lockT.alive || G.lockT.distTo(G.player.pos) > 40 || UI.settings.control !== 'third')) G.lockT = null;
+    if (G.lockT) { const T = G.lockT, lp = T.pos.clone(); lp.y += (T.hoverY || 0) + T.T.radius * 2 + (T.T.flying ? 2.6 : 2.0); UI.label('lockon', '◎', lp, 'name', '#ff7050'); }
     if (pressed.map && G.dungeon && G.state === 'play' && !UI.inDialog()) UI.toggleDMap();
     else if (pressed.map && (G.state === 'play' || UI.mapOpen()) && !UI.inDialog()) UI.toggleMap(G);
     if (pressed.inv && (G.state === 'play' || UI.invOpen()) && !UI.inDialog()) UI.toggleInv(G);
@@ -1956,7 +1979,7 @@
         const mv = { x: mv0.x * cs + mv0.z * sn, z: -mv0.x * sn + mv0.z * cs };
         const aim = aimPoint();
         input = { mx: mv.x, mz: mv.z, aim, aimHeld: I.mouse.down,
-          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, roll: pressed.roll,
+          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, roll: UI.settings.control === 'third' && !G.dungeon ? pressed.roll2 : pressed.roll, jump: UI.settings.control === 'third' && !G.dungeon ? pressed.roll : pressed.jump,
           swap: pressed.swap, a1: pressed.a1, a2: pressed.a2, a3: pressed.a3, a4: pressed.a4, potion: pressed.potion, sprint: !!(I.keys.ShiftLeft || I.keys.ShiftRight) };
         if (P.horse && P.horse.ridden) { input.attackHeld = input.block = false; input.swap = input.attack = input.roll = input.a1 = input.a2 = input.a3 = input.a4 = input.potion = false; }
         const it = nearestInteract();
@@ -2161,12 +2184,12 @@
       p.pos.addScaledVector(p.vel, dt);
       p.m.position.copy(p.pos); p.m.rotation.y += dt * 6; p.light.p.copy(p.pos);
       if (Math.random() < 0.8) G.parts.spark.emit(p.pos.x, p.pos.y, p.pos.z, (Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5), 0.35, 1, p.color, 0);
-      let boom = p.age > p.life || W.blocked(p.pos.x, p.pos.z, 0.2);
+      let boom = p.age > p.life || W.blocked(p.pos.x, p.pos.z, 0.2) || (p.vel.y < -0.01 && p.pos.y < W.heightAt(p.pos.x, p.pos.z) + 0.05);
       if (p.from === 'enemy') {
         if (Math.hypot(P.pos.x - p.pos.x, P.pos.z - p.pos.z) < p.r + 0.45) { G.hurtPlayer(p.dmg, p.pos, {}); boom = true; if (p.web) { P.webbed = 2.4; UI.toast('Webbed!', 1.2); } if (p.src && p.src.T.onHit && P.iframe <= 0) p.src.T.onHit(G, p.src); }
         if (boom && p.web) G.webBurst(p.pos.x, p.pos.z);
       } else {
-        for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < p.r + e.radius) {
+        for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < p.r + e.radius && Math.abs(p.pos.y - (e.pos.y + (e.hoverY || 0) + (e.T.flying ? 1.6 : 1.0))) < 1.5 + p.r) {
           if (p.pierce) { p.hitSet = p.hitSet || new Set(); if (!p.hitSet.has(e)) { p.hitSet.add(e); G.hitEnemy(e, p.dmg, { proj: true, from: p.pos, brk: 1.4 }); if (p.chill && e.alive) e.status.slow = p.chill; } continue; }
           if (!p.aoe) G.hitEnemy(e, p.dmg, { proj: true, from: p.pos, brk: p.brk }); boom = true; break; }
       }

@@ -278,6 +278,11 @@
     // buffer inputs
     if (input.attack) this.queued = 'attack';
     if (input.roll) this.queued = 'roll';
+    // jumping: from the ground, with a little stamina; a strike while high in the air becomes a plunge
+    if (input.jump && !this.air && (this.state === 'move' || this.state === 'block') && this.st >= 8 && !(this.horse && this.horse.ridden)) {
+      this.air = true; this.vy = 8.2; this.st -= 8; this.stDelay = 0.5; this.state = 'move'; GWAudio.sfx('roll', 1.3); G.parts.dust.burst(this.pos.x, this.pos.y + 0.1, this.pos.z, 8, 2, 0x6a6458, 0.5, 1.0, 0);
+    }
+    if (input.attack && this.air && this.pos.y - (this._gy || this.pos.y) > 1.0 && !this.plunge) { this.plunge = true; this.vy = Math.min(this.vy, -6); }
     for (const k of ['a1', 'a2', 'a3', 'a4']) if (input[k]) this.queued = k;
     if (input.swap && (this.state === 'move' || this.state === 'block')) this.swapArms(G);
     if (this.wardT > 0) this.wardT -= dt;
@@ -454,8 +459,18 @@
     }
     const la = W.levelAt(this.pos.x, this.pos.z, this.floor || 0);
     this.floor = la.lv;
-    const gy = la.y, falling = gy < this.pos.y - 0.6;
-    this.pos.y += (gy - this.pos.y) * Math.min(1, dt * (falling ? 6 : 18));
+    const gy = la.y; this._gy = gy;
+    if (!this.air && gy < this.pos.y - 1.4) { this.air = true; this.vy = 0; }   // walked off a ledge: fall
+    if (this.air) {
+      this.vy -= 24 * dt; this.pos.y += this.vy * dt;
+      if (this.pos.y <= gy) {   // landing
+        const fall = -this.vy; this.pos.y = gy; this.air = false;
+        if (this.plunge) { this.plunge = false; G.shake(0.45); GWAudio.sfx('slam'); G.parts.dust.burst(this.pos.x, gy + 0.2, this.pos.z, 30, 6, 0x8a8070, 0.8, 1.3, -4, 2);
+          for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 3.0 + e.radius) G.hitEnemy(e, this.ws.dmg * 2.2, { heavy: true, from: this.pos, brk: 2.5 }); }
+        else if (fall > 15 && !G.dungeon) { const dmg = Math.round((fall - 15) * 7); G.hurtPlayer(dmg, this.pos, { dot: true }); G.ui.float('FALL', this.pos, { color: '#ff9a7a', size: 12, y: 2.4 }); }
+        else if (fall > 5) G.parts.dust.burst(this.pos.x, gy + 0.1, this.pos.z, 6, 2, 0x6a6458, 0.5, 1.0, 0);
+      }
+    } else { const falling = gy < this.pos.y - 0.6; this.pos.y += (gy - this.pos.y) * Math.min(1, dt * (falling ? 6 : 18)); }
     this.animate(dt);
     // trail
     const tip = new V3(), base = new V3();
@@ -475,6 +490,7 @@
       if (!e.alive || this.hitSet.has(e)) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
       if (d > range + e.radius) continue;
+      if ((e.hoverY || 0) > 1.6 && this.pos.y + 2.6 < GW.World.groundY(e.pos.x, e.pos.z) + e.hoverY) continue;   // out of reach overhead
       const a = Math.atan2(dx, dz);
       if (Math.abs(GW.angDiff(this.yaw, a)) > cone && d > e.radius + 0.4) continue;
       this.hitSet.add(e);
@@ -950,7 +966,7 @@
     },
     ai(e, c) {
       const { dt, G, P, dP, slow } = c;
-      e.light.p.set(e.pos.x, e.pos.y + 1.6, e.pos.z);
+      e.light.p.set(e.pos.x, e.pos.y + 1.6 + (e.hoverY || 0), e.pos.z);
       if (!e.aggro) { e.wander(c, 3); return; }
       e.face(P.pos, dt, 6);
       switch (e.state) {
@@ -960,7 +976,7 @@
             // sometimes a fan of three (more often when you hide behind a block)
             const a0 = Math.atan2(P.pos.x - e.pos.x, P.pos.z - e.pos.z), n = Math.random() < (P.state === 'block' ? 0.6 : 0.3) ? 3 : 1;
             for (let k = 0; k < n; k++) { const a = a0 + (k - (n - 1) / 2) * 0.24;
-              G.spawnProjectile({ from: 'enemy', x: e.pos.x, y: e.pos.y + 1.6, z: e.pos.z, vx: Math.sin(a) * 10.5, vz: Math.cos(a) * 10.5, r: 0.45, dmg: TYPES.wisp.dmg * (e.dmgMul || 1) * (n > 1 ? 0.7 : 1), color: e.T.projCol || 0xa070ff, life: 2.6, homing: n > 1 ? 0.4 : 1.2, src: e }); }
+              G.spawnProjectile({ from: 'enemy', x: e.pos.x, y: e.pos.y + 1.6 + (e.hoverY || 0), z: e.pos.z, vx: Math.sin(a) * 10.5, vz: Math.cos(a) * 10.5, r: 0.45, dmg: TYPES.wisp.dmg * (e.dmgMul || 1) * (n > 1 ? 0.7 : 1), color: e.T.projCol || 0xa070ff, life: 2.6, homing: n > 1 ? 0.4 : 1.2, src: e }); }
             GWAudio.sfx('cast'); e.setState('chase'); e.cool = 2.4 + Math.random() * 1.2;
           }
           break;
@@ -986,7 +1002,10 @@
     },
     anim(e, dt, c) {
       const bob = Math.sin(e.t * 2.4 + e.offset) * 0.25;
-      e.core.position.y = 1.6 + bob; e.shellM.position.y = 1.6 + bob;
+      // third person: wisps ride high in the air and dive low to loose their bolts (strike them as they come down, or shoot)
+      const tp = GW.UI && GW.UI.settings.control === 'third' && !c.G.dungeon, want = !tp ? 0 : e.state === 'cast' || e.state === 'stagger' ? 0.4 : 3.4;
+      e.hoverY = (e.hoverY || 0) + (want - (e.hoverY || 0)) * Math.min(1, dt * (want < (e.hoverY || 0) ? 4 : 1.5));
+      e.core.position.y = 1.6 + bob + e.hoverY; e.shellM.position.y = 1.6 + bob + e.hoverY;
       e.shellM.rotation.set(e.t * 1.3, e.t * 0.9, 0);
       const k = e.state === 'cast' ? 1 + e.t * 2.5 : 1;
       e.core.scale.setScalar(k * (0.9 + 0.1 * Math.sin(e.t * 9)));
