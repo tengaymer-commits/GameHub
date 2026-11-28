@@ -675,12 +675,12 @@
     const cx = fxCx, W = fxCv.width, H = fxCv.height, dpr = W / innerWidth;
     cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = `bold ${Math.round(13 * dpr)}px ui-monospace, Menlo, monospace`; cx.globalCompositeOperation = 'lighter';
     G.hitGlyphs = G.hitGlyphs.filter(g => {
-      g.t += dt; if (g.t > g.life) return false;
+      if (g.once) { if (g.drawn) return false; g.drawn = true; } else { g.t += dt; if (g.t > g.life) return false; }
       if (g.follow) { g.x = g.follow.x; g.y = g.follow.y; g.z = g.follow.z; }
       else if (!g.still) { g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; if (!g.ng) g.vy -= 12 * dt; else { g.vx *= 1 - 2.5 * dt; g.vz *= 1 - 2.5 * dt; g.vy *= 1 - 2.5 * dt; } }
       _hg.set(g.x, g.y, g.z).project(G.camera); if (_hg.z > 1) return true;
       if (g.t < 0) return true;
-      const k = g.t / g.life;
+      const k = g.once ? 0 : g.t / g.life;
       if (g.size) cx.font = `bold ${Math.round(g.size * (g.pop ? 1 + 0.6 * Math.sin(Math.min(1, k * 2) * Math.PI) : 1) * dpr)}px ui-monospace, Menlo, monospace`;
       cx.globalAlpha = 1 - k; cx.fillStyle = g.col; cx.fillText(g.ch, (_hg.x * 0.5 + 0.5) * W, (-_hg.y * 0.5 + 0.5) * H);
       if (g.size) cx.font = `bold ${Math.round(13 * dpr)}px ui-monospace, Menlo, monospace`;
@@ -1455,7 +1455,7 @@
     g.trail.unshift([g.x, g.y, g.z]); if (g.trail.length > 26) g.trail.length = 26;
     const fade = fight ? 0.35 : 1;
     for (let i = 0; i < g.trail.length; i += 5) { const q = g.trail[i], j = i / 5;
-      G.hitGlyphs.push({ x: q[0], y: q[1] - j * 0.05, z: q[2], still: true, t: 0, life: 0.05, ch: GUIDE_G[j % GUIDE_G.length], col: GUIDE_COL[j % GUIDE_COL.length], size: Math.round((16 - j * 2) * fade) }); }
+      G.hitGlyphs.push({ x: q[0], y: q[1] - j * 0.05, z: q[2], still: true, once: true, t: 0, life: 1, ch: GUIDE_G[j % GUIDE_G.length], col: GUIDE_COL[j % GUIDE_COL.length], size: Math.round((16 - j * 2) * fade) }); }
     if (Math.random() < dt * 6) G.parts.spark.emit(g.x, g.y, g.z, (Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.4, 0.5, 0.9, 0xffd060, 0);
     if (dp < 14) { G.glyphRing(g.p.x, GW.World.groundY(g.p.x, g.p.z) + 1, g.p.z, 0.5, 14, '✦˚·', '#ffe08a', 4, 0.8, 16); G.guide = null; G._guideCd = 20; }
   };
@@ -1927,7 +1927,12 @@
       const span = Math.max(x1 - x0, z1 - z0), need = GW.clamp(span / 0.84, 50, 260);   // the blades fade out past 0.42 of the patch from its centre
       gu.uSize.value = Math.max(gu.uSize.value, need);
       G.grassCenter = { x: GW.clamp((x0 + x1) / 2, camLook.x - gu.uSize.value * 0.3, camLook.x + gu.uSize.value * 0.3), z: GW.clamp((z0 + z1) / 2, camLook.z - gu.uSize.value * 0.3, camLook.z + gu.uSize.value * 0.3) }; }
-    GW.World.terrainMat.uniforms.uFarGrass.value = gu.uSize.value * 0.4;
+    { const Gr = GW.World.grass; if (Gr.farU) {   // far ring around the near patch: up to ~1.2 km across when zoomed far out
+        const fs = GW.clamp(gu.uSize.value * 3.2, 220, 1200), on = !G.dungeon && gu.uSize.value > 60;
+        Gr.farU.uSize.value = fs; Gr.farU.uCenter.value.set(G.grassCenter.x, G.grassCenter.z); Gr.far.forEach(m => { m.visible = on; });
+        gu.uInnerC.value.set(G.grassCenter.x, G.grassCenter.z); gu.uInnerS.value = 0; Gr.far[0].material.uniforms.uInnerC.value.set(G.grassCenter.x, G.grassCenter.z);
+        Gr.far.forEach(m => { m.material.uniforms.uInnerC.value.set(G.grassCenter.x, G.grassCenter.z); m.material.uniforms.uInnerS.value = gu.uSize.value; }); } }
+    GW.World.terrainMat.uniforms.uFarGrass.value = gu.uSize.value * 3.0;
     GW.World.updateSky(C);
   }
   const _gv = new V3();

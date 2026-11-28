@@ -2165,10 +2165,10 @@
     g.setIndex(idx);
     const push = Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0));
     const m = new THREE.ShaderMaterial({
-      uniforms: Object.assign({ uWorldGrass: { value: 0 }, uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
+      uniforms: Object.assign({ uInnerC: { value: new THREE.Vector2() }, uInnerS: { value: 0 }, uWorldGrass: { value: 0 }, uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
       side: THREE.DoubleSide,
       vertexShader: `attribute vec3 aOff; attribute vec2 aV;
-        uniform float uWorldGrass; uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+        uniform vec2 uInnerC; uniform float uInnerS; uniform float uWorldGrass; uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
         varying vec3 vW; varying vec3 vCol; varying float vT; varying float vSpeck; varying float vAc; varying vec2 vGl;
         float gh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -2180,6 +2180,7 @@
           float sd = fract(aOff.z + uShift.x * 0.0137);
           float ed = max(abs(wp.x - uCenter.x), abs(wp.y - uCenter.y)) / uSize;
           float edgeF = 1.0 - smoothstep(0.42, 0.5, ed);
+          if (uInnerS > 0.0) edgeF *= smoothstep(0.42, 0.5, max(abs(wp.x - uInnerC.x), abs(wp.y - uInnerC.y)) / uInnerS);   // the far ring fills only what the near patch leaves
           float vis = step(fract(sd * 7.31), min(1.0, m.g * 1.35));
           float fA = vn(wp * 0.035), fB = vn(wp * 0.11 + 7.0);
           // mostly short turf; tall grass only in scattered patches
@@ -2294,7 +2295,13 @@
     const gf = new THREE.BufferGeometry(); for (const k in g.attributes) gf.setAttribute(k, g.attributes[k]); gf.setIndex(g.index);
     gf.setDrawRange(0, Math.floor(count / 5) * 9);
     const flowers = new THREE.Mesh(gf, fm); flowers.frustumCulled = false; flowers.layers.set(1); flowers.renderOrder = -4.9; scene.add(flowers);
-    return { mesh, mat: m, push, turf };
+    // the far ring: the same blades over a much wider square, empty where the near patch already grows, so the meadow runs on
+    const farU = { uCenter: { value: new THREE.Vector2() }, uSize: { value: 600 }, uInnerS: { value: 1 } };
+    const mkFar = (turfV, order, shift) => { const u = Object.assign({}, m.uniforms, farU, { uTurf: { value: turfV } }); if (shift) u.uShift = { value: shift };
+      const mt = new THREE.ShaderMaterial({ uniforms: u, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, side: m.side, depthTest: false, depthWrite: false });
+      const me = new THREE.Mesh(g, mt); me.frustumCulled = false; me.layers.set(1); me.renderOrder = order; scene.add(me); return me; };
+    const far = [mkFar(0, -5.05), mkFar(1, -5.65)];
+    return { mesh, mat: m, push, turf, far, farU };
   }
 
   function buildFireflies(scene) {
