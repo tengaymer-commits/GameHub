@@ -1299,7 +1299,7 @@
   // ---------------- interaction ----------------
   function nearestInteract() {
     const P = G.player; let best = null, bd = 1e9;
-    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dcrack' && it.crack.broken) || ((it.type === 'durn' || it.type === 'dshrine') && it.used) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
+    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dcrack' && it.crack.broken) || ((it.type === 'durn' || it.type === 'dshrine') && it.used) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d0 = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); let d = d0; if (UI.mouseLook() && d0 > 1.2) { const ang = Math.abs(GW.angDiff((UI.settings.camYaw || 0) + Math.PI, Math.atan2(it.x - P.pos.x, it.z - P.pos.z))); if (ang > 1.1) continue; d = d0 + ang * 2.5; } if (d0 < it.r && d < bd) { bd = d; best = it; } }
     return best;
   }
   function doInteract(it) {
@@ -1833,7 +1833,7 @@
       S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
     if (TP && G.lockT) { const T = G.lockT, want = Math.atan2(P.pos.x - T.pos.x, P.pos.z - T.pos.z); S.camYaw = (S.camYaw || 0) + GW.angDiff(S.camYaw || 0, want) * Math.min(1, dt * 6); }
-    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.34, -0.15, 0.95) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
+    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.22, -0.9, 1.2) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
     const po = portrait ? 2.6 : 0;
@@ -1842,10 +1842,22 @@
     if (!isFinite(camLook.x + camLook.y + camLook.z) && isFinite(camT.x + camT.y + camT.z)) G.snapCam = true;   // never let one bad frame strand the camera
     if (camLook.lengthSq() === 0 || G.snapCam) { camLook.copy(camT); G.snapCam = false; G._camJump = true; }
     const Dc = D * lensK;
-    C.position.set(camLook.x + sy * Math.cos(pitch) * Dc, camLook.y + Math.sin(pitch) * Dc, camLook.z + cy * Math.cos(pitch) * Dc);
     const s = G.shakeAmt * G.shakeAmt * 0.6;
-    C.position.x += (Math.random() - 0.5) * s; C.position.y += (Math.random() - 0.5) * s; C.position.z += (Math.random() - 0.5) * s;
-    C.lookAt(camLook.x - (TP ? Math.sin(yaw) * 4 : 0), camLook.y + (TP ? 1.9 : 0.8), camLook.z - (TP ? Math.cos(yaw) * 4 : 0));
+    if (TP) {
+      // Skyrim-style over-the-shoulder: a pivot at the shoulders, the camera a few metres back and a little to the right,
+      // looking along the aim; it never sinks into the ground
+      const dist = GW.clamp(1.6 + (UI.settings.zoom || 1.3) * 2.0, 2.2, 8), fx = -sy, fz = -cy, rx = cy, rz = -sy, sh = 0.62;
+      const px = P.pos.x, pz = P.pos.z, py = (G._tpPy = G._tpPy === undefined ? P.pos.y : G._tpPy + (P.pos.y - G._tpPy) * Math.min(1, dt * 12)) + 1.62;
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      let cx = px - fx * cp * dist + rx * sh, cyy = py + sp * dist, cz = pz - fz * cp * dist + rz * sh;
+      const gmin = GW.World.heightAt(cx, cz) + 0.45; if (cyy < gmin) cyy = gmin;
+      C.position.set(cx + (Math.random() - 0.5) * s, cyy + (Math.random() - 0.5) * s, cz + (Math.random() - 0.5) * s);
+      C.lookAt(px + rx * sh + fx * cp * 12, py - sp * 12 + 0.25, pz + rz * sh + fz * cp * 12);
+    } else {
+      C.position.set(camLook.x + sy * Math.cos(pitch) * Dc, camLook.y + Math.sin(pitch) * Dc, camLook.z + cy * Math.cos(pitch) * Dc);
+      C.position.x += (Math.random() - 0.5) * s; C.position.y += (Math.random() - 0.5) * s; C.position.z += (Math.random() - 0.5) * s;
+      C.lookAt(camLook.x, camLook.y + 0.8, camLook.z);
+    }
     // pixel-snap: translate the camera so the world anchor lands on a whole render pixel; the glyph grid
     // then moves in whole pixels with the world and still objects keep identical glyphs while you walk
     {
@@ -1908,6 +1920,7 @@
     requestAnimationFrame(loop);
     let dt = Math.max(0, Math.min(0.05, (now - G.last) / 1000)); G.last = now;   // never negative (rAF stamps can trail performance.now())
     G.t += dt; frame++;
+    if (UI.settings.control === 'third' && !G.dungeon && G.state === 'play' && !UI.mouseLook() && !G._tpHint) { G._tpHint = true; UI.hint('Third person: <b>click</b> to take the mouse and look around · Space jumps · Alt rolls · T locks on · Esc lets go', 6); }
     if (UI.mouseLook() && (G.state !== 'play' || G.dungeon || UI.settings.control !== 'third' || UI.inDialog())) document.exitPointerLock();   // menus, dialogue and dungeons give the mouse back
     GW.LU.uTime.value = G.t;
     const pressed = I.consume();
@@ -1979,7 +1992,7 @@
         const mv = { x: mv0.x * cs + mv0.z * sn, z: -mv0.x * sn + mv0.z * cs };
         const aim = aimPoint();
         input = { mx: mv.x, mz: mv.z, aim, aimHeld: I.mouse.down,
-          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, roll: UI.settings.control === 'third' && !G.dungeon ? pressed.roll2 : pressed.roll, jump: UI.settings.control === 'third' && !G.dungeon ? pressed.roll : pressed.jump,
+          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, tpFace: UI.mouseLook() && (G.lockT || G.enemies.some(e => e.alive && e.aggro && e.distTo(P.pos) < 18) || I.mouse.right || I.mouse.down) ? (UI.settings.camYaw || 0) + Math.PI : null, roll: UI.settings.control === 'third' && !G.dungeon ? pressed.roll2 : pressed.roll, jump: UI.settings.control === 'third' && !G.dungeon ? pressed.roll : pressed.jump,
           swap: pressed.swap, a1: pressed.a1, a2: pressed.a2, a3: pressed.a3, a4: pressed.a4, potion: pressed.potion, sprint: !!(I.keys.ShiftLeft || I.keys.ShiftRight) };
         if (P.horse && P.horse.ridden) { input.attackHeld = input.block = false; input.swap = input.attack = input.roll = input.a1 = input.a2 = input.a3 = input.a4 = input.potion = false; }
         const it = nearestInteract();

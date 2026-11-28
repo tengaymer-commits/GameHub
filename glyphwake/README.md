@@ -277,13 +277,15 @@ The route is checked at build time, so the gates can't be walked around.
 The minimap draws the parts of the floor you've explored. Press M underground for the whole floor (gates, levers, chests, shrines, the exit). The exit is a lit stairway in the entry chamber. The compass shows the exit (⇧) and the next floor's stairs (⇡), and once the last chest is taken the arrow points the way out.
 
 ## Settings worth knowing
-- **Third person** (Settings → Control):
-  - a low camera behind the knight;
-  - click the game to capture the mouse, then move it to look;
-  - WASD runs where you look, left click strikes ahead and right click blocks;
-  - the wheel sets the distance, and Esc gives the mouse back.
+- **Third person** (Settings → Control), played like Skyrim:
+  - **Camera:** over the right shoulder, steered by the mouse. Click the game to capture the mouse and Esc gives it back. The wheel sets the distance, and the camera never sinks into the ground.
+  - **Movement:** WASD moves relative to the camera. Out of combat the knight turns to face where he runs. In a fight (foes near, locked on, blocking or attacking) he squares to the camera and strafes.
+  - **Combat:** strikes, bolts and arrows go to the crosshair. T or the middle button locks onto a foe.
+  - **Interaction:** E uses what you're looking at.
+  - **Keys:** Space jumps, Alt rolls, and a strike in mid-air plunges.
+  - **Look:** a real perspective lens with ASCII to the horizon.
   
-  In this mode the ground is drawn as a smooth tint that fades into a sky-coloured haze, so the far land reads at a low angle. Dungeons stay top-down.
+  Dungeons stay top-down.
 - **Alt** holds the HUD and minimap up for 8 s after you let go.
 - **Minimap turns with your heading** and **Minimap always visible** are in Settings.
 

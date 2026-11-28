@@ -367,7 +367,8 @@
         mvel.x += (tx - mvel.x) * k; mvel.z += (tz - mvel.z) * k;
         vx = mvel.x; vz = mvel.z;
         if (ml > 0.1) {
-          if (input.aim && input.aimHeld) this.yaw = Math.atan2(input.aim.x - this.pos.x, input.aim.z - this.pos.z);
+          if (input.tpFace !== null && input.tpFace !== undefined) this.yaw = input.tpFace;   // third person in a fight: face the camera's way and strafe
+          else if (input.aim && input.aimHeld) this.yaw = Math.atan2(input.aim.x - this.pos.x, input.aim.z - this.pos.z);
           else this.yaw = Math.atan2(mv.x, mv.z);
           this.walkPhase += dt * 9 * ml * (wading ? 0.6 : 1);
           if (Math.floor(this.walkPhase / Math.PI) !== this._lastStep) { this._lastStep = Math.floor(this.walkPhase / Math.PI); GWAudio.sfx('step', wading ? 2.5 : 1); if (wading) G.parts.dust.burst(this.pos.x, this.pos.y + 0.1, this.pos.z, 3, 2, 0x9ab8ff, 0.4, 0.9, -6, 2); }
