@@ -498,6 +498,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>Render distance
     <select id="o-viewdist"><option value="0.6">Near (fastest)</option><option value="1">Normal</option><option value="1.5">Far</option><option value="2.2">Very far (strong PC)</option><option value="3">Extreme (very strong PC)</option></select>
   </label>
+  <label>Minimap <select id="o-mmrot"><option value="0">North up · your arrow turns</option><option value="1">Heading up · the map turns</option></select></label>
   <label>Discovery notices <select id="o-disc"><option value="0">Off</option><option value="1">Small</option><option value="1.3">Normal</option><option value="1.7">Large</option><option value="2.2">Huge</option></select></label>
   <label>Show FPS <input type="checkbox" id="o-fps" /></label>
   <label>Weather (rain, snow, ash) <input type="checkbox" id="o-weather" /></label>
@@ -7509,14 +7510,17 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   W.REGIONS = REGIONS; W.CORE = CORE;
   W.pathAt = (x, z) => x > 9000 ? 99 : sample('P', x, z);
   W.inWater = (x, z) => x > 9000 ? !!(GW.Dungeon && GW.Dungeon.cur && GW.Dungeon.cur.inWater(x, z)) : sample('R', x, z) < RIVER_W - 0.6 && !W.onBridge(x, z);
+  // every pond and lake hides a drowned stair on a ruined islet in its middle
+  const isleAt = (x, z) => { for (const Lk of LAKES) if (Lk.isle && Math.hypot(x - Lk.x, z - Lk.z) < 6.2) return Lk; return null; };
+  W.isleAt = isleAt;
   W.onBridge = (x, z) => {
-    if (bridgeAt(x, z)) return true;
+    if (bridgeAt(x, z) || isleAt(x, z)) return true;
     const b = W.bridge; if (!b) return false;
     const dx = x - b.x, dz = z - b.z;
     const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
     return Math.abs(u) < 1.6 && Math.abs(v) < b.len / 2;
   };
-  W.groundY = (x, z) => { const q = bridgeAt(x, z); if (q) return Math.max(W.heightAt(x, z), bridgeDeckY(q.b, q.along)); return W.onBridge(x, z) ? Math.max(W.heightAt(x, z), 0.35) : W.heightAt(x, z); };
+  W.groundY = (x, z) => { const il = isleAt(x, z); if (il) return Math.max(W.heightAt(x, z), il.y + 0.55); const q = bridgeAt(x, z); if (q) return Math.max(W.heightAt(x, z), bridgeDeckY(q.b, q.along)); return W.onBridge(x, z) ? Math.max(W.heightAt(x, z), 0.35) : W.heightAt(x, z); };
   W.riverDist = (x, z) => x > 9000 ? 99 : nearest(segsNear(RIDX, x - 1, z - 1, x + 1, z + 1), x, z, 60)[0];
   W.nearestRiver = function (x, z) {
     let best = null, bd = 1e9;
@@ -7708,6 +7712,19 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     W.grass = buildGrass(scene, tMap, opts.grassCount || 26000);
 
     // (the Vale's crossing is one of the BRIDGES below, squared to its path like every other)
+    // ---- the drowned stairs: a ring of broken stones on a slab islet, a stair going down under the water ----
+    { const slabM = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x7a7e78, fill: 0.08 }), mossM = GW.mat({ id: ID.MASONRY, tex: 1, color: 0x5a6a4a, fill: 0.08 }), darkM = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x0a1418, unlit: true }), glowM = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x4ab8c8, unlit: true });
+      LAKES.forEach((Lk, li) => { Lk.isle = true; const g = new THREE.Group(), y = Lk.y + 0.3, r2 = GW.rand(900 + li * 17); g.position.set(Lk.x, 0, Lk.z);
+        const slab = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.8, 1.4, 14), slabM); slab.position.y = y - 0.45; g.add(slab);
+        for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + r2() * 0.3, h = 0.6 + r2() * 2.4, st = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), k % 3 ? slabM : mossM); st.position.set(Math.cos(a) * 5.3, y + 0.25 + h / 2, Math.sin(a) * 5.3); st.rotation.set((r2() - 0.5) * 0.25, a, (r2() - 0.5) * 0.25); g.add(st); }
+        const hole = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 3.0), darkM); hole.position.set(0, y + 0.27, 0); g.add(hole);
+        for (let k = 0; k < 4; k++) { const tr = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.45), slabM); tr.position.set(0, y + 0.22 - k * 0.28, -1.1 + k * 0.6); g.add(tr); }
+        for (const sx of [-1.5, 1.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 3.2), mossM); p.position.set(sx, y + 0.5, 0); g.add(p); }
+        const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glowM); rune.position.set(0, y + 1.6, 1.8); g.add(rune); W.flames.push({ m: rune, s: 2, base: 1 });
+        scene.add(g); W.lights.add(Lk.x, y + 1.4, Lk.z + 1.8, new THREE.Color(0.3, 0.7, 0.8), 7, 0.4);
+        W.interact.push({ type: 'sunkstair', lake: Lk, id: 'isle:' + Lk.name, x: Lk.x, z: Lk.z, r: 3.2, label: 'Go down the drowned stair' });
+      }); }
+
     // ---- bridges over the other rivers: stone on the King's roads, timber elsewhere ----
     {
       const wood = GW.mat({ id: ID.PLANKS, tex: 2, color: 0x7a5a3e, fill: 0.1 }), stone = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x8a8a8e, fill: 0.08 }), stoneD = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x606064, fill: 0.06 });
@@ -9021,10 +9038,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     g.setIndex(idx);
     const push = Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0));
     const m = new THREE.ShaderMaterial({
-      uniforms: Object.assign({ uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
+      uniforms: Object.assign({ uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
       side: THREE.DoubleSide,
       vertexShader: `attribute vec3 aOff; attribute vec2 aV;
-        uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+        uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
         varying vec3 vW; varying vec3 vCol; varying float vT; varying float vSpeck; varying float vAc; varying vec2 vGl;
         float gh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -9080,8 +9097,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
           vec2 nrm = vec2(-dir.y, dir.x);
           float t = aV.y;
           bool speck = uTurf > 1.5 && vis * edgeF > 0.5 && fract(sd * 97.13) < uFlowers * uFlowerK * (0.045 + 0.17 * smoothstep(0.5, 0.85, vn(wp * 0.18 + 21.0)));
-          float L2 = speck ? uLineW * 11.5 : lenPx;
-          float wpx = speck ? uLineW * 3.9 : uLineW;
+          float L2 = speck ? uLineW * 11.5 * uSpeckK : lenPx;
+          float wpx = speck ? uLineW * 3.9 * uSpeckK : uLineW;
           if (speck) dir = vec2(0.0, 1.0);
           vec4 cp = cr;
           float sx = aV.x, st = t;
@@ -12643,7 +12660,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       else { g.fillStyle = '#5a6070'; g.font = '10px monospace'; g.textAlign = 'center'; g.fillText('underground', 64, 64); } return; }
     const LM = GW.World.getLocalMap(); g.imageSmoothingEnabled = false;
     // heading-up: turn the whole map so the way you face points to the top (the corners need a wider patch)
-    const rot = 0;   // the map stays north-up; the hero's arrow turns
+    const rot = UI.settings.mmRotate ? P.visYaw - Math.PI : 0;   // north-up: the arrow turns · heading-up: the map turns under a fixed arrow
     g.save(); if (rot) { g.translate(64, 64); g.rotate(rot); g.translate(-64, -64); }
     const sp2 = rot ? span * 1.45 : span, px2 = rot ? 128 * 1.45 : 128, o2 = (px2 - 128) / 2;
     g.drawImage(LM.canvas, (P.pos.x - sp2 / 2 - LM.x0) / LM.mpp, (P.pos.z - sp2 / 2 - LM.z0) / LM.mpp, sp2 / LM.mpp, sp2 / LM.mpp, -o2, -o2, px2, px2);
@@ -12655,7 +12672,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const obj = G.objective();
     if (obj) { let [x, y] = to(obj.x, obj.z); const dx = x - 64, dy = y - 64, d = Math.hypot(dx, dy); if (d > 56) { x = 64 + dx / d * 56; y = 64 + dy / d * 56; } g.fillStyle = '#ffd860'; g.fillText('◆', x, y); }
     g.restore();
-    UI.heroArrow(g, 64, 64, P.visYaw, 1);
+    UI.heroArrow(g, 64, 64, rot ? Math.PI : P.visYaw, 1);
     if (rot) { const nx = 64 + Math.sin(rot) * 54, ny = 64 - Math.cos(rot) * 54; g.fillStyle = '#ffcf6a'; g.font = 'bold 11px monospace'; g.fillText('N', nx, ny); }   // where north is now
   };
 
@@ -12713,6 +12730,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       el.value = S[id] !== undefined ? S[id] : def; txt(); el.oninput = () => { S[id] = +el.value; txt(); UI.saveSettings(); }; };
     const see = $('o-see'); see.value = String(S.seeMode !== undefined ? S.seeMode : 2); see.onchange = () => { S.seeMode = +see.value; UI.saveSettings(); };
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
+    const mmr = $('o-mmrot'); if (mmr) { mmr.value = S.mmRotate ? '1' : '0'; mmr.onchange = () => { S.mmRotate = mmr.value === '1'; UI.saveSettings(); }; }
     const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };
     const fpsEl = $('o-fps'); fpsEl.checked = S.showFps !== false; fpsEl.onchange = () => { S.showFps = fpsEl.checked; UI.saveSettings(); };
@@ -14054,6 +14072,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const i0 = Math.floor((P.pos.x - R + S / 2) / FC), i1 = Math.floor((P.pos.x + R + S / 2) / FC), j0 = Math.floor((P.pos.z - R + S / 2) / FC), j1 = Math.floor((P.pos.z + R + S / 2) / FC);
     for (let j = Math.max(0, j0); j <= Math.min(FN - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(FN - 1, i1); i++)
       if (Math.hypot((i + 0.5) * FC - S / 2 - P.pos.x, (j + 0.5) * FC - S / 2 - P.pos.z) < R) { if (!G.fog[j * FN + i]) G.fogVer = (G.fogVer || 0) + 1; G.fog[j * FN + i] = 1; }
+    for (const it of GW.World.interact) if (it.type === 'sunkstair' && !G.discovered[it.id] && Math.hypot(it.x - P.pos.x, it.z - P.pos.z) < 14) { G.discovered[it.id] = true; UI.discovery('a drowned stair', it.lake.name.toLowerCase(), 'something waits beneath the water'); gainXP(40); }
     for (const f of GW.World.fires) if (!f.rest.own && !G.discovered[f.rest.name] && Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 16) { G.discovered[f.rest.name] = true; UI.discovery('a fire', f.rest.name, 'rest and travel from here'); }
     const r = GW.World.regionAt(P.pos.x, P.pos.z);
     if (r !== G.region) { const R0 = GW.World.REGIONS[r], lv = GW.World.regionLevels(r); if (G.region) UI.banner(R0.sub + '  ·  lv ' + lv[0] + '–' + lv[1], R0.name, 3.6, R0.col); G.region = r; }
@@ -14501,6 +14520,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     else if (it.type === 'tomb') enterLevel({ kind: 'tomb', id: it.id, seed: 7100 + it.id.length * 31 + (it.quest ? 5 : 0) + it.name.length, region: 'tomb', lvl: 2, floors: it.floors, quest: it.quest,
       names: it.floors > 1 ? [it.name, 'THE SCRIBE\'S REST'] : [it.name], back: { x: it.x, z: it.z } });
     else if (it.type === 'relic') takeRelic(it);
+    else if (it.type === 'sunkstair') { const Lk = it.lake, Wd = GW.World, reg = Wd.regionAt(Lk.x, Lk.z);
+      enterLevel({ kind: 'tomb', layout: 'flooded', id: it.id, seed: 5300 + Math.round(Lk.x * 0.37 + Lk.z * 0.11), region: reg, lvl: Wd.enemyLevelAt(Lk.x, Lk.z) + 1, floors: 1, names: [Lk.name + ' · THE DROWNED STAIR'], back: { x: Lk.x, z: Lk.z + 3.5 } }); }
     else if (it.type === 'cave') enterLevel({ kind: 'cave', id: 'cave:' + it.poi.id, seed: it.poi.seed, region: it.poi.region, lvl: it.poi.lvl + 2, floors: 1, names: ['THE CAVE'], back: { x: it.x, z: it.z + 2 } });
     else if (it.type === 'castle') { const L = GW.World.L; enterLevel({ kind: 'castle', id: 'dunmaer', seed: 9137, region: 'high', lvl: 1 + Math.floor(Math.hypot(L.dunmaer.x, L.dunmaer.z) / GW.World.LVLD) + 3, floors: 3,
       names: ['THE GATEHALL', 'THE GREAT HALL', 'THE CROWN TOWER'], back: { x: it.x, z: it.z + 2.5 } }); }
@@ -14993,6 +15014,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       const W = GW.World; if (md === 6 && !G._heroLamp && W.lights) G._heroLamp = W.lights.add(0, -999, 0, new THREE.Color(1.0, 0.62, 0.3), 6, 0.6);
       if (G._heroLamp) { if (md === 6) G._heroLamp.p.set(G.player.pos.x, G.player.pos.y + 2.2, G.player.pos.z); else { W.lights.remove(G._heroLamp); G._heroLamp = null; } } GW.LU.uSwirl.value = S0.swirl !== undefined ? S0.swirl : 0.25; }
     const gu0 = GW.World.grass.mat.uniforms;
+    gu0.uSpeckK.value = GW.clamp(Math.pow(18 / D, 0.85), 0.3, 1.15);   // dandelions keep their size in the world as you zoom
     const gs = UI.settings.grassSize || 1;   // match the title-screen look: ~26 px straws, ~2.5 px wide (CSS px)
     gu0.uPx.value.set(2 / G.R.W, 2 / G.R.H); gu0.uLineW.value = 0.8 * gs * G.R.dpr * Math.min(1.5, Math.sqrt(gz)); gu0.uLen.value = 20 * gs * G.R.dpr * Math.min(1.6, Math.sqrt(gz));
     const gu = GW.World.grass.mat.uniforms;

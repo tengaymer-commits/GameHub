@@ -873,6 +873,7 @@
     const i0 = Math.floor((P.pos.x - R + S / 2) / FC), i1 = Math.floor((P.pos.x + R + S / 2) / FC), j0 = Math.floor((P.pos.z - R + S / 2) / FC), j1 = Math.floor((P.pos.z + R + S / 2) / FC);
     for (let j = Math.max(0, j0); j <= Math.min(FN - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(FN - 1, i1); i++)
       if (Math.hypot((i + 0.5) * FC - S / 2 - P.pos.x, (j + 0.5) * FC - S / 2 - P.pos.z) < R) { if (!G.fog[j * FN + i]) G.fogVer = (G.fogVer || 0) + 1; G.fog[j * FN + i] = 1; }
+    for (const it of GW.World.interact) if (it.type === 'sunkstair' && !G.discovered[it.id] && Math.hypot(it.x - P.pos.x, it.z - P.pos.z) < 14) { G.discovered[it.id] = true; UI.discovery('a drowned stair', it.lake.name.toLowerCase(), 'something waits beneath the water'); gainXP(40); }
     for (const f of GW.World.fires) if (!f.rest.own && !G.discovered[f.rest.name] && Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 16) { G.discovered[f.rest.name] = true; UI.discovery('a fire', f.rest.name, 'rest and travel from here'); }
     const r = GW.World.regionAt(P.pos.x, P.pos.z);
     if (r !== G.region) { const R0 = GW.World.REGIONS[r], lv = GW.World.regionLevels(r); if (G.region) UI.banner(R0.sub + '  ·  lv ' + lv[0] + '–' + lv[1], R0.name, 3.6, R0.col); G.region = r; }
@@ -1320,6 +1321,8 @@
     else if (it.type === 'tomb') enterLevel({ kind: 'tomb', id: it.id, seed: 7100 + it.id.length * 31 + (it.quest ? 5 : 0) + it.name.length, region: 'tomb', lvl: 2, floors: it.floors, quest: it.quest,
       names: it.floors > 1 ? [it.name, 'THE SCRIBE\'S REST'] : [it.name], back: { x: it.x, z: it.z } });
     else if (it.type === 'relic') takeRelic(it);
+    else if (it.type === 'sunkstair') { const Lk = it.lake, Wd = GW.World, reg = Wd.regionAt(Lk.x, Lk.z);
+      enterLevel({ kind: 'tomb', layout: 'flooded', id: it.id, seed: 5300 + Math.round(Lk.x * 0.37 + Lk.z * 0.11), region: reg, lvl: Wd.enemyLevelAt(Lk.x, Lk.z) + 1, floors: 1, names: [Lk.name + ' · THE DROWNED STAIR'], back: { x: Lk.x, z: Lk.z + 3.5 } }); }
     else if (it.type === 'cave') enterLevel({ kind: 'cave', id: 'cave:' + it.poi.id, seed: it.poi.seed, region: it.poi.region, lvl: it.poi.lvl + 2, floors: 1, names: ['THE CAVE'], back: { x: it.x, z: it.z + 2 } });
     else if (it.type === 'castle') { const L = GW.World.L; enterLevel({ kind: 'castle', id: 'dunmaer', seed: 9137, region: 'high', lvl: 1 + Math.floor(Math.hypot(L.dunmaer.x, L.dunmaer.z) / GW.World.LVLD) + 3, floors: 3,
       names: ['THE GATEHALL', 'THE GREAT HALL', 'THE CROWN TOWER'], back: { x: it.x, z: it.z + 2.5 } }); }
@@ -1812,6 +1815,7 @@
       const W = GW.World; if (md === 6 && !G._heroLamp && W.lights) G._heroLamp = W.lights.add(0, -999, 0, new THREE.Color(1.0, 0.62, 0.3), 6, 0.6);
       if (G._heroLamp) { if (md === 6) G._heroLamp.p.set(G.player.pos.x, G.player.pos.y + 2.2, G.player.pos.z); else { W.lights.remove(G._heroLamp); G._heroLamp = null; } } GW.LU.uSwirl.value = S0.swirl !== undefined ? S0.swirl : 0.25; }
     const gu0 = GW.World.grass.mat.uniforms;
+    gu0.uSpeckK.value = GW.clamp(Math.pow(18 / D, 0.85), 0.3, 1.15);   // dandelions keep their size in the world as you zoom
     const gs = UI.settings.grassSize || 1;   // match the title-screen look: ~26 px straws, ~2.5 px wide (CSS px)
     gu0.uPx.value.set(2 / G.R.W, 2 / G.R.H); gu0.uLineW.value = 0.8 * gs * G.R.dpr * Math.min(1.5, Math.sqrt(gz)); gu0.uLen.value = 20 * gs * G.R.dpr * Math.min(1.6, Math.sqrt(gz));
     const gu = GW.World.grass.mat.uniforms;

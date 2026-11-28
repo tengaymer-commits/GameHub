@@ -591,14 +591,17 @@
   W.REGIONS = REGIONS; W.CORE = CORE;
   W.pathAt = (x, z) => x > 9000 ? 99 : sample('P', x, z);
   W.inWater = (x, z) => x > 9000 ? !!(GW.Dungeon && GW.Dungeon.cur && GW.Dungeon.cur.inWater(x, z)) : sample('R', x, z) < RIVER_W - 0.6 && !W.onBridge(x, z);
+  // every pond and lake hides a drowned stair on a ruined islet in its middle
+  const isleAt = (x, z) => { for (const Lk of LAKES) if (Lk.isle && Math.hypot(x - Lk.x, z - Lk.z) < 6.2) return Lk; return null; };
+  W.isleAt = isleAt;
   W.onBridge = (x, z) => {
-    if (bridgeAt(x, z)) return true;
+    if (bridgeAt(x, z) || isleAt(x, z)) return true;
     const b = W.bridge; if (!b) return false;
     const dx = x - b.x, dz = z - b.z;
     const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
     return Math.abs(u) < 1.6 && Math.abs(v) < b.len / 2;
   };
-  W.groundY = (x, z) => { const q = bridgeAt(x, z); if (q) return Math.max(W.heightAt(x, z), bridgeDeckY(q.b, q.along)); return W.onBridge(x, z) ? Math.max(W.heightAt(x, z), 0.35) : W.heightAt(x, z); };
+  W.groundY = (x, z) => { const il = isleAt(x, z); if (il) return Math.max(W.heightAt(x, z), il.y + 0.55); const q = bridgeAt(x, z); if (q) return Math.max(W.heightAt(x, z), bridgeDeckY(q.b, q.along)); return W.onBridge(x, z) ? Math.max(W.heightAt(x, z), 0.35) : W.heightAt(x, z); };
   W.riverDist = (x, z) => x > 9000 ? 99 : nearest(segsNear(RIDX, x - 1, z - 1, x + 1, z + 1), x, z, 60)[0];
   W.nearestRiver = function (x, z) {
     let best = null, bd = 1e9;
@@ -790,6 +793,19 @@
     W.grass = buildGrass(scene, tMap, opts.grassCount || 26000);
 
     // (the Vale's crossing is one of the BRIDGES below, squared to its path like every other)
+    // ---- the drowned stairs: a ring of broken stones on a slab islet, a stair going down under the water ----
+    { const slabM = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x7a7e78, fill: 0.08 }), mossM = GW.mat({ id: ID.MASONRY, tex: 1, color: 0x5a6a4a, fill: 0.08 }), darkM = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x0a1418, unlit: true }), glowM = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x4ab8c8, unlit: true });
+      LAKES.forEach((Lk, li) => { Lk.isle = true; const g = new THREE.Group(), y = Lk.y + 0.3, r2 = GW.rand(900 + li * 17); g.position.set(Lk.x, 0, Lk.z);
+        const slab = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.8, 1.4, 14), slabM); slab.position.y = y - 0.45; g.add(slab);
+        for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + r2() * 0.3, h = 0.6 + r2() * 2.4, st = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), k % 3 ? slabM : mossM); st.position.set(Math.cos(a) * 5.3, y + 0.25 + h / 2, Math.sin(a) * 5.3); st.rotation.set((r2() - 0.5) * 0.25, a, (r2() - 0.5) * 0.25); g.add(st); }
+        const hole = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 3.0), darkM); hole.position.set(0, y + 0.27, 0); g.add(hole);
+        for (let k = 0; k < 4; k++) { const tr = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.45), slabM); tr.position.set(0, y + 0.22 - k * 0.28, -1.1 + k * 0.6); g.add(tr); }
+        for (const sx of [-1.5, 1.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.0, 3.2), mossM); p.position.set(sx, y + 0.5, 0); g.add(p); }
+        const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glowM); rune.position.set(0, y + 1.6, 1.8); g.add(rune); W.flames.push({ m: rune, s: 2, base: 1 });
+        scene.add(g); W.lights.add(Lk.x, y + 1.4, Lk.z + 1.8, new THREE.Color(0.3, 0.7, 0.8), 7, 0.4);
+        W.interact.push({ type: 'sunkstair', lake: Lk, id: 'isle:' + Lk.name, x: Lk.x, z: Lk.z, r: 3.2, label: 'Go down the drowned stair' });
+      }); }
+
     // ---- bridges over the other rivers: stone on the King's roads, timber elsewhere ----
     {
       const wood = GW.mat({ id: ID.PLANKS, tex: 2, color: 0x7a5a3e, fill: 0.1 }), stone = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x8a8a8e, fill: 0.08 }), stoneD = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x606064, fill: 0.06 });
@@ -2103,10 +2119,10 @@
     g.setIndex(idx);
     const push = Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0));
     const m = new THREE.ShaderMaterial({
-      uniforms: Object.assign({ uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
+      uniforms: Object.assign({ uSpeckK: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, tMap: { value: tMap }, uWorld: { value: SIZE }, uPush: { value: push }, uScale: { value: 1.0 }, uWidth: { value: 1.0 }, uPx: { value: new THREE.Vector2(0.002, 0.003) }, uLineW: { value: 1.0 }, uLen: { value: 20 }, uTurf: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uFlowers: { value: 0.5 }, uFlowerK: { value: 1 } }, GW.LU),
       side: THREE.DoubleSide,
       vertexShader: `attribute vec3 aOff; attribute vec2 aV;
-        uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+        uniform float uSpeckK; uniform vec2 uCenter; uniform float uSize; uniform sampler2D tMap; uniform float uWorld; uniform vec3 uPush[6]; uniform float uScale; uniform float uTime; uniform float uWidth; uniform vec2 uPx; uniform float uLineW; uniform float uLen; uniform float uTurf; uniform vec2 uShift; uniform float uFlowers; uniform float uGroundO; uniform float uSwirl; uniform float uFlowerK; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
         varying vec3 vW; varying vec3 vCol; varying float vT; varying float vSpeck; varying float vAc; varying vec2 vGl;
         float gh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -2162,8 +2178,8 @@
           vec2 nrm = vec2(-dir.y, dir.x);
           float t = aV.y;
           bool speck = uTurf > 1.5 && vis * edgeF > 0.5 && fract(sd * 97.13) < uFlowers * uFlowerK * (0.045 + 0.17 * smoothstep(0.5, 0.85, vn(wp * 0.18 + 21.0)));
-          float L2 = speck ? uLineW * 11.5 : lenPx;
-          float wpx = speck ? uLineW * 3.9 : uLineW;
+          float L2 = speck ? uLineW * 11.5 * uSpeckK : lenPx;
+          float wpx = speck ? uLineW * 3.9 * uSpeckK : uLineW;
           if (speck) dir = vec2(0.0, 1.0);
           vec4 cp = cr;
           float sx = aV.x, st = t;
