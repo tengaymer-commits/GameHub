@@ -13,6 +13,7 @@
   const KEYMAP = { Space: 'roll', KeyH: 'horse', Digit1: 'a1', Digit2: 'a2', Digit3: 'a3', Digit4: 'a4', KeyB: 'book', KeyX: 'swap', KeyQ: 'potion', KeyE: 'interact', KeyF: 'fire', KeyR: 'potion', KeyJ: 'attack', KeyK: 'roll', KeyC: 'gear', KeyI: 'inv', KeyM: 'map' };
   I.press = function (a) { I.pressed[a] = true; };
   I.consume = function () { const p = I.pressed; I.pressed = {}; return p; };
+  UI.mouseLook = () => false;
   UI.initInput = function (game) {
     window.addEventListener('keydown', e => {
       if (e.repeat) return;
@@ -27,6 +28,12 @@
     window.addEventListener('blur', () => { I.keys = {}; });   // alt-tab away: don't leave keys stuck down
     const cv = $('gl');
     cv.addEventListener('mousemove', e => { I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.used = true; });
+    // third person, modern style: click to capture the mouse; moving it turns the camera (and where you strike), Esc lets go
+    UI.mouseLook = () => document.pointerLockElement === cv;
+    document.addEventListener('pointerlockchange', () => { const ch = $('xhair') || (() => { const d = document.createElement('div'); d.id = 'xhair'; d.textContent = '+'; document.body.appendChild(d); return d; })(); ch.style.display = UI.mouseLook() ? 'block' : 'none'; });
+    document.addEventListener('mousemove', e => { if (!UI.mouseLook() || game.state !== 'play') return; const S = UI.settings, k = S.mouseSens || 1;
+      S.camYaw = ((S.camYaw || 0) - e.movementX * 0.0026 * k) % (Math.PI * 2); S.tpPitch = GW.clamp((S.tpPitch !== undefined ? S.tpPitch : 0.42) + e.movementY * 0.0021 * k, -0.15, 0.95); });
+    cv.addEventListener('mousedown', e => { if (e.button === 0 && UI.settings.control === 'third' && game.state === 'play' && !game.dungeon && !UI.mouseLook() && cv.requestPointerLock) { cv.requestPointerLock(); e.stopImmediatePropagation(); } }, true);
     // hold the middle button and drag: orbit (left/right) and tilt (up/down) the camera
     let orbit = null, lastMid = 0;
     cv.addEventListener('mousedown', e => {
@@ -575,7 +582,7 @@
     };
     const gl = $('o-glyph'), q = $('o-quality'), v = $('o-vol'), m = $('o-mus'), sh = $('o-shake'), pu = $('o-pure');
     const ti = $('o-tilt'), ctl = $('o-control');
-    const ctlNote = () => { $('o-control-note').textContent = S.control === 'third' ? 'A low camera just behind the knight, turning with him. Look around with middle mouse; the wheel sets the distance. Attacks still go toward the cursor.' : S.control === 'follow'
+    const ctlNote = () => { $('o-control-note').textContent = S.control === 'third' ? 'A low camera behind the knight. Click the game to take the mouse: moving it turns the camera, WASD runs where you look, left click strikes ahead, right click blocks, the wheel sets the distance. Esc gives the mouse back.' : S.control === 'follow'
       ? 'The camera swings behind the knight as he runs. Hold middle mouse to look around.'
       : 'Move with WASD or the stick: the knight faces where he walks. The camera stays put. Attacks and skills go toward the mouse cursor.'; };
     ctl.value = S.control || 'free'; ctlNote();

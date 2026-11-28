@@ -302,3 +302,5 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
 .f-sec { letter-spacing: .25em; color: #b0a070; border-bottom: 1px solid #2a2e38; padding-bottom: 3px; }
 #quest { background: linear-gradient(270deg, rgba(0,0,0,.45), transparent); padding: 6px 8px; border-right: 2px solid rgba(255,200,90,.5); }
 #toasts > *, .toast { border-radius: 2px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+
+#xhair { position: fixed; left: 50%; top: 46%; transform: translate(-50%,-50%); color: rgba(255,240,200,.8); font-size: 18px; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 20; display: none; }

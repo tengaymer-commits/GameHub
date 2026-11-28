@@ -1791,10 +1791,11 @@
     let D = (portrait ? 16.5 : 16) * (TP ? GW.clamp((UI.settings.zoom || 1.3) * 0.45, 0.35, 0.9) : (UI.settings.zoom || 1.3));
     if (G.bossActive) D *= 1.2;
     GW.LU.uFogStart.value = D * lensK + (D * 2.5 + 10) * VD;
-    if (!G.dungeon) { GW.LU.uFog.value = 0.012 / Math.max(1, VD * 1.4); if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
+    if (!G.dungeon && TP) { GW.LU.uFog.value = 0.0028 / Math.max(1, VD * 0.8); GW.LU.uFogStart.value = 60; if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
+    else if (!G.dungeon) { GW.LU.uFog.value = 0.012 / Math.max(1, VD * 1.4); if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
     if (G._vd !== VD) { G._vd = VD; GW.World.setViewDistance(VD); }
     // close up the glyphs grow so the letters read; far out they shrink into a dense texture
-    const gz = GW.clamp(Math.pow(16 / D, 1.4), 1, 3.2);
+    const gz = TP ? 1 : GW.clamp(Math.pow(16 / D, 1.4), 1, 3.2);
     if (Math.abs(gz - (G.R.glyphZoom || 1)) > 0.03) { G.R.glyphZoom = gz; G.R.updateCells(); }
     // grass turns into ASCII as you zoom in (normal straws when zoomed out)
     GW.World.grass.mat.uniforms.uFlowers.value = UI.settings.flowers !== undefined ? UI.settings.flowers : 0.5;
@@ -1806,7 +1807,7 @@
     G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false ? 0 : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
-      GW.LU.uGroundO.value = v('groundO', 0.4);
+      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4);
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
       GW.LU.uXray.value = md === 0 ? 0 : ([1, 2, 5].includes(md) ? (G.heroInside ? 1 : 0) : (G.heroInside || G.heroHidden ? 1 : 0)); }
@@ -1823,12 +1824,12 @@
     gu.uWidth.value = Math.max(1, D / 18) * (G.R.H > 1400 ? 1.15 : 1);
     const S = UI.settings;
     // follow mode: swing gently behind the hero while he runs forward-ish (strafing/backpedal don't spin it)
-    if (S.follow && P._mv && G.state === 'play' && !UI.orbiting) {
+    if (S.follow && P._mv && G.state === 'play' && !UI.orbiting && !UI.mouseLook()) {
       const h = P.yaw, camFwd = (S.camYaw || 0) + Math.PI;
       const a = GW.angDiff(camFwd, h), w = TP ? 1 : Math.pow(Math.max(0, Math.cos(a)), 1.5);
       S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
-    const pitch = TP ? GW.clamp((S.camPitch || 0.98) * 0.4, 0.2, 0.55) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
+    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.42, -0.15, 0.95) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
     const po = portrait ? 2.6 : 0;
@@ -1879,6 +1880,7 @@
   const _gv = new V3();
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new V3(0, 1, 0), 0), ndc = new THREE.Vector2(), hit = new V3();
   function aimPoint() {
+    if (UI.mouseLook()) { const C = G.camera, P = G.player; C.getWorldDirection(_gv); _gv.y = 0; _gv.normalize(); return new V3(P.pos.x + _gv.x * 6, P.pos.y + 0.9, P.pos.z + _gv.z * 6); }
     if (I.touch || !I.mouse.used) return null;
     ndc.set(I.mouse.x / window.innerWidth * 2 - 1, -(I.mouse.y / window.innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, G.camera);
@@ -1892,6 +1894,7 @@
     requestAnimationFrame(loop);
     let dt = Math.max(0, Math.min(0.05, (now - G.last) / 1000)); G.last = now;   // never negative (rAF stamps can trail performance.now())
     G.t += dt; frame++;
+    if (UI.mouseLook() && (G.state !== 'play' || G.dungeon || UI.settings.control !== 'third' || UI.inDialog())) document.exitPointerLock();   // menus, dialogue and dungeons give the mouse back
     GW.LU.uTime.value = G.t;
     const pressed = I.consume();
     if (pressed.menu) {
@@ -2088,6 +2091,7 @@
     LU.uAmb.value.copy(NIGHT.amb).lerp(DAY.amb, k);
     LU.uMoonCol.value.copy(NIGHT.key).lerp(DAY.key, k).lerp(DUSK, dusk * 0.5);
     LU.uFogCol.value.copy(NIGHT.fog).lerp(DAY.fog, k).lerp(C3(0.3, 0.17, 0.12), dusk * 0.4);
+    if (UI.settings.control === 'third') LU.uFogCol.value.lerp(C3(0.06, 0.08, 0.13).lerp(C3(0.5, 0.62, 0.78), k).lerp(C3(0.62, 0.42, 0.34), dusk * 0.5), 0.85);   // the haze takes the horizon's colour
     LU.uDayLight.value = GW.lerp(NIGHT.light, DAY.light, k);
     // "darkness" setting: moodier days, much darker nights; torches and the hero carry the scene
     const dk = S.dark || 0, df = 1 - dk * GW.lerp(0.55, 0.28, k);

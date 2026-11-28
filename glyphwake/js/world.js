@@ -780,7 +780,7 @@
         for (let i = 0; i < pos.count; i++) { const x = fxz[i * 2] + cx, z = fxz[i * 2 + 1] + cz, h = smp(D.H, x, z), r = Math.hypot(x - px, z - pz);
           pos.setXYZ(i, x, h - (r < 360 ? 2.5 : 0.6), z);
           const fi = GW.clamp(Math.floor((x + HALF) / cell), 0, Nm - 1), fj = GW.clamp(Math.floor((z + HALF) / cell), 0, Nm - 1), k = fj * Nm + fi; bb.fill(0); if (D.B[k]) bb[D.B[k] - 1] = D.BW[k];
-          const c = mapColour(bb, D.R[k], D.Pd[k], x, z, h); col.setXYZ(i, c[0] / 255 * 0.62, c[1] / 255 * 0.62, c[2] / 255 * 0.62); }
+          const c = mapColour(bb, D.R[k], D.Pd[k], x, z, h); col.setXYZ(i, c[0] / 255 * 0.85, c[1] / 255 * 0.85, c[2] / 255 * 0.85); }
         fg.computeVertexNormals(); pos.needsUpdate = true; col.needsUpdate = true;
       };
     }
