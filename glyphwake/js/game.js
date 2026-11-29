@@ -2040,7 +2040,7 @@
         const mv = { x: mv0.x * cs + mv0.z * sn, z: -mv0.x * sn + mv0.z * cs };
         const aim = aimPoint();
         input = { mx: mv.x, mz: mv.z, aim, aimHeld: I.mouse.down,
-          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, tpFace: UI.mouseLook() && (G.lockT || G.enemies.some(e => e.alive && e.aggro && e.distTo(P.pos) < 18) || I.mouse.right || I.mouse.down) ? (UI.settings.camYaw || 0) + Math.PI : null, roll: UI.settings.control === 'third' && !G.dungeon ? pressed.roll2 : pressed.roll, jump: UI.settings.control === 'third' && !G.dungeon ? pressed.roll : pressed.jump,
+          attack: pressed.attack || pressed.click, attackHeld: I.mouse.down || I.holdAttack || !!I.keys.KeyJ, block: I.mouse.right || I.holdBlock || !!I.keys.KeyV, tpFace: UI.mouseLook() && (G.lockT || G.enemies.some(e => e.alive && e.aggro && e.distTo(P.pos) < 18) || I.mouse.right || I.mouse.down) ? (UI.settings.camYaw || 0) + Math.PI : null, roll: UI.settings.control === 'third' && !G.dungeon ? pressed.roll2 : pressed.roll, jump: UI.settings.control === 'third' && !G.dungeon ? pressed.roll || pressed.jump : pressed.jump,
           swap: pressed.swap, a1: pressed.a1, a2: pressed.a2, a3: pressed.a3, a4: pressed.a4, potion: pressed.potion, sprint: !!(I.keys.ShiftLeft || I.keys.ShiftRight) };
         if (P.horse && P.horse.ridden) { input.attackHeld = input.block = false; input.swap = input.attack = input.roll = input.a1 = input.a2 = input.a3 = input.a4 = input.potion = false; }
         const it = nearestInteract();

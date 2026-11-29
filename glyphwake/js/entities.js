@@ -718,7 +718,14 @@
       if (d2 < rr * rr && d2 > 1e-5) { const d = Math.sqrt(d2), k = (rr - d) / d * 0.5; this.pos.x += dx * k; this.pos.z += dz * k; }
     }
     W.collide(this.pos, this.radius * 0.8);   // floating foes too: walls, doors and dungeon rock stop them
-    const gy = W.groundY(this.pos.x, this.pos.z);
+    let gy = W.groundY(this.pos.x, this.pos.z);
+    // climbing stones: a foe hops up onto one less than about a metre above its feet; taller sides stop it
+    if (!G.dungeon && !this.T.boss) for (const s of W.platsNear(this.pos.x, this.pos.z)) {
+      const dx = this.pos.x - s.x, dz = this.pos.z - s.z, d = Math.hypot(dx, dz), rr = s.r + this.radius * 0.7;
+      if (d >= rr) continue;
+      if (s.top - this.pos.y < 1.25) gy = Math.max(gy, s.top);
+      else if (d > 1e-4) { this.pos.x = s.x + dx / d * rr; this.pos.z = s.z + dz / d * rr; }
+    }
     this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 15);
     this.model.position.copy(this.pos); this.model.position.y += this.liftY || 0; this.model.rotation.y = this.yaw;
     this.shadow.position.set(this.pos.x, gy + 0.03, this.pos.z);
@@ -759,6 +766,7 @@
     if (this.didHit) return false;
     const P = G.player, dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, d = Math.hypot(dx, dz);
     if (d > range + 0.45) return false;
+    if (P.pos.y - this.pos.y - (this.liftY || 0) > 2.3 + (this.T.boss ? 1.5 : 0)) return false;   // up on a ledge, out of reach
     if (half < Math.PI && Math.abs(GW.angDiff(this.yaw, Math.atan2(dx, dz))) > half) return false;
     this.didHit = true;
     const parried = G.hurtPlayer(dmg * (this.dmgMul || 1), this.pos, Object.assign({ src: this }, opts));

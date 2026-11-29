@@ -97,13 +97,18 @@ body:not(.playing) #compass { display: none; }
 .tb { position: absolute; pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; background: rgba(8,10,16,.55); border: 1px solid rgba(200,210,230,.35); font-size: 20px; overflow: hidden; }
 .tb:active, .tb.down { background: rgba(255,207,106,.25); }
 .tb.big { width: 78px; height: 78px; right: 6px; bottom: 6px; font-size: 30px; }
-.tb[data-act=roll] { right: 96px; bottom: 0; }
-.tb[data-act=s2] { right: 92px; bottom: 62px; }
-.tb[data-act=s3] { right: 52px; bottom: 112px; }
-.tb[data-act=s4] { right: 0; bottom: 100px; }
+/* right-thumb cluster around the strike button: dodge, jump, block; skills in a row above; utilities to the left */
+.tb[data-act=roll] { right: 96px; bottom: 2px; }
+.tb[data-act=jump] { right: 88px; bottom: 60px; }
+.tb[data-act=block] { right: 40px; bottom: 98px; }
+.tb[data-act=a1], .tb[data-act=a2], .tb[data-act=a3], .tb[data-act=a4] { width: 46px; height: 46px; bottom: 160px; font-size: 17px; }
+.tb[data-act=a1] { right: 150px; } .tb[data-act=a2] { right: 100px; } .tb[data-act=a3] { right: 50px; } .tb[data-act=a4] { right: 0; }
 .tb.sm { width: 40px; height: 40px; font-size: 15px; }
-.tb[data-act=potion] { right: 150px; bottom: 112px; color: var(--hp); }
-.tb[data-act=interact] { right: 108px; bottom: 150px; color: var(--gold); }
+.tb[data-act=potion] { right: 156px; bottom: 6px; color: var(--hp); }
+.tb[data-act=interact] { right: 150px; bottom: 56px; color: var(--gold); }
+.tb[data-act=fire] { right: 140px; bottom: 106px; }
+.tb[data-act=map], .tb[data-act=book], .tb[data-act=swap], .tb[data-act=horse] { bottom: 214px; }
+.tb[data-act=map] { right: 0; } .tb[data-act=book] { right: 46px; } .tb[data-act=swap] { right: 92px; } .tb[data-act=horse] { right: 138px; }
 .tb em { position: absolute; right: 6px; bottom: 2px; font-size: 9px; font-style: normal; color: var(--fg); }
 .tb.sk i { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.7); }
 .tb.sk b { position: relative; z-index: 1; font-weight: 400; }
