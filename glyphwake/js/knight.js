@@ -197,8 +197,13 @@
 
     K.bindPose(rig);
     // ---- Blender-built armour (tools/blender/build_armor.py), fitted to the rig in model space ----
+    const pieceMat = key => { const it = K.item(key); if (!it || !it.armor && it.set === ID.BODY) return null; const f = (P.inv.aforge || {})[key], c = new THREE.Color(it.color);
+      if (f && f.metal && f.metal !== 'iron' && K.forgeable(it)) c.lerp(new THREE.Color(GW.Forge.METALS[f.metal].color), 0.65);
+      return M({ id: it.set, color: c.getHex(), rim: it.set === ID.PLATE ? 0.6 : 0.4, spec: it.set === ID.PLATE ? 1.6 : 0, fill: 0.06 }); };
     const AR = GW.Assets.gltf.armor;
-    const useHelm = !!AR && gear.helm === 'greathelm', useBody = !!AR && gear.chest === 'knightplate', useCloak = !!AR && gear.cloak !== 'none';
+    // which Blender pieces to show: each is tagged with the gear key it belongs to (crafted pieces show their look's shape)
+    const shows = key => key === 'cloak' ? gear.cloak !== 'none' : (K.slotOf(key) && gear[K.slotOf(key)] === key);
+    const bSlots = {}; let useHelm = false;
     if (AR) {
       AR.scene.updateMatrixWorld(true);
       const am = {
@@ -213,15 +218,17 @@
       AR.scene.traverse(o => {
         if (!o.isMesh) return;
         const nm = (o.name.startsWith('arm__') ? o.name : (o.parent && o.parent.name) || '').split('__');
-        if (nm[0] !== 'arm') return;
-        const bone = nm[1].replace(/_([LR])$/, '.$1'), piece = nm[2];
-        const isHelm = /^helm|^visor/.test(piece), isCloak = piece === 'cloak';
-        if (isHelm ? !useHelm : isCloak ? !useCloak : !useBody) return;
+        if (nm[0] !== 'arm' || !nm[3]) return;
+        const key = nm[3].replace(/[._]\d+$/, '');
+        if (!shows(key)) return;
+        const bone = nm[1].replace(/_([LR])$/, '.$1'), slot = key === 'cloak' ? 'cloak' : K.slotOf(key);
+        bSlots[slot] = true; if (slot === 'helm') useHelm = true;
         const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
-        const mn = o.material.name;
-        const mesh = new THREE.Mesh(geo, isCloak ? am.cloak : isHelm && dots ? helmM : am[mn] || am.plate);
+        const mn = (o.material.name || '').replace(/\.\d+$/, ''), own = mn === 'main' || mn === 'plate' || mn === 'plateDark';
+        const mat = slot === 'cloak' && key === 'cloak' ? am.cloak : own ? (slot === 'helm' ? helmM : (bSlots['m_' + slot] || (bSlots['m_' + slot] = pieceMat(real[slot]) || am.plate))) : am[mn] || am.plate;
+        const mesh = new THREE.Mesh(geo, mat);
         mesh.frustumCulled = false;
-        if (isCloak) P.cloak = null;
+        if (slot === 'cloak') P.cloak = null;
         P.attachments.push(rig.attach(bone, mesh, new THREE.Matrix4()));
       });
     }
@@ -265,7 +272,7 @@
     P.attachments.push(rig.attach('Head', head, new THREE.Matrix4().makeTranslation(headC.x, headC.y, headC.z)));
     // ---- cloak from the shoulders, on the chest bone ----
     P.cloak = null;
-    if (gear.cloak !== 'none' && !useCloak) {
+    if (gear.cloak !== 'none' && !bSlots.cloak) {
       const cm = M({ id: CL.set, color: CL.color, rim: 0.4 });
       const sh = rig.boneModel('Shoulder.L');
       const g = new THREE.CylinderGeometry(0.17, 0.36, 1.05, 12, 5, true, Math.PI * 0.55, Math.PI * 0.9); g.translate(0, -0.52, 0);
@@ -276,9 +283,6 @@
       P.attachments.push(rig.attach('Chest', holder, new THREE.Matrix4().makeTranslation(0, sh.y + 0.04, -0.08)));
     }
     // ---- shoulders, gloves, legs, boots: shaped pieces fitted between the rig's bones, tinted by their forged metal ----
-    const pieceMat = key => { const it = K.item(key); if (!it || !it.armor && it.set === ID.BODY) return null; const f = (P.inv.aforge || {})[key], c = new THREE.Color(it.color);
-      if (f && f.metal && f.metal !== 'iron' && K.forgeable(it)) c.lerp(new THREE.Color(GW.Forge.METALS[f.metal].color), 0.65);
-      return M({ id: it.set, color: c.getHex(), rim: it.set === ID.PLATE ? 0.6 : 0.4, spec: it.set === ID.PLATE ? 1.6 : 0, fill: 0.06 }); };
     const up = new THREE.Vector3(0, 1, 0);
     const limb = (bA, bB, f0, f1, r0, r1, mat, attachTo) => { const A = rig.boneModel(bA), B = rig.boneModel(bB), d = B.clone().sub(A), L = d.length(); if (L < 1e-3) return;
       const g = new THREE.CylinderGeometry(r1, r0, L * (f1 - f0), 10, 2, false); const m = new THREE.Mesh(g, mat); m.frustumCulled = false;
@@ -287,7 +291,7 @@
     const blob = (bA, toward, geo, mat, off, attachTo) => { const A = rig.boneModel(bA), T = toward ? rig.boneModel(toward) : A.clone().add(up), d = T.clone().sub(A).normalize();
       const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; const q = new THREE.Quaternion().setFromUnitVectors(up, d);
       P.attachments.push(rig.attach(attachTo || bA, m, new THREE.Matrix4().compose(A.clone().addScaledVector(d, off || 0), q, new THREE.Vector3(1, 1, 1)))); return m; };
-    const shK = real.shoulders, gK = real.gloves, lK = real.legs, bK = real.boots;
+    const shK = bSlots.shoulders ? null : real.shoulders, gK = bSlots.gloves ? null : real.gloves, lK = bSlots.legs ? null : real.legs, bK = bSlots.boots ? null : real.boots;
     { const mt = shK && shK !== 'none' ? pieceMat(shK) : null; if (mt) for (const sd of ['L', 'R']) {
       const big = shK === 'pauldrons' || shK === 'bonespaulders', r = shK === 'pads' ? 0.085 : shK === 'mantle' ? 0.11 : 0.12;
       const cap = new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); cap.scale(1.15, 0.85, 1.05);
