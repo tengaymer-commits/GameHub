@@ -164,6 +164,9 @@
     #ifdef USE_ALBEDO
       varying vec2 vUv;
     #endif
+    #ifdef USE_HIDE
+      attribute float aHide; varying float vHide;
+    #endif
     #include <skinning_pars_vertex>
     void main() {
       vec3 objectNormal = normal; vec3 transformed = position;
@@ -179,6 +182,9 @@
       #ifdef USE_ALBEDO
         vUv = uv;
       #endif
+      #ifdef USE_HIDE
+        vHide = aHide;
+      #endif
       #ifdef USE_COLOR
         vC *= color;
       #endif
@@ -191,6 +197,9 @@
     varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vBy;
     #ifdef USE_ALBEDO
       varying vec2 vUv; uniform sampler2D uMap;
+    #endif
+    #ifdef USE_HIDE
+      varying float vHide;
     #endif
     uniform vec3 uEmissive; uniform float uId; uniform float uFlash; uniform float uRim; uniform float uUnlit; uniform float uSpec; uniform float uNoFog; uniform float uFarGrass; uniform float uFill; uniform vec2 uGrassC; uniform sampler2D uAtlas; uniform float uTex; uniform float uSil;
     float th(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -264,6 +273,9 @@
     }
     ${LIGHT_GLSL}
     void main() {
+      #ifdef USE_HIDE
+        if (vHide > 0.5) discard;   // body under worn armour (the armour pieces are their own meshes)
+      #endif
       if (uDepthPass > 0.5) { gl_FragColor = packDepthToRGBA(gl_FragCoord.z); return; }
       float xEdge = 0.0, xGhost = 0.0, xLamp = 0.0;
       if (uXray > 0.5 && uTex > 0.5 && uPlayerW.y > -900.0) {
@@ -435,7 +447,7 @@
         uSpec: { value: o.spec !== undefined ? o.spec : SPEC[o.id !== undefined ? o.id : ID.BODY] || 0.04 },
       }, LU),
       vertexShader: UBER_V, fragmentShader: UBER_F,
-      defines: o.map ? { USE_ALBEDO: '' } : {},
+      defines: Object.assign(o.map ? { USE_ALBEDO: '' } : {}, o.hide ? { USE_HIDE: '' } : {}),
       vertexColors: !!o.vertexColors,
       side: o.side || THREE.FrontSide,
     });

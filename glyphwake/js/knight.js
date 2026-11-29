@@ -174,7 +174,7 @@
     rig.remap((mn, o) => {
       const head = /head/i.test(o.name) || /head/i.test((o.parent && o.parent.name) || '');
       if (head && (closed || mn === 'Gold' || mn === 'Hair_White')) return null;
-      if (o.userData.srcMap) return { id: ID.CLOTH, color: 0xffffff, map: o.userData.srcMap, rim: 0.3, fill: 0.06 };   // painted body
+      if (o.userData.srcMap) return { id: ID.CLOTH, color: 0xffffff, map: o.userData.srcMap, rim: 0.3, fill: 0.06, hide: !!o.isSkinnedMesh };   // painted body
       switch (mn) {
         case 'Metal': return spec[0];
         case 'Metal_Dark': return spec[1];
@@ -196,6 +196,25 @@
     const helmM = M({ id: dots ? ID.MAIL : H.set, color: H.color, rim: 0.9 });
     const skin = M({ id: ID.BODY, color: 0xd0b8a0, rim: 0.4 });
 
+    // the painted body hides what worn armour covers, so it never pokes through the pieces (each vertex by its main bone)
+    { const hideB = new Set();
+      if (closed) ['Head', 'Neck'].forEach(b => hideB.add(b));
+      ['Hips', 'Abdomen', 'Torso', 'Chest'].forEach(b => hideB.add(b));
+      const on = sl => real[sl] && real[sl] !== 'none';
+      for (const sd of ['L', 'R']) {
+        if (on('shoulders')) hideB.add('UpperArm.' + sd);
+        if (on('gloves')) { hideB.add('LowerArm.' + sd); hideB.add('Wrist.' + sd); }
+        if (on('legs')) { hideB.add('UpperLeg.' + sd); hideB.add('LowerLeg.' + sd); }
+        if (on('boots')) hideB.add('Foot.' + sd);
+      }
+      for (const o of rig.parts) { if (!o.isSkinnedMesh || !o.userData.srcMap) continue;
+        const g = o.geometry, n = g.attributes.position.count;
+        if (!o.userData.dom) { const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = o.skeleton.bones, dom = new Array(n);
+          for (let i = 0; i < n; i++) { let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bi = si.getComponent(i, k); } } dom[i] = bones[bi] ? bones[bi].name : ''; }
+          o.userData.dom = dom; }
+        const san = THREE.PropertyBinding.sanitizeNodeName; [...hideB].forEach(b => hideB.add(san(b)));
+        const arr = new Float32Array(n); for (let i = 0; i < n; i++) arr[i] = hideB.has(o.userData.dom[i]) ? 1 : 0;
+        g.setAttribute('aHide', new THREE.BufferAttribute(arr, 1)); } }
     K.bindPose(rig);
     // ---- Blender-built armour (tools/blender/build_armor.py), fitted to the rig in model space ----
     const pieceMat = key => { const it = K.item(key); if (!it || !it.armor && it.set === ID.BODY) return null; const f = (P.inv.aforge || {})[key], c = new THREE.Color(it.color);
