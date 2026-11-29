@@ -15381,7 +15381,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
-      GW.LU.uBands.value = 1;
+      GW.LU.uBands.value = 0;   // no baked stripes: the rows of letters themselves follow the form
       GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0;
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
@@ -15549,7 +15549,8 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       GW.LU.uFog.value = 0;
       GW.LU.uAmb.value.setRGB(0.07, 0.07, 0.09);
       // the forge is a mode of the one renderer: woven letters along the form's bands, each piece in its own colour, a full outline
-      { const am = G.R.asciiMat.uniforms; GW.LU.uBands.value = 1; GW.LU.uBandF.value = 5.2;
+      { const am = G.R.asciiMat.uniforms; GW.LU.uBands.value = 0;
+        if (Math.abs((G.R.glyphZoom || 1) - 2.4) > 0.03) { G.R.glyphZoom = 2.4; G.R.updateCells(); }   // big, readable letters on the anvil
         if (v.floorM) v.floorM.visible = false; if (v.orbit) v.orbit.visible = false;
         G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
         GW.LU.uBandF.value = 14; void am; }
