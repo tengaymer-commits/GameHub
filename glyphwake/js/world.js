@@ -448,6 +448,7 @@
     }
     return [best, y];
   }
+  let SITE_PADS = null;
   // every field for one point (used by chunks and the world map)
   function fieldsAt(x, z, rsegs, psegs, out) {
     const [rd, ry] = nearest(rsegs, x, z, 60);
@@ -455,6 +456,9 @@
     if (out.fsegs && out.fsegs.length) { const fd = nearest(out.fsegs, x, z, 30)[0]; if (fd < pd) { pd = fd; pk = 0; } }
     const bw = biomeW(x, z);
     let h = rawHeight(x, z, bw);
+    // landmarks and waystations sit on a level pad (the rolling hills can tilt a site by metres otherwise)
+    if (!SITE_PADS) SITE_PADS = W.uniques().map(u => [u.x, u.z, 16, 30]).concat(WAYST.map(w => [w.x, w.z, 17, 30])).map(p => p.concat([rawHeight(p[0], p[1], biomeW(p[0], p[1]))]));
+    for (const P of SITE_PADS) { const d = Math.hypot(x - P[0], z - P[1]); if (d < P[3]) h = GW.lerp(P[4], h, ss(P[2], P[3], d)); }
     const carve = GW.clamp(1 - rd / (RIVER_W + 1.6), 0, 1);
     if (rd < 60) h = Math.min(h, GW.lerp(h, ry - 1.35, Math.pow(carve, 0.8)) + Math.max(0, rd - RIVER_W - 1.6) * 0.0);
     if (rd < 60 && h > ry + 0.2) h = GW.lerp(ry + 0.2, h, ss(RIVER_W + 1.2, RIVER_W + 9, rd));   // banks slope down to the water
@@ -1424,6 +1428,36 @@
     });
     return UNIQ;
   };
+  // ---------- climbs: stones to jump up, with a chest on the last one (vistas always, some ruins) ----------
+  // each stone is a standable top: { x, z, r, top, y0, box }. The world builds them and the player stands on them.
+  W.climbLayout = function (p) {
+    if (p._climb !== undefined) return p._climb;
+    const hs = GW.rand(p.seed + 913)(); let kind = null;
+    if (p.type === 'vista') kind = 'spire'; else if (p.type === 'ruin' && hs < 0.55) kind = 'stair';
+    if (!kind) return (p._climb = null);
+    const R = GW.rand(p.seed + 4411), a0 = R() * 6.283, st = [];
+    const cx = p.x + Math.cos(a0) * (kind === 'spire' ? 10 : 15), cz = p.z + Math.sin(a0) * (kind === 'spire' ? 10 : 15), base = W.heightAt(cx, cz);
+    const add = (x, z, r, rise, box) => { const g = W.heightAt(x, z), prev = st.length ? st[st.length - 1].top : base; const top = Math.max(prev + rise, g + 0.7); st.push({ x, z, r, top, y0: Math.min(g, base) - 0.6, box }); };
+    if (kind === 'spire') {   // stones spiralling up around a tall crag
+      const n = 5 + Math.floor(R() * 2);
+      for (let k = 0; k < n; k++) { const a = a0 + Math.PI + k * 1.05, rr = 4.2 - k * 0.25; add(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, 0.85 + R() * 0.2, 1.0 + R() * 0.15); }
+      add(cx, cz, 1.5, 1.05);
+    } else {                  // a broken stair: blocks rising in a line to a fallen wall-top, with gaps to jump
+      const da = a0 + Math.PI / 2 + (R() - 0.5), n = 4 + Math.floor(R() * 2);
+      for (let k = 0; k < n; k++) add(cx + Math.cos(da) * (k - n / 2) * 2.7, cz + Math.sin(da) * (k - n / 2) * 2.7, 0.9, 0.95 + R() * 0.2, true);
+      const e = st[st.length - 1]; add(e.x + Math.cos(da) * 3.0, e.z + Math.sin(da) * 3.0, 1.4, 0.4, true);
+    }
+    const t = st[st.length - 1];
+    return (p._climb = { kind, stones: st, chest: { x: t.x, z: t.z, y: t.top } });
+  };
+  // standable stones near a point (from the climbs of nearby points of interest)
+  W.platsNear = function (x, z) {
+    if (x > 9000) return [];
+    const ck = Math.floor(x / 64) + ',' + Math.floor(z / 64);
+    if (W._platK === ck) return W._platL;
+    const out = []; for (const p of W.poisNear(x, z, 120)) { if (p.vale) continue; const c = W.climbLayout(p); if (c) for (const s of c.stones) if (Math.hypot(s.x - x, s.z - z) < 90) out.push(s); }
+    W._platK = ck; W._platL = out; return out;
+  };
   // ---------- puzzles: one shared layout so the world (props) and the game (logic) agree ----------
   W.puzzleLayout = function (p) {
     const R = GW.rand(p.seed + 77), o = { kind: p.pz || (p.cache ? 'dig' : null) };
@@ -1504,6 +1538,11 @@
   function buildPOI(p, kit, cols, inter, piece) {
     const R = GW.rand(p.seed + 1), bio = p.region, ring = (n, r, fn) => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + R() * 0.5; fn(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, a); } };
     const chest = (x, z) => { kit('kit_crate', x, z, 0.9, 0.5, bio, new THREE.Color(0.9, 0.7, 0.4)); inter.push({ type: 'chest', x, z, r: 1.8, label: 'Open the chest', id: 'poi:' + p.id, poi: p }); };
+    const C = piece && W.climbLayout(p);
+    if (C) { for (const t of C.stones) { const h = t.top - t.y0, m = new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y0 + h / 2, t.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28), new THREE.Vector3(t.r * 2, h, t.r * 2));
+        piece(t.box ? 'sbox' : 'scyl', m, new THREE.Color(0.78, 0.76, 0.72).multiplyScalar(0.85 + R() * 0.25), bio); }
+      const c = C.chest; kit('kit_crate', c.x, c.z, 0.9, 0, bio, new THREE.Color(0.95, 0.75, 0.4), c.y);
+      inter.push({ type: 'chest', x: c.x, z: c.z, y: c.y, r: 1.6, label: 'Open the chest', id: 'climb:' + p.id, poi: p, climb: true }); }
     switch (p.type) {
       case 'camp': ring(4, 11, (x, z) => kit('kit_hut', x, z, 1.05, 1.0, bio, new THREE.Color(0.8, 0.72, 0.6))); kit('kit_barrel', p.x + 2, p.z - 1, 1, 0.3, bio); kit('kit_barrel', p.x + 2.8, p.z - 0.2, 1, 0.3, bio); kit('kit_crate', p.x - 2, p.z + 1.5, 1, 0.4, bio); kit('kit_cart', p.x - 4, p.z - 3.5, 1, 1.0, bio); break;
       case 'ruin': ring(6 + Math.floor(R() * 3), 9 + R() * 4, (x, z) => kit(R() < 0.5 ? 'kit_arch' : (R() < 0.5 ? 'kit_pillar_a' : 'kit_pillar_b'), x, z, 1.1 + R() * 0.4, 0.6, bio)); chest(p.x, p.z); break;
@@ -1606,15 +1645,16 @@
     const batch = new Batch(), cols = [];
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const place = (x, y, z, ry, s) => { q.setFromAxisAngle(up, ry); m4.compose(v3.set(x, y, z), q, s3.set(s, s, s)); return m4; };
-    const kit = (name, x, z, s, col, bio, tint) => {
+    const kit = (name, x, z, s, col, bio, tint, atY) => {
       if (TREE_RE.test(name)) s *= TREE_K;
-      const y = W.heightAt(x, z) - 0.05, ry = rnd() * 6.28;
+      const y = atY !== undefined ? atY : W.heightAt(x, z) - 0.05, ry = rnd() * 6.28;
       kitParts(name).forEach((p, i) => batch.add(name + i + bio, p.geo, kitMatB(p.mn, bio), place(x, y, z, ry, s), tint || new THREE.Color(1, 1, 1).multiplyScalar(0.82 + rnd() * 0.3)));
       if (col) cols.push(W.addCollider(x, z, col * s, 'tree'));
     };
     const U_BOX = W._uBox || (W._uBox = new THREE.BoxGeometry(1, 1, 1)), U_CYL = W._uCyl || (W._uCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 8)), U_PLANE = W._uPl || (W._uPl = new THREE.PlaneGeometry(1, 1));
     const woodMn = kitParts('kit_crate')[0].mn;
-    const piece = (shape, m4, color, bio) => batch.add('pc_' + shape + (bio || ''), shape === 'cyl' ? U_CYL : shape === 'plane' ? U_PLANE : U_BOX, kitMatB(woodMn, bio), m4, color);
+    const rockMn = kitParts('kit_rock_b')[0].mn;
+    const piece = (shape, m4, color, bio) => batch.add('pc_' + shape + (bio || ''), shape === 'cyl' || shape === 'scyl' ? U_CYL : shape === 'plane' ? U_PLANE : U_BOX, kitMatB(shape === 'scyl' || shape === 'sbox' ? rockMn : woodMn, bio), m4, color);
     const nat = (name, x, z, s, col) => {
       const y = W.heightAt(x, z) - 0.05 * s, ry = rnd() * 6.28;
       natParts(name).forEach((p, i) => batch.add('nat_' + name + i, p.geo, natMat(p.mn), place(x, y, z, ry, s), new THREE.Color(1, 1, 1).multiplyScalar(0.85 + rnd() * 0.3)));
@@ -1622,7 +1662,7 @@
     };
     const x0 = ci * CHK, z0 = cj * CHK, inter = [];
     // points of interest whose centre lies in this chunk
-    for (const p of W.poisNear(x0 + CHK / 2, z0 + CHK / 2, CHK)) if (!p.vale && p.x >= x0 && p.x < x0 + CHK && p.z >= z0 && p.z < z0 + CHK) buildPOI(p, (n, x, z, s, col, bio, tint) => kit(n, x, z, s, col, bio, tint), cols, inter, piece);
+    for (const p of W.poisNear(x0 + CHK / 2, z0 + CHK / 2, CHK)) if (!p.vale && p.x >= x0 && p.x < x0 + CHK && p.z >= z0 && p.z < z0 + CHK) buildPOI(p, (n, x, z, s, col, bio, tint, y) => kit(n, x, z, s, col, bio, tint, y), cols, inter, piece);
     // ore veins: a boulder studded with glowing crystals in the ore's colour (own RNG, so the scatter below is unchanged)
     const veinGroups = [];
     { const vr = GW.rand(((ci * 3571 + cj * 92821) >>> 0) % 2147483646 + 7), F = GW.Forge;
@@ -2230,8 +2270,8 @@
           if (uWorldGrass > 0.5) {   // third person: real-sized blades (about half a metre) standing up from the ground, dandelions to match
             vec2 upv = (cu.xy / cu.w - cr.xy / cr.w) / uPx; float ppm = length(upv) / 0.5;
             if (length(upv) > 0.01) dir = normalize(mix(normalize(upv), dir, 0.22 + 0.4 * flatK));
-            L2 = speck ? 0.16 * ppm : (lenPx / max(uLen, 1.0)) * (0.28 + 0.55 * fract(sd * 5.1)) * ppm;   // 0.2 to 0.8 m, mixed
-            wpx = speck ? 0.06 * ppm : clamp(0.004 * ppm, 0.45, 2.2) * uLineW;                           // thin, not paper triangles
+            L2 = speck ? clamp(0.06 * ppm, 5.0, 16.0) * uLineW : (lenPx / max(uLen, 1.0)) * (0.28 + 0.55 * fract(sd * 5.1)) * ppm;   // blades 0.2 to 0.8 m; flowers stay small letters, never giant 0s by the camera
+            wpx = speck ? clamp(0.022 * ppm, 2.0, 6.0) * uLineW : clamp(0.004 * ppm, 0.45, 2.2) * uLineW;
           } else if (!speck) dir = normalize(mix(dir, vec2(0.0, 1.0), 0.3));   // top-down: straws stand a little, so the turf has depth
           if (speck) dir = vec2(0.0, 1.0);
           vec4 cp = cr;

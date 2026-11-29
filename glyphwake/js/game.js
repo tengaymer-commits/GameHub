@@ -1308,7 +1308,7 @@
   // ---------------- interaction ----------------
   function nearestInteract() {
     const P = G.player; let best = null, bd = 1e9;
-    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dcrack' && it.crack.broken) || ((it.type === 'durn' || it.type === 'dshrine') && it.used) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d0 = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); let d = d0; if (UI.mouseLook() && d0 > 1.2) { const ang = Math.abs(GW.angDiff((UI.settings.camYaw || 0) + Math.PI, Math.atan2(it.x - P.pos.x, it.z - P.pos.z))); if (ang > 1.1) continue; d = d0 + ang * 2.5; } if (d0 < it.r && d < bd) { bd = d; best = it; } }
+    for (const it of GW.World.interact) { if ((it.floor || 0) !== (P.floor || 0) || (it.y !== undefined && Math.abs(P.pos.y - it.y) > 1.3) || (it.type === 'chest' && G.opened[it.id]) || (it.type === 'vein' && GW.World.isMined(it.id)) || (it.type === 'dgate' && it.gate.open) || (it.type === 'dcrack' && it.crack.broken) || ((it.type === 'durn' || it.type === 'dshrine') && it.used) || (it.type === 'dlever' && G.dungeon && G.dungeon.lv && (G.dungeon.lv.gates.find(g => g.id === it.gate) || {}).open) || (it.type === 'pz' && G.solved[it.poi.id] && (it.role !== 'vault' || G.opened['puz:' + it.poi.id])) || (it.type === 'candle' && G.candleLit(it.idx)) || (it.id && ['reliquary', 'pray', 'strongbox', 'uniqbell', 'eldertree'].includes(it.type) && G.opened[it.id]) || (it.type === 'moonwell' && (!isNight() || G.opened[it.id + ':' + G.nightN()]))) continue; if (it.type === 'vein' && it.crystals && !it.crystals.visible) it.crystals.visible = true; const d0 = Math.hypot(P.pos.x - it.x, P.pos.z - it.z); let d = d0; if (UI.mouseLook() && d0 > 1.2) { const ang = Math.abs(GW.angDiff((UI.settings.camYaw || 0) + Math.PI, Math.atan2(it.x - P.pos.x, it.z - P.pos.z))); if (ang > 1.1) continue; d = d0 + ang * 2.5; } if (d0 < it.r && d < bd) { bd = d; best = it; } }
     return best;
   }
   function doInteract(it) {
@@ -1601,12 +1601,12 @@
     const P = G.player, y = P.pos.y, at = new V3(it.x, y, it.z);
     GWAudio.sfx('quest'); G.parts.spark.burst(it.x, y + 0.6, it.z, 30, 4, 0xffd070, 0.8, 1, -3, 2);
     if (it.poi) {   // wilderness chests: shards and a random find
-      const p = it.poi, R = GW.rand(p.seed + 3), F = GW.Forge, rk = Object.keys(F.RUNES), region = G.lootRegion(it.x, it.z), bonus = p.type === 'elite' ? 1 : 0;
+      const p = it.poi, R = GW.rand(p.seed + 3), F = GW.Forge, rk = Object.keys(F.RUNES), region = G.lootRegion(it.x, it.z), bonus = p.type === 'elite' || it.climb ? 1 : 0;
       const mk = F.dropMetals(p.lvl || 1, region, bonus).filter(k => k !== 'iron' || (p.lvl || 1) <= 2), mk2 = mk.length ? mk : ['iron'];
       give('shards', 14 + p.lvl * 5 + Math.floor(R() * 10));
       const loot = [['kindling', 'kindling'], R() < 0.5 ? ['rune', rk[Math.floor(R() * rk.length)]] : ['ingot', mk2[Math.floor(R() * mk2.length)]]];
       const left = GW.Knight.dropArmor(Math.min(3, F.maxTier(p.lvl || 1, bonus)), P.inv.armor);
-      if (left.length && R() < (p.type === 'elite' ? 0.6 : 0.15)) loot.push(['armor', left[Math.floor(R() * left.length)]]);
+      if (left.length && R() < (p.type === 'elite' || it.climb ? 0.6 : 0.15)) loot.push(['armor', left[Math.floor(R() * left.length)]]);
       if (R() < (p.type === 'elite' ? 0.5 : 0.18)) { const k = G.unknownAbil(); if (k) loot.push(['abil', k]); }
       if (p.type === 'elite' && R() < 0.3) { const ow = GW.Arms.ensure(P).owned, left = Object.keys(GW.Arms.CLS).filter(k => !ow[k]); if (left.length) loot.push(['arms', left[Math.floor(R() * left.length)]]); }
       loot.forEach(([k, key]) => spawnPickup(k, key, at, y)); return;

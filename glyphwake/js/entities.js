@@ -461,7 +461,15 @@
     }
     const la = W.levelAt(this.pos.x, this.pos.z, this.floor || 0);
     this.floor = la.lv;
-    const gy = la.y; this._gy = gy;
+    let gy = la.y;
+    // climbing stones: stand on a top once your feet clear it, otherwise its side stops you
+    if (!this.floor && !G.dungeon) for (const s of W.platsNear(this.pos.x, this.pos.z)) {
+      const dx = this.pos.x - s.x, dz = this.pos.z - s.z, d = Math.hypot(dx, dz), rr = s.r + 0.3;
+      if (d >= rr) continue;
+      if (this.pos.y >= s.top - 0.4) gy = Math.max(gy, s.top);
+      else if (d > 1e-4) { this.pos.x = s.x + dx / d * rr; this.pos.z = s.z + dz / d * rr; }
+    }
+    this._gy = gy;
     if (!this.air && gy < this.pos.y - 1.4) { this.air = true; this.vy = 0; }   // walked off a ledge: fall
     if (this.air) {
       this.vy -= 24 * dt; this.pos.y += this.vy * dt;
@@ -712,7 +720,7 @@
     W.collide(this.pos, this.radius * 0.8);   // floating foes too: walls, doors and dungeon rock stop them
     const gy = W.groundY(this.pos.x, this.pos.z);
     this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 15);
-    this.model.position.copy(this.pos); this.model.rotation.y = this.yaw;
+    this.model.position.copy(this.pos); this.model.position.y += this.liftY || 0; this.model.rotation.y = this.yaw;
     this.shadow.position.set(this.pos.x, gy + 0.03, this.pos.z);
     const far = dP > (this.T.boss ? 90 : 42) && G.curBoss !== this;   // off-screen: skip skinning and animation work
     this.model.visible = !far; this.shadow.visible = !far;
@@ -789,6 +797,7 @@
       const { dt, G, P, dP, slow } = c;
       if (!e.aggro) { e.wander(c, TYPES.wolf.speed); return; }
       const sp = TYPES.wolf.speed * slow;
+      if (e.state !== 'lunge') e.liftY = 0;
       switch (e.state) {
         case 'windup':
           e.face(P.pos, dt, 10); e.moving = false;
@@ -804,10 +813,11 @@
           e.pos.x += e.lv.x * dt * slow; e.pos.z += e.lv.z * dt * slow;
           if (e.t > 0.3) { e.setState('chase'); e.cool = 0.25; }
           break;
-        case 'lunge':
+        case 'lunge':   // a pounce: off the ground, jaws first
           e.pos.x += e.lv.x * dt * slow; e.pos.z += e.lv.z * dt * slow;
+          e.liftY = Math.sin(GW.clamp(e.t / 0.3, 0, 1) * Math.PI) * 0.95;
           e.strike(G, 1.2, Math.PI, TYPES.wolf.dmg, {});
-          if (e.t > 0.26) { e.setState('recover'); e.cool = 1.3 + Math.random() * 1.2; }
+          if (e.t > 0.3) { e.liftY = 0; e.setState('recover'); e.cool = 1.3 + Math.random() * 1.2; G.parts.dust.burst(e.pos.x, e.pos.y + 0.1, e.pos.z, 6, 2, 0x6a6458, 0.5, 1.0, 0); }
           break;
         case 'recover': e.moving = false; if (e.t > 0.5) e.setState('chase'); break;
         case 'stagger': e.moving = false; if (e.t > 0.4) e.setState('chase'); break;
@@ -919,8 +929,20 @@
             if (e.strike(G, 2.2, 1.1, T.dmg * 0.6, { heavy: true })) { P.st = Math.max(0, P.st - 35); G.shake(0.3); } }
           if (e.t > 1.0) { e.setState('recover'); e.cool = 1.2; }
           break;
+        case 'leapwind':   // crouch, eyes on the spot it will land (the red circle)
+          e.moving = false; e.face(e.lt, dt, 8);
+          if (e.t > 0.6) { e.l0 = { x: e.pos.x, z: e.pos.z }; e.setState('leap'); GWAudio.sfx('swing', 0.7); }
+          break;
+        case 'leap': {      // a high arc onto the circle, then the blade comes down
+          const k = GW.clamp(e.t / 0.62, 0, 1);
+          e.pos.x = GW.lerp(e.l0.x, e.lt.x, k); e.pos.z = GW.lerp(e.l0.z, e.lt.z, k); e.liftY = Math.sin(k * Math.PI) * 2.6;
+          if (k >= 1) { e.liftY = 0; G.shake(0.5); GWAudio.sfx('slam'); G.parts.dust.burst(e.pos.x, e.pos.y + 0.3, e.pos.z, 26, 6, 0x8a8070, 0.8, 1.3, -4, 2);
+            if (Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z) < 2.4 && !(P.air && P.pos.y - (P._gy || 0) > 0.8)) G.hurtPlayer(T.dmg * 1.35 * (e.dmgMul || 1), e.pos, { heavy: true, src: e });
+            e.setState('recover'); e.cool = 1.8 + Math.random(); }
+          break;
+        }
         case 'recover': e.moving = false; if (e.t > 0.7) e.setState('chase'); break;
-        case 'stagger': e.moving = false; if (e.t > 0.7) e.setState('chase'); break;
+        case 'stagger': e.liftY = 0; e.moving = false; if (e.t > 0.7) e.setState('chase'); break;
         case 'block': e.moving = false; e.face(P.pos, dt, 8); if (e.t > 0.5) e.setState('chase'); break;
         default:
           if (e.state !== 'chase') e.setState('chase');
@@ -929,6 +951,10 @@
             const a = Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z) + (e.offset > Math.PI ? 0.5 : -0.5) * dt;
             e.moveTo(P.pos.x + Math.sin(a) * 4, P.pos.z + Math.cos(a) * 4, T.speed * 0.6 * slow, dt); e.face(P.pos, dt, 6);
           } else if (dP > 2.0) e.moveTo(P.pos.x, P.pos.z, T.speed * slow * (e.T.boss ? 1.25 : 1), dt); else { e.moving = false; e.face(P.pos, dt, 6); }
+          if (can && e.cool <= 0 && dP > 5 && dP < 10 && !e.T.boss && !G.dungeon && Math.random() < dt * 0.9) {   // too far to cut: leap in
+            e.lt = { x: P.pos.x + (P.vel ? P.vel.x * 0.35 : 0), z: P.pos.z + (P.vel ? P.vel.z * 0.35 : 0) }; e.setState('leapwind'); e.atk = null;
+            G.telegraph({ shape: 'circle', x: e.lt.x, z: e.lt.z, r: 2.4, dur: 1.2 }); GWAudio.sfx('roar', 1.4); break;
+          }
           if (can && e.cool <= 0 && dP < 2.9) {
             if (P.state === 'block' && G.t - P.blockStart > 0.7 && Math.random() < 0.6) { e.setState('bash'); e.atk = { t: 0, bash: true, hit: 0.6, glint: true, red: true }; break; }
             // pick a string: single, quick pair, delayed pair, or (elites and bosses) a three-cut flurry with a late beat
@@ -945,7 +971,8 @@
       GW.Moves.restore(R);
       const pk = TYPES.hollow.pk || 0.45, D = R.dur('Sword_Slash');
       switch (e.state) {
-        case 'windup': case 'windup2': case 'slash': case 'feint': case 'bash': R.play('Idle_Sword', { fade: 0.08 }); break;
+        case 'windup': case 'windup2': case 'slash': case 'feint': case 'bash': case 'leapwind': R.play('Idle_Sword', { fade: 0.08 }); break;
+        case 'leap': if (fresh) R.play('Sword_Slash', { loop: false, restart: true, fade: 0.05, speed: 0.9 }); break;
         case 'stagger': if (fresh) R.play('HitRecieve', { loop: false, restart: true, fade: 0.05, speed: 1.2 }); break;
         case 'block': if (fresh) R.play('HitRecieve_2', { loop: false, restart: true, fade: 0.05, speed: 1.5 }); break;
         case 'chase': R.play(e.moving ? 'Walk' : 'Idle_Sword', { speed: 1.5, fade: 0.25 }); break;

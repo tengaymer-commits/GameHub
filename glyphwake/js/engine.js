@@ -526,7 +526,7 @@
       if (actor) {
         // source look: a near-black body; light picks the material's own letters out of the bands (dense where lit,
         // thinning at the turn, nothing in shadow), in the material's colour; a thin full outline traces the silhouette
-        float vv = clamp(pow(clamp(lum(c) * S.y, 0.0, 1.0), 0.85) * 1.3, 0.0, 1.0);
+        float vv = clamp(pow(clamp(lum(c) * S.y, 0.0, 1.0), 0.85) * 1.3, 0.0, 1.0); if (id == 7 && lum(c) > 0.01) vv = max(vv, 0.42);
         float aL = actorAt(cell + vec2(-1.0, 0.0)), aR = actorAt(cell + vec2(1.0, 0.0)), aU = actorAt(cell + vec2(0.0, 1.0)), aD = actorAt(cell + vec2(0.0, -1.0));
         float mx2 = max(max(c.r, c.g), c.b); vec3 hue2 = c / max(mx2, 0.03);
         vec3 col2 = vec3(0.0); float g2 = 0.0;
@@ -646,7 +646,7 @@
     const dpr = this.dpr, z = this.glyphZoom || 1;
     const cellOf = px => [Math.max(3, Math.round(px * z * dpr * 0.62)), Math.max(5, Math.round(px * z * dpr))];   // smaller cells can't draw a glyph, only bars
     this.cell = cellOf(this.glyphPx);
-    const ca = cellOf(this.glyphA || this.glyphPx), cs = cellOf(this.glyphS || this.glyphPx);
+    const ca = cellOf((this.glyphA || this.glyphPx) * 1.3), cs = cellOf(this.glyphS || this.glyphPx);
     this.asciiMat.uniforms.uRes.value.set(this.W, this.H);
     this.asciiMat.uniforms.uCell.value.set(this.cell[0], this.cell[1]);
     this.asciiMat.uniforms.uCellA.value.set(ca[0], ca[1]);

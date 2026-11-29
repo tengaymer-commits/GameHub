@@ -78,6 +78,7 @@ python tools/blender/build_armor.py glyphwake/assets/models/armor.glb
 | Block / parry | hold right click (or V); tap it as the blow lands to parry | hold ⛉ |
 | Swap weapon | X | ⇄ |
 | Roll | Space | ⟲ |
+| Jump | Z (Space in third person); strike in mid-air to plunge | — |
 | Abilities | 1 · 2 · 3 · 4 (B opens the Book of Glyphs) | four slot buttons · ✎ |
 | Flask | Q | ♥ |
 | Talk / rest / anvil | E | E |
@@ -301,6 +302,9 @@ The minimap draws the parts of the floor you've explored. Press M underground fo
   - **Look:** a real perspective lens with ASCII to the horizon.
   
   Dungeons stay top-down.
+- **Climbs:** every vista has a crag with stones spiralling up it, and about half the ruins have a broken stair of blocks with gaps between them. Jump from stone to stone (each is about a metre higher than the last); the side of a stone stops you until your feet clear its top. A chest waits on the last stone and holds better loot than a ground chest. Falling from the top can hurt.
+- **Leaping foes:** wolves pounce, leaving the ground as they bite. Hollows that can't reach you (5–10 m away) crouch, mark a red circle where they'll land, and leap onto it with a slam. Roll out, or be in the air when it lands.
+- **Level sites:** landmarks and the old waystations sit on level pads, so the rolling hills don't tilt them.
 - **Alt** holds the HUD and minimap up for 8 s after you let go.
 - **Minimap turns with your heading** and **Minimap always visible** are in Settings.
 
