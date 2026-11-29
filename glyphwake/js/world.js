@@ -2224,7 +2224,7 @@
           if (flatK > 0.01 && length(pd) > 0.001) dir = normalize(mix(dir, normalize(pd), flatK * 0.85));
           vec2 nrm = vec2(-dir.y, dir.x);
           float t = aV.y;
-          bool speck = uTurf > 1.5 && vis * edgeF > 0.5 && fract(sd * 97.13) < uFlowers * uFlowerK * (0.045 + 0.17 * smoothstep(0.5, 0.85, vn(wp * 0.18 + 21.0)));
+          bool speck = uTurf > 1.5 && vis * edgeF > 0.5 && fract(sd * 97.13) < uFlowers * uFlowerK * (0.012 + 0.5 * smoothstep(0.74, 0.88, vn(wp * 0.75 + 13.0)) * (0.35 + 0.65 * smoothstep(0.4, 0.75, vn(wp * 0.18 + 21.0))));   // small o*o clusters, sparse between
           float L2 = speck ? uLineW * 11.5 * uSpeckK : lenPx;
           float wpx = speck ? uLineW * 3.9 * uSpeckK : uLineW;
           if (uWorldGrass > 0.5) {   // third person: real-sized blades (about half a metre) standing up from the ground, dandelions to match
@@ -2275,7 +2275,7 @@
           }
           vec3 L = lightAt(vW, normalize(vec3(0.2, 1.0, 0.3)));
           vec3 warm = max(L - uAmb - uMoonCol, vec3(0.0));
-          vec3 col = vSpeck > 0.5 ? vCol * (0.85 + 0.15 * gShadow) : vCol * (0.6 + 0.4 * gShadow) + vCol * warm * 1.2;
+          vec3 col = vSpeck > 0.5 ? vCol * (0.85 + 0.15 * gShadow) : (vCol * (0.6 + 0.4 * gShadow) + vCol * warm * 1.2) * 1.2;
           col = applyFog(col, vW);
           gl_FragColor = vec4(col, (vSpeck > 0.5 ? 26.5 : ${ID.GRASS}.0 + 0.5) / 32.0);
         }`,

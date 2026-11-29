@@ -480,6 +480,14 @@
     const on = (this.state === 'attack' && !(this.cur && this.cur.shot)) || this.state === 'finisher' || (this.state === 'skill' && !!(GW.Abil.LIST[this.skill] || {}).melee);
     this.trail.push(base, tip, on);
     this.trail.update(dt);
+    // a burning blade: a chain of fire glyphs along the steel, flickering (as in the source)
+    if ((this.ws.burn > 0 || (this.fuseActive && G.t < this.fuseActive.until)) && this.model.visible) { const pal = ['#ffb040', '#ff8a2a', '#ffd070', '#ff6a1a'], ch = "*'·*+";
+      for (let k = 0; k < 14; k++) { if (Math.random() < 0.15) continue; const u = 0.1 + k / 14 * 0.95, j = (Math.random() - 0.5) * 0.16;
+        G.hitGlyphs.push({ x: base.x + (tip.x - base.x) * u + j, y: base.y + (tip.y - base.y) * u + j, z: base.z + (tip.z - base.z) * u + j, still: true, once: true, t: 0, life: 1, ch: ch[(k + Math.floor(G.t * 9)) % 5], col: pal[(k + Math.floor(G.t * 13)) % 4], size: 11 + (k % 3) * 2 }); }
+      if (Math.random() < 0.5) G.parts.spark.emit(tip.x, tip.y, tip.z, (Math.random() - 0.5) * 0.6, 1.2, (Math.random() - 0.5) * 0.6, 0.4, 0.8, 0xff8a2a, -1);
+      if (!this._bladeL) this._bladeL = GW.World.lights.add(tip.x, tip.y, tip.z, new THREE.Color(1.0, 0.5, 0.15), 4.5, 0.6);
+      this._bladeL.p.set((tip.x + base.x) / 2, (tip.y + base.y) / 2, (tip.z + base.z) / 2); }
+    else if (this._bladeL) { GW.World.lights.remove(this._bladeL); this._bladeL = null; }
     if (on && Math.random() < 0.5 && this.ws.trailParticles) G.parts.spark.emit(tip.x, tip.y, tip.z, (Math.random() - 0.5), 1, (Math.random() - 0.5), 0.45, 0.9, this.ws.trail, -1);
     this.light.p.set(this.pos.x, this.pos.y + 2.2, this.pos.z);
     this.shadow.position.set(this.pos.x, gy + 0.03, this.pos.z);
