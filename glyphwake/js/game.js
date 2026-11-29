@@ -2007,6 +2007,7 @@
       return;
     }
     if (G.state === 'forge') {
+      if (fxCx) fxCx.clearRect(0, 0, fxCv.width, fxCv.height);   // no world flames or glyphs over the anvil
       if (pressed.interact) GW.Forge.UI.close();
       const v = GW.Forge.UI.view();
       v.update(dt, window.innerWidth, window.innerHeight, GW.Forge.freeRect());

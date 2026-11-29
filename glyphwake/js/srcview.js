@@ -9,7 +9,7 @@
   const RAMP = " .,:c()o3S8";   // by brightness
   const EDGE = "-|/\\_";       // outline: horizontal, vertical, two diagonals, floor
   const CHARS = RAMP + EDGE, NC = CHARS.length;
-  let atlas = null, rt = null, mat = null, post = null, quad = null, pcam = null, pscene = null;
+  let atlas = null, rt = null, rt2 = null, mat = null, colMat = null, post = null, quad = null, pcam = null, pscene = null;
 
   function makeAtlas() {
     const cw = 32, ch = 48, c = document.createElement('canvas'); c.width = cw * NC; c.height = ch;
@@ -52,12 +52,27 @@
         }`,
       side: THREE.DoubleSide,
     });
+    // pass 1b: each part's own colour (its material's colour, plus any glow), so glyphs take the material's hue
+    rt2 = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    colMat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() } },
+      vertexShader: `
+        #include <common>
+        #include <skinning_pars_vertex>
+        void main() { vec3 transformed = position;
+          #include <skinbase_vertex>
+          #include <skinning_vertex>
+          vec4 p = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            p = instanceMatrix * p;
+          #endif
+          gl_Position = projectionMatrix * viewMatrix * modelMatrix * p; }`,
+      fragmentShader: `uniform vec3 uCol; uniform vec3 uGlow; void main() { gl_FragColor = vec4(uCol, clamp(max(max(uGlow.r, uGlow.g), uGlow.b), 0.0, 1.0)); }`, side: THREE.DoubleSide });
     // pass 2: glyphs per cell
     post = new THREE.ShaderMaterial({
-      uniforms: { tSrc: { value: null }, tAtlas: { value: atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2(9, 15) }, uTint: { value: new THREE.Color(1, 1, 1) }, uNC: { value: NC } },
+      uniforms: { tCol: { value: null }, tSrc: { value: null }, tAtlas: { value: atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2(9, 15) }, uTint: { value: new THREE.Color(1, 1, 1) }, uNC: { value: NC } },
       vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
-        uniform sampler2D tSrc; uniform sampler2D tAtlas; uniform vec2 uRes; uniform vec2 uCell; uniform vec3 uTint; uniform float uNC; varying vec2 vU;
+        uniform sampler2D tCol; uniform sampler2D tSrc; uniform sampler2D tAtlas; uniform vec2 uRes; uniform vec2 uCell; uniform vec3 uTint; uniform float uNC; varying vec2 vU;
         float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         vec4 at(vec2 c) { return texture2D(tSrc, (c + 0.5) * uCell / uRes); }
         void main() {
@@ -83,10 +98,13 @@
             }
           }
           // under the letters, the form itself in soft shade (per pixel): the piece reads as a solid in 3D
-          vec4 px = texture2D(tSrc, vU); vec3 body = uTint * (0.025 + 0.16 * pow(px.r, 1.6)) * px.a;
+          vec4 px = texture2D(tSrc, vU), mc = texture2D(tCol, vU), cc = texture2D(tCol, (cell + 0.5) * uCell / uRes);
+          vec3 hue = cc.rgb / max(max(max(cc.rgb.r, cc.rgb.g), cc.rgb.b), 0.05), hueP = mc.rgb / max(max(max(mc.rgb.r, mc.rgb.g), mc.rgb.b), 0.05);
+          vec3 body = hueP * uTint * (0.012 + 0.07 * pow(px.r, 1.6)) * px.a;   // the solid form, dimly, in its own colour
           if (gi < 0.0) { gl_FragColor = vec4(body, 1.0); return; }
           float g = texture2D(tAtlas, vec2((gi + cuv.x) / uNC, cuv.y)).r;
-          gl_FragColor = vec4(body + uTint * g * bright, 1.0);
+          vec3 gc = gi > 10.5 ? vec3(0.72, 0.74, 0.8) : mix(hue, vec3(1.0), 0.18 + 0.3 * s.r) * (1.0 + cc.a * 0.8);   // letters in the material's hue; glowing parts brighter
+          gl_FragColor = vec4(body + uTint * gc * g * bright, 1.0);
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -103,10 +121,19 @@
     const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
     mat.uniforms.uLight.value.set(-0.55, 0.75, 0).add(camDir.clone().multiplyScalar(-0.7)).normalize();
     const prevO = scene.overrideMaterial, prevB = scene.background, prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
-    scene.overrideMaterial = mat; scene.background = null;
+    // only the piece itself: no floor, no orbiting rune flecks
+    const hidden = []; scene.children.forEach(ch => { if (ch !== root && ch.visible && !ch.isLight) { ch.visible = false; hidden.push(ch); } });
+    const col = new THREE.Color();
+    root.traverse(o => { if (!o.isMesh) return; const m0 = o.material, u = m0 && m0.uniforms;
+      const c0 = o.userData.col || (u && u.uColor ? u.uColor.value : m0 && m0.color) || col.setRGB(0.8, 0.8, 0.8), e0 = u && u.uEmissive ? u.uEmissive.value : null;
+      o.onBeforeRender = (r, s2, c2, g2, mt) => { if (mt === colMat) { colMat.uniforms.uCol.value.copy(c0); colMat.uniforms.uGlow.value.copy(e0 || col.setRGB(0, 0, 0)); colMat.uniformsNeedUpdate = true; } }; });
+    if (rt2.width !== sz.x || rt2.height !== sz.y) rt2.setSize(sz.x, sz.y);
+    scene.overrideMaterial = colMat; scene.background = null;
+    renderer.setRenderTarget(rt2); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+    scene.overrideMaterial = mat;
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
-    scene.overrideMaterial = prevO; scene.background = prevB;
-    post.uniforms.tSrc.value = rt.texture; post.uniforms.uRes.value.set(sz.x, sz.y);
+    scene.overrideMaterial = prevO; scene.background = prevB; hidden.forEach(ch => { ch.visible = true; });
+    post.uniforms.tSrc.value = rt.texture; post.uniforms.tCol.value = rt2.texture; post.uniforms.uRes.value.set(sz.x, sz.y);
     const k = (o.cell || 1) * dpr; post.uniforms.uCell.value.set(Math.round(9 * k), Math.round(15 * k));
     if (o.tint) post.uniforms.uTint.value.copy(o.tint); else post.uniforms.uTint.value.setRGB(0.95, 0.94, 0.9);
     renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(pscene, pcam);

@@ -218,10 +218,23 @@
     }
     return g;
   }
+  // the weapon actually in hand, built from the same parts as in play, stood upright and scaled to fill the view
+  View.prototype.setWeapon = function (cls, metal) {
+    const key = cls + ':' + metal; if (this._wk === key) return; this._wk = key;
+    if (this.wpn) { this.sword.remove(this.wpn); this.wpn = null; }
+    const M = METALS[metal] || METALS.iron, sm = { blade: GW.mat({ id: ID.METAL, color: M.color, rim: 1.0 }), hilt: GW.mat({ id: ID.LEATHER, color: 0x4a3020 }), guard: GW.mat({ id: ID.METAL, color: 0xc8a050, rim: 0.6 }), shield: GW.mat({ id: ID.PLATE, color: 0x8a909c }), shieldRim: GW.mat({ id: ID.METAL, color: 0xc8a050 }) };
+    sm.edge = sm.blade;
+    let b; try { b = GW.Arms.build(sm, cls || 'sword'); } catch (err) { return; }
+    const g = new THREE.Group(); if (b.right) { b.right.rotation.x = -Math.PI / 2; g.add(b.right); }
+    if (b.left) { b.left.rotation.x = -Math.PI / 2; b.left.position.x = cls === 'bow' ? 0 : 0.55; if (cls === 'bow') { if (b.right) b.right.visible = false; } g.add(b.left); }
+    const box = new THREE.Box3().setFromObject(g), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), k = 3.4 / Math.max(sz.y, sz.x, 0.3);
+    g.scale.setScalar(k); g.position.set(-c.x * k, -c.y * k + 1.7, -c.z * k);
+    this.sword.children.forEach(ch => { if (ch !== g) ch.visible = false; }); this.sword.add(g); this.wpn = g;
+  };
   View.prototype.setPiece = function (slot, key) {
     if (this.piece) { this.scene.remove(this.piece); this.piece = null; }
     this.mode = slot || 'weapon'; this.sword.visible = !slot;
-    if (slot && key && key !== 'none') { this.piece = buildPiece(slot, key); this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
+    if (slot && key && key !== 'none') { this.piece = buildPiece(slot, key); { const it = GW.Knight.item(key), f = (G.player.inv.aforge || {})[key], c = new THREE.Color(it.color || 0x888888); if (f && f.metal && f.metal !== 'iron' && GW.Knight.forgeable(it)) c.lerp(new THREE.Color(METALS[f.metal].color), 0.65); this.piece.traverse(o => { if (o.isMesh) o.userData.col = c; }); } this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
   };
   View.prototype.set = function (metal, runes) {
     this.metal = metal; this.runes = runes.filter(Boolean);
@@ -342,7 +355,7 @@
     document.getElementById('f-up').style.display = T === 'weapon' ? '' : 'none';
     document.getElementById('f-msec').textContent = T === 'weapon' ? 'Blade metal: 1 ingot to reforge' : 'Metal of the armour: 2 ingots + 30 ◈ to reforge';
     document.getElementById('f-asec').textContent = T === 'weapon' ? 'On the anvil' : K().SLOT_NAME[T] + ' you own (tap to wear)';
-    if (view) view.setPiece(T === 'weapon' ? null : T, T === 'weapon' ? null : G.player.gear[T]);
+    if (view) { view.setPiece(T === 'weapon' ? null : T, T === 'weapon' ? null : G.player.gear[T]); if (T === 'weapon') view.setWeapon(G.player.weapon.cls || GW.Arms.curKey(G.player), sel || G.player.weapon.metal); }
     if (T !== 'weapon') armorPanel(T);
     else {
     const w = P.weapon; document.getElementById('f-temper').textContent = 'Temper blade';
