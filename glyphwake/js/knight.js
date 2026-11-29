@@ -304,10 +304,10 @@
       if (lK === 'greaves') blob('LowerLeg.' + sd, 'Foot.' + sd, new THREE.SphereGeometry(0.058, 10, 6), mt, 0.0, 'LowerLeg.' + sd); } }
     { const mt = bK && bK !== 'none' ? pieceMat(bK) : null; if (mt) for (const sd of ['L', 'R']) {
       limb('LowerLeg.' + sd, 'Foot.' + sd, bK === 'shoes' ? 0.72 : 0.62, 1.02, 0.062, 0.068, mt);
-      const toe = rig.bone('PT.' + sd) ? 'PT.' + sd : null, F0 = rig.boneModel('Foot.' + sd), T0 = toe ? rig.boneModel(toe) : F0.clone().add(new THREE.Vector3(0, -0.05, 0.16));
-      const len = Math.max(0.14, T0.distanceTo(F0) + 0.06), shoe = new THREE.BoxGeometry(0.095, 0.07, len); shoe.translate(0, -0.035, len * 0.35);
-      if (bK === 'sabatons') { const pz = shoe.attributes.position; for (let i = 0; i < pz.count; i++) if (pz.getZ(i) > len * 0.6) pz.setX(i, pz.getX(i) * 0.45); shoe.computeVertexNormals(); }
-      const m = new THREE.Mesh(shoe, mt); m.frustumCulled = false; P.attachments.push(rig.attach('Foot.' + sd, m, new THREE.Matrix4().makeTranslation(F0.x, F0.y, F0.z))); } }
+      // a short shoe laid forward from the ankle (PT.* is an IK pole target, not the toe: never measure to it)
+      const F0 = rig.boneModel('Foot.' + sd), len = 0.24, shoe = new THREE.BoxGeometry(0.1, 0.075, len); shoe.translate(0, 0, len * 0.3);
+      if (bK === 'sabatons') { const pz = shoe.attributes.position; for (let i = 0; i < pz.count; i++) if (pz.getZ(i) > len * 0.35) pz.setX(i, pz.getX(i) * 0.5); shoe.computeVertexNormals(); }
+      const m = new THREE.Mesh(shoe, mt); m.frustumCulled = false; P.attachments.push(rig.attach('Foot.' + sd, m, new THREE.Matrix4().makeTranslation(F0.x, Math.max(0.04, F0.y - 0.05), F0.z))); } }
     // ---- sword in the right fist ----
     // weapon: the active form from arms.js (sword+shield, greatsword, spear, twin daggers, bow)
     const sw = GW.Arms.build(P.swordMats, GW.Arms.curKey(P));
