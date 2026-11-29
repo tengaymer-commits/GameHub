@@ -441,7 +441,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>Hero light <input type="range" id="o-heroPop" min="0" max="1" step="0.05" /><span id="o-heroPop-v"></span></label>
   <label>Darkness <input type="range" id="o-dark" min="0" max="1" step="0.05" /><span id="o-dark-v"></span></label>
   <label>Grass swirl <input type="range" id="o-swirl" min="0" max="1" step="0.05" /><span id="o-swirl-v"></span></label>
-  <label>ASCII on grass <input type="range" id="o-grassAscii" min="0" max="1" step="0.05" /><span id="o-grassAscii-v"></span></label>
+  <label style="display:none">ASCII on grass <input type="range" id="o-grassAscii" min="0" max="1" step="0.05" /><span id="o-grassAscii-v"></span></label>
   <label>Dark earth patches <input type="range" id="o-groundO" min="0" max="1" step="0.05" /><span id="o-groundO-v"></span></label>
   <div class="s-sec">Controls</div>
   <label>Control style
@@ -487,7 +487,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>Water &amp; sky <input type="range" id="o-glyphS" min="1" max="12" step="0.5" /><span id="o-glyphS-v"></span></label>
   <label>Grass blade size <input type="range" id="o-grass" min="0.4" max="1.8" step="0.05" /><span id="o-grass-v"></span></label>
   <label>Dandelions <input type="range" id="o-flowers" min="0" max="2" step="0.05" /><span id="o-flowers-v"></span></label>
-  <label>Grass turns ASCII when zoomed in <input type="checkbox" id="o-gblend" /></label>
+  <label style="display:none">Grass turns ASCII when zoomed in <input type="checkbox" id="o-gblend" /></label>
   <label>Pure ASCII grass <input type="checkbox" id="o-pure" /></label>
   <div class="s-sec">Graphics &amp; audio</div>
   <label>Quality
@@ -496,7 +496,7 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
   <label>Shadows
     <select id="o-shadows"><option value="soft">Soft</option><option value="sharp">Sharp</option><option value="off">Off</option></select>
   </label>
-  <label>Zoomed-out blend <input type="range" id="o-farblend" min="0" max="1" step="0.05" /><span id="o-farblend-v"></span></label>
+  <label style="display:none">Zoomed-out blend <input type="range" id="o-farblend" min="0" max="1" step="0.05" /><span id="o-farblend-v"></span></label>
   <label>Render resolution
     <select id="o-res"><option value="auto">Auto (sharp glyphs)</option><option value="1">1× (fastest)</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="2.5">2.5×</option><option value="3">3×</option><option value="4">4× (sharpest, strong GPU)</option></select>
   </label>
@@ -5864,7 +5864,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     uDayLight: { value: 1.0 },
     uDetail: { value: 1.0 },
     uShadowSoft: { value: 1.25 }, uShadowStr: { value: 1.0 }, uPlayerW: { value: new THREE.Vector3(0, -999, 0) },
-    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uTPFar: { value: 0 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
+    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uTPFar: { value: 0 }, uBands: { value: 0 }, uBandF: { value: 14 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
     uShadowMap: { value: null },
     uShadowMat: { value: new THREE.Matrix4() },
     uShadowOn: { value: 0 },
@@ -5876,7 +5876,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
 
   const LIGHT_GLSL = `
     #include <packing>
-    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uTPFar; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uTPFar; uniform float uBands; uniform float uBandF; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
     uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}]; uniform int uLN;
     uniform vec3 uCam; uniform float uFog; uniform float uFogStart; uniform float uTime; uniform vec3 uFogCol; uniform float uDayLight; uniform float uDetail; uniform sampler2D uHeightMap; uniform float uWorldSize; uniform float uShadowSoft; uniform float uShadowStr; uniform vec3 uPlayerW;
     uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform vec2 uShadowTexel; uniform float uDepthPass;
@@ -6152,6 +6152,10 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       }
       if (uFarGrass > 0.0) col += gTint * gGlyph * (0.45 + 0.55 * gShadow + max(L - uAmb - uMoonCol, vec3(0.0)) * 1.5);
       float outId = uId;
+      if (uBands > 0.5 && (uId == 6.0 || uId == 7.0 || uId == 11.0 || (uId >= 16.0 && uId <= 22.0))) {
+        float bph = vW.y * uBandF + 0.35 * sin(vW.x * 5.3 + vW.z * 4.1) + (uId == 16.0 ? 0.25 * sin(atan(vN.z, vN.x) * 3.0) : 0.0);
+        col *= mix(0.0, 1.0, step(0.45, fract(bph)));
+      }
       // third person: past a ragged distance band, draw the scene as shaded paint (the ground's raw mode), not letters
       if (uTPFar > 0.0 && uId > 0.5 && uId != 23.0 && uId != 24.0 && uId != 25.0 && length(vW - cameraPosition) > uTPFar + th(floor(gl_FragCoord.xy / 4.0)) * 18.0) outId = 1.0;
       if (uNoFog < 0.5) col = uUnlit > 0.5 ? col * fogAt(vW) : applyFog(col, vW);
@@ -6197,7 +6201,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   // ---------- post pipeline ----------
   const ASCII_F = `
     uniform sampler2D tScene; uniform sampler2D tAtlas;
-    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform float uActorDots; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
+    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform float uActorDots; uniform float uForge; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
     vec2 CS;
     uniform vec4 uSet[32]; uniform vec4 uSet2[32]; uniform vec4 uSet3[32];
     varying vec2 vUv;
@@ -6305,15 +6309,15 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
         float aL = actorAt(cell + vec2(-1.0, 0.0)), aR = actorAt(cell + vec2(1.0, 0.0)), aU = actorAt(cell + vec2(0.0, 1.0)), aD = actorAt(cell + vec2(0.0, -1.0));
         float mx2 = max(max(c.r, c.g), c.b); vec3 hue2 = c / max(mx2, 0.03);
         vec3 col2 = vec3(0.0); float g2 = 0.0;
-        bool helm = id == 16;   // the head (and mail) keeps its bright woven strokes; everything else is dark dots
+        bool helm = id == 16 || uForge > 0.5;   // the head (and mail) keeps its bright woven strokes; everything else is dark dots
         if (aL + aR + aU + aD < 3.5) {
           // a broken outline: only on the lit side, every other cell, pale and thin
-          if (vv > 0.3 && mod(cell.x + cell.y, 2.0) < 0.5) {
+          if (uForge > 0.5 || (vv > 0.3 && mod(cell.x + cell.y, 2.0) < 0.5)) {
             vec2 gg = vec2(aR - aL, aU - aD); float ix = dot(gg, gg) < 0.1 ? 4.0 : mod(floor(atan(gg.y, gg.x) / 3.14159265 * 4.0 + 0.5), 4.0);
             g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, cuv.y / 33.0)).r; col2 = vec3(0.62, 0.64, 0.7) * (0.35 + 0.4 * vv);
           }
         } else if (helm) {
-          if (vv > 0.2) { g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r; col2 = mix(hue2, vec3(1.0), 0.75) * (0.22 + 0.8 * vv); }
+          if (vv > 0.2) { g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r; col2 = mix(hue2, vec3(1.0), uForge > 0.5 ? 0.28 : 0.75) * (0.22 + 0.8 * vv); }
         } else if (vv > 0.16) {
           // a fine dot matrix: 2 x 2 small square dots per cell, in the surface's own colour, dim; true highlights go pale
           vec2 sc = abs(fract(cuv * 2.0) - 0.5); g2 = 1.0 - smoothstep(0.15, 0.22, max(sc.x, sc.y));
@@ -6386,7 +6390,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     const setC = SETS.map(s => new THREE.Vector4(s.jit || 0.16, s.pat || 0, s.scen || 0, s.letters || 0));
     this.setA = setA;
     this.asciiMat = new THREE.ShaderMaterial({
-      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 }, uActorDots: { value: 1 }, uGrassMix: { value: 0 }, uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
+      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 }, uForge: { value: 0 }, uActorDots: { value: 1 }, uGrassMix: { value: 0 }, uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
         uTime: LU.uTime, uSet: { value: setA }, uSet2: { value: setB }, uSet3: { value: setC } },
       vertexShader: QUAD_V, fragmentShader: ASCII_F, depthTest: false, depthWrite: false,
     });
@@ -12209,7 +12213,7 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     this.runes = []; this.metal = 'iron';
   }
   // ---- armour pieces for the preview: shaped so the source-style bands read (rings round helms, stripes down limbs) ----
-  const PM = new THREE.MeshBasicMaterial();
+  let PM = new THREE.MeshBasicMaterial();   // set to the piece's own material before each build
   const LA = (pts, seg) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), seg || 28);
   const add = (g, geo, x, y, z, rx, ry, rz, sx, sy, sz) => { const m = new THREE.Mesh(geo, PM); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) m.scale.set(sx, sy || sx, sz || sx); g.add(m); return m; };
   function buildPiece(slot, key) {
@@ -12268,7 +12272,9 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
   View.prototype.setPiece = function (slot, key) {
     if (this.piece) { this.scene.remove(this.piece); this.piece = null; }
     this.mode = slot || 'weapon'; this.sword.visible = !slot;
-    if (slot && key && key !== 'none') { this.piece = buildPiece(slot, key); { const it = GW.Knight.item(key), f = (G.player.inv.aforge || {})[key], c = new THREE.Color(it.color || 0x888888); if (f && f.metal && f.metal !== 'iron' && GW.Knight.forgeable(it)) c.lerp(new THREE.Color(METALS[f.metal].color), 0.65); this.piece.traverse(o => { if (o.isMesh) o.userData.col = c; }); } this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
+    if (slot && key && key !== 'none') { { const it = GW.Knight.item(key), f = (G.player.inv.aforge || {})[key], c = new THREE.Color(it.color || 0x888888); if (f && f.metal && f.metal !== 'iron' && GW.Knight.forgeable(it)) c.lerp(new THREE.Color(METALS[f.metal].color), 0.65);
+      PM = GW.mat({ id: it.set === ID.BODY ? ID.LEATHER : it.set, color: c.getHex(), rim: 0.6, spec: it.set === ID.PLATE ? 1.4 : 0, side: THREE.DoubleSide }); }
+      this.piece = buildPiece(slot, key); this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
   };
   View.prototype.set = function (metal, runes) {
     this.metal = metal; this.runes = runes.filter(Boolean);
@@ -12523,151 +12529,6 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     cv.addEventListener('wheel', e => { if (!UIF.isOpen()) return; view.zoom = GW.clamp(view.zoom + e.deltaY * 0.005, 4, 12); }, { passive: true });
     cv.addEventListener('touchmove', e => { if (!UIF.isOpen() || e.touches.length !== 2) return; const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) view.zoom = GW.clamp(view.zoom - (d - pinch) * 0.02, 4, 12); pinch = d; }, { passive: true });
     cv.addEventListener('touchend', () => { pinch = null; });
-  };
-})();
-
-</script>
-<script>
-// Glyphwake: the source-style ASCII renderer for the forge and gear previews.
-// Black ground; letters sit in bands that follow the form (rings round a coif, stripes down a greave);
-// the lit side is dense (8 S 3), the turning side thins (c ( ) o), the dark side is empty; a thin
-// outline of / \ | _ - traces the silhouette.
-(function () {
-  'use strict';
-  const GW = window.GW;
-  const SV = GW.SrcView = {};
-  const RAMP = " .,:c()o3S8";   // by brightness
-  const EDGE = "-|/\\_";       // outline: horizontal, vertical, two diagonals, floor
-  const CHARS = RAMP + EDGE, NC = CHARS.length;
-  let atlas = null, rt = null, rt2 = null, mat = null, colMat = null, post = null, quad = null, pcam = null, pscene = null;
-
-  function makeAtlas() {
-    const cw = 32, ch = 48, c = document.createElement('canvas'); c.width = cw * NC; c.height = ch;
-    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#fff'; g.font = 'bold 38px "JetBrains Mono", "DejaVu Sans Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let i = 0; i < NC; i++) g.fillText(CHARS[i], i * cw + cw / 2, ch / 2 + 2);
-    const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
-  }
-  function init() {
-    atlas = makeAtlas();
-    rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
-    // pass 1: brightness, band phase, band index, coverage
-    mat = new THREE.ShaderMaterial({
-      uniforms: { uInv: { value: new THREE.Matrix4() }, uFreq: { value: 15 }, uLight: { value: new THREE.Vector3(-0.5, 0.7, 0.6).normalize() } },
-      vertexShader: `
-        #include <common>
-        #include <skinning_pars_vertex>
-        uniform mat4 uInv; varying vec3 vN; varying vec3 vO; varying vec3 vV;
-        void main() {
-          vec3 objectNormal = normal; vec3 transformed = position;
-          #include <skinbase_vertex>
-          #include <skinnormal_vertex>
-          #include <skinning_vertex>
-          vec4 p = vec4(transformed, 1.0); vec3 n = objectNormal;
-          #ifdef USE_INSTANCING
-            p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
-          #endif
-          vec4 w = modelMatrix * p;
-          vN = normalize(mat3(modelMatrix) * n); vO = (uInv * w).xyz; vV = normalize(cameraPosition - w.xyz);
-          gl_Position = projectionMatrix * viewMatrix * w;
-        }`,
-      fragmentShader: `
-        uniform float uFreq; uniform vec3 uLight; varying vec3 vN; varying vec3 vO; varying vec3 vV;
-        void main() {
-          vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-          float lam = max(dot(n, uLight), 0.0), rim = pow(1.0 - max(dot(n, vV), 0.0), 3.0) * 0.35;
-          float lum = clamp(lam * 0.95 + rim, 0.0, 1.0);
-          float b = vO.y * uFreq + 0.35 * sin(atan(vO.z, vO.x) * 2.0);   // rings round the form, gently wavering
-          gl_FragColor = vec4(lum, fract(b), fract(floor(b) * 0.137), 1.0);
-        }`,
-      side: THREE.DoubleSide,
-    });
-    // pass 1b: each part's own colour (its material's colour, plus any glow), so glyphs take the material's hue
-    rt2 = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    colMat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() } },
-      vertexShader: `
-        #include <common>
-        #include <skinning_pars_vertex>
-        void main() { vec3 transformed = position;
-          #include <skinbase_vertex>
-          #include <skinning_vertex>
-          vec4 p = vec4(transformed, 1.0);
-          #ifdef USE_INSTANCING
-            p = instanceMatrix * p;
-          #endif
-          gl_Position = projectionMatrix * viewMatrix * modelMatrix * p; }`,
-      fragmentShader: `uniform vec3 uCol; uniform vec3 uGlow; void main() { gl_FragColor = vec4(uCol, clamp(max(max(uGlow.r, uGlow.g), uGlow.b), 0.0, 1.0)); }`, side: THREE.DoubleSide });
-    // pass 2: glyphs per cell
-    post = new THREE.ShaderMaterial({
-      uniforms: { tCol: { value: null }, tSrc: { value: null }, tAtlas: { value: atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2(9, 15) }, uTint: { value: new THREE.Color(1, 1, 1) }, uNC: { value: NC } },
-      vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: `
-        uniform sampler2D tCol; uniform sampler2D tSrc; uniform sampler2D tAtlas; uniform vec2 uRes; uniform vec2 uCell; uniform vec3 uTint; uniform float uNC; varying vec2 vU;
-        float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-        vec4 at(vec2 c) { return texture2D(tSrc, (c + 0.5) * uCell / uRes); }
-        void main() {
-          vec2 fc = vU * uRes, cell = floor(fc / uCell), cuv = fract(fc / uCell);
-          vec4 s = at(cell);
-          float l = at(cell + vec2(-1.0, 0.0)).a, r = at(cell + vec2(1.0, 0.0)).a, d = at(cell + vec2(0.0, -1.0)).a, u = at(cell + vec2(0.0, 1.0)).a;
-          float ul = at(cell + vec2(-1.0, 1.0)).a, ur = at(cell + vec2(1.0, 1.0)).a, dl = at(cell + vec2(-1.0, -1.0)).a, dr = at(cell + vec2(1.0, -1.0)).a;
-          float gi = -1.0, bright = 0.0;
-          bool edge = false;   // a single outline, just outside the form
-          bool outside = s.a < 0.5 && (l + r + u + d) > 0.5;
-          if (edge || outside) {   // the outline: pick the stroke from the coverage gradient
-            float gx = (r + ur + dr) - (l + ul + dl), gy = (u + ul + ur) - (d + dl + dr);
-            float a = atan(gy, gx); float aa = mod(a + 3.14159, 3.14159);
-            float k = aa < 0.39 || aa > 2.75 ? 1.0 : aa < 1.18 ? 3.0 : aa < 1.96 ? 0.0 : 2.0;   // | (left/right side), \\, - (top/bottom), /
-            if (outside && gy > 0.5 && abs(gx) < 0.6) k = 4.0;   // under the form: a floor line
-            gi = 11.0 + k; bright = edge ? 0.75 : 0.5;
-          } else if (s.a > 0.5) {
-            float lum = s.r;
-            float band = s.g;
-            if (lum > 0.07 && band < 0.62) {   // glyphs ride the bands; the gaps between them stay dark
-              float idx = clamp(floor(lum * 10.5 + (h(cell + s.b * 31.0) - 0.5) * 2.2), 1.0, 10.0);
-              gi = idx; bright = 0.35 + 0.75 * lum;
-            }
-          }
-          // under the letters, the form itself in soft shade (per pixel): the piece reads as a solid in 3D
-          vec4 px = texture2D(tSrc, vU), mc = texture2D(tCol, vU), cc = texture2D(tCol, (cell + 0.5) * uCell / uRes);
-          vec3 hue = cc.rgb / max(max(max(cc.rgb.r, cc.rgb.g), cc.rgb.b), 0.05), hueP = mc.rgb / max(max(max(mc.rgb.r, mc.rgb.g), mc.rgb.b), 0.05);
-          vec3 body = hueP * uTint * (0.012 + 0.07 * pow(px.r, 1.6)) * px.a;   // the solid form, dimly, in its own colour
-          if (gi < 0.0) { gl_FragColor = vec4(body, 1.0); return; }
-          float g = texture2D(tAtlas, vec2((gi + cuv.x) / uNC, cuv.y)).r;
-          vec3 gc = gi > 10.5 ? vec3(0.72, 0.74, 0.8) : mix(hue, vec3(1.0), 0.18 + 0.3 * s.r) * (1.0 + cc.a * 0.8);   // letters in the material's hue; glowing parts brighter
-          gl_FragColor = vec4(body + uTint * gc * g * bright, 1.0);
-        }`,
-      depthTest: false, depthWrite: false,
-    });
-    quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false;
-    pscene = new THREE.Scene(); pscene.add(quad); pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  }
-  // render `scene` through `cam` in the source style. root: the object whose local space the bands follow.
-  SV.render = function (renderer, scene, cam, root, o) {
-    if (!rt) init(); o = o || {};
-    const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), dpr = renderer.getPixelRatio();
-    if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
-    root.updateMatrixWorld(true); mat.uniforms.uInv.value.copy(root.matrixWorld).invert();
-    mat.uniforms.uFreq.value = o.freq || 15;
-    const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
-    mat.uniforms.uLight.value.set(-0.55, 0.75, 0).add(camDir.clone().multiplyScalar(-0.7)).normalize();
-    const prevO = scene.overrideMaterial, prevB = scene.background, prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
-    // only the piece itself: no floor, no orbiting rune flecks
-    const hidden = []; scene.children.forEach(ch => { if (ch !== root && ch.visible && !ch.isLight) { ch.visible = false; hidden.push(ch); } });
-    const col = new THREE.Color();
-    root.traverse(o => { if (!o.isMesh) return; const m0 = o.material, u = m0 && m0.uniforms;
-      const c0 = o.userData.col || (u && u.uColor ? u.uColor.value : m0 && m0.color) || col.setRGB(0.8, 0.8, 0.8), e0 = u && u.uEmissive ? u.uEmissive.value : null;
-      o.onBeforeRender = (r, s2, c2, g2, mt) => { if (mt === colMat) { colMat.uniforms.uCol.value.copy(c0); colMat.uniforms.uGlow.value.copy(e0 || col.setRGB(0, 0, 0)); colMat.uniformsNeedUpdate = true; } }; });
-    if (rt2.width !== sz.x || rt2.height !== sz.y) rt2.setSize(sz.x, sz.y);
-    scene.overrideMaterial = colMat; scene.background = null;
-    renderer.setRenderTarget(rt2); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
-    scene.overrideMaterial = mat;
-    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
-    scene.overrideMaterial = prevO; scene.background = prevB; hidden.forEach(ch => { ch.visible = true; });
-    post.uniforms.tSrc.value = rt.texture; post.uniforms.tCol.value = rt2.texture; post.uniforms.uRes.value.set(sz.x, sz.y);
-    const k = (o.cell || 1) * dpr; post.uniforms.uCell.value.set(Math.round(9 * k), Math.round(15 * k));
-    if (o.tint) post.uniforms.uTint.value.copy(o.tint); else post.uniforms.uTint.value.setRGB(0.95, 0.94, 0.9);
-    renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(pscene, pcam);
-    renderer.setClearColor(prevC, prevA);
   };
 })();
 
@@ -15546,12 +15407,12 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
     { const z = UI.settings.zoom || 1.3, t = GW.clamp((1.15 - z) / 0.7, 0, 1);
       GW.LU.uDetail.value = GW.clamp((1.7 - (UI.settings.zoom || 1.3)) / 1.1, 0, 1);
     { const zb = UI.settings.zoom || 1.3, fbs = UI.settings.farBlend !== undefined ? UI.settings.farBlend : 0.7;
-      G.R.asciiMat.uniforms.uFarBlend.value = fbs * GW.clamp((zb - 0.75) / 0.9, 0, 1); }
+      G.R.asciiMat.uniforms.uFarBlend.value = UI.settings.actorDots !== 0 ? 0 : fbs * GW.clamp((zb - 0.75) / 0.9, 0, 1); }   // source look: no zoomed-out blending
     GW.LU.uPlayerW.value.copy(P.pos);
     G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false || UI.settings.actorDots !== 0 ? (UI.settings.grassAscii || 0) : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }   // source look: raw blades at every zoom
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
-      G.R.asciiMat.uniforms.uActorDots.value = v('actorDots', 1);
+      G.R.asciiMat.uniforms.uActorDots.value = v('actorDots', 1); GW.LU.uBands.value = v('actorDots', 1);
       GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = 0;   // with a real lens the ASCII reads well to the horizon; the painterly band stays off
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
@@ -15718,8 +15579,11 @@ THREE.SkeletonUtils = { retarget, retargetClip, clone };
       v.update(dt, window.innerWidth, window.innerHeight, GW.Forge.freeRect());
       GW.LU.uFog.value = 0;
       GW.LU.uAmb.value.setRGB(0.07, 0.07, 0.09);
-      if (GW.SrcView) GW.SrcView.render(G.R.r, v.scene, v.cam, v.piece || v.sword, { freq: 4.6 * 9.5 / v.zoom, tint: G.flashWhite > 0 ? new THREE.Color(1, 1, 1).multiplyScalar(1 + G.flashWhite) : null });
-      else G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
+      // the forge is a mode of the one renderer: woven letters along the form's bands, each piece in its own colour, a full outline
+      { const am = G.R.asciiMat.uniforms; am.uForge.value = 1; am.uActorDots.value = 1; GW.LU.uBands.value = 1; GW.LU.uBandF.value = 5.2;
+        if (v.floorM) v.floorM.visible = false; if (v.orbit) v.orbit.visible = false;
+        G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
+        am.uForge.value = 0; GW.LU.uBandF.value = 14; }
       G.flashWhite = Math.max(0, G.flashWhite - dt * 2);
       GW.LU.uFog.value = 0.012; GW.LU.uAmb.value.setRGB(0.17, 0.2, 0.26);
       return;

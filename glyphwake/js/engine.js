@@ -97,7 +97,7 @@
     uDayLight: { value: 1.0 },
     uDetail: { value: 1.0 },
     uShadowSoft: { value: 1.25 }, uShadowStr: { value: 1.0 }, uPlayerW: { value: new THREE.Vector3(0, -999, 0) },
-    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uTPFar: { value: 0 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
+    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uTPFar: { value: 0 }, uBands: { value: 0 }, uBandF: { value: 14 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
     uShadowMap: { value: null },
     uShadowMat: { value: new THREE.Matrix4() },
     uShadowOn: { value: 0 },
@@ -109,7 +109,7 @@
 
   const LIGHT_GLSL = `
     #include <packing>
-    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uTPFar; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uTPFar; uniform float uBands; uniform float uBandF; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
     uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}]; uniform int uLN;
     uniform vec3 uCam; uniform float uFog; uniform float uFogStart; uniform float uTime; uniform vec3 uFogCol; uniform float uDayLight; uniform float uDetail; uniform sampler2D uHeightMap; uniform float uWorldSize; uniform float uShadowSoft; uniform float uShadowStr; uniform vec3 uPlayerW;
     uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform vec2 uShadowTexel; uniform float uDepthPass;
@@ -385,6 +385,10 @@
       }
       if (uFarGrass > 0.0) col += gTint * gGlyph * (0.45 + 0.55 * gShadow + max(L - uAmb - uMoonCol, vec3(0.0)) * 1.5);
       float outId = uId;
+      if (uBands > 0.5 && (uId == 6.0 || uId == 7.0 || uId == 11.0 || (uId >= 16.0 && uId <= 22.0))) {
+        float bph = vW.y * uBandF + 0.35 * sin(vW.x * 5.3 + vW.z * 4.1) + (uId == 16.0 ? 0.25 * sin(atan(vN.z, vN.x) * 3.0) : 0.0);
+        col *= mix(0.0, 1.0, step(0.45, fract(bph)));
+      }
       // third person: past a ragged distance band, draw the scene as shaded paint (the ground's raw mode), not letters
       if (uTPFar > 0.0 && uId > 0.5 && uId != 23.0 && uId != 24.0 && uId != 25.0 && length(vW - cameraPosition) > uTPFar + th(floor(gl_FragCoord.xy / 4.0)) * 18.0) outId = 1.0;
       if (uNoFog < 0.5) col = uUnlit > 0.5 ? col * fogAt(vW) : applyFog(col, vW);
@@ -430,7 +434,7 @@
   // ---------- post pipeline ----------
   const ASCII_F = `
     uniform sampler2D tScene; uniform sampler2D tAtlas;
-    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform float uActorDots; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
+    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform float uActorDots; uniform float uForge; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
     vec2 CS;
     uniform vec4 uSet[32]; uniform vec4 uSet2[32]; uniform vec4 uSet3[32];
     varying vec2 vUv;
@@ -538,15 +542,15 @@
         float aL = actorAt(cell + vec2(-1.0, 0.0)), aR = actorAt(cell + vec2(1.0, 0.0)), aU = actorAt(cell + vec2(0.0, 1.0)), aD = actorAt(cell + vec2(0.0, -1.0));
         float mx2 = max(max(c.r, c.g), c.b); vec3 hue2 = c / max(mx2, 0.03);
         vec3 col2 = vec3(0.0); float g2 = 0.0;
-        bool helm = id == 16;   // the head (and mail) keeps its bright woven strokes; everything else is dark dots
+        bool helm = id == 16 || uForge > 0.5;   // the head (and mail) keeps its bright woven strokes; everything else is dark dots
         if (aL + aR + aU + aD < 3.5) {
           // a broken outline: only on the lit side, every other cell, pale and thin
-          if (vv > 0.3 && mod(cell.x + cell.y, 2.0) < 0.5) {
+          if (uForge > 0.5 || (vv > 0.3 && mod(cell.x + cell.y, 2.0) < 0.5)) {
             vec2 gg = vec2(aR - aL, aU - aD); float ix = dot(gg, gg) < 0.1 ? 4.0 : mod(floor(atan(gg.y, gg.x) / 3.14159265 * 4.0 + 0.5), 4.0);
             g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, cuv.y / 33.0)).r; col2 = vec3(0.62, 0.64, 0.7) * (0.35 + 0.4 * vv);
           }
         } else if (helm) {
-          if (vv > 0.2) { g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r; col2 = mix(hue2, vec3(1.0), 0.75) * (0.22 + 0.8 * vv); }
+          if (vv > 0.2) { g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r; col2 = mix(hue2, vec3(1.0), uForge > 0.5 ? 0.28 : 0.75) * (0.22 + 0.8 * vv); }
         } else if (vv > 0.16) {
           // a fine dot matrix: 2 x 2 small square dots per cell, in the surface's own colour, dim; true highlights go pale
           vec2 sc = abs(fract(cuv * 2.0) - 0.5); g2 = 1.0 - smoothstep(0.15, 0.22, max(sc.x, sc.y));
@@ -619,7 +623,7 @@
     const setC = SETS.map(s => new THREE.Vector4(s.jit || 0.16, s.pat || 0, s.scen || 0, s.letters || 0));
     this.setA = setA;
     this.asciiMat = new THREE.ShaderMaterial({
-      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 }, uActorDots: { value: 1 }, uGrassMix: { value: 0 }, uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
+      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 }, uForge: { value: 0 }, uActorDots: { value: 1 }, uGrassMix: { value: 0 }, uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
         uTime: LU.uTime, uSet: { value: setA }, uSet2: { value: setB }, uSet3: { value: setC } },
       vertexShader: QUAD_V, fragmentShader: ASCII_F, depthTest: false, depthWrite: false,
     });

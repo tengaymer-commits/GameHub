@@ -175,7 +175,7 @@
     this.runes = []; this.metal = 'iron';
   }
   // ---- armour pieces for the preview: shaped so the source-style bands read (rings round helms, stripes down limbs) ----
-  const PM = new THREE.MeshBasicMaterial();
+  let PM = new THREE.MeshBasicMaterial();   // set to the piece's own material before each build
   const LA = (pts, seg) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), seg || 28);
   const add = (g, geo, x, y, z, rx, ry, rz, sx, sy, sz) => { const m = new THREE.Mesh(geo, PM); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) m.scale.set(sx, sy || sx, sz || sx); g.add(m); return m; };
   function buildPiece(slot, key) {
@@ -234,7 +234,9 @@
   View.prototype.setPiece = function (slot, key) {
     if (this.piece) { this.scene.remove(this.piece); this.piece = null; }
     this.mode = slot || 'weapon'; this.sword.visible = !slot;
-    if (slot && key && key !== 'none') { this.piece = buildPiece(slot, key); { const it = GW.Knight.item(key), f = (G.player.inv.aforge || {})[key], c = new THREE.Color(it.color || 0x888888); if (f && f.metal && f.metal !== 'iron' && GW.Knight.forgeable(it)) c.lerp(new THREE.Color(METALS[f.metal].color), 0.65); this.piece.traverse(o => { if (o.isMesh) o.userData.col = c; }); } this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
+    if (slot && key && key !== 'none') { { const it = GW.Knight.item(key), f = (G.player.inv.aforge || {})[key], c = new THREE.Color(it.color || 0x888888); if (f && f.metal && f.metal !== 'iron' && GW.Knight.forgeable(it)) c.lerp(new THREE.Color(METALS[f.metal].color), 0.65);
+      PM = GW.mat({ id: it.set === ID.BODY ? ID.LEATHER : it.set, color: c.getHex(), rim: 0.6, spec: it.set === ID.PLATE ? 1.4 : 0, side: THREE.DoubleSide }); }
+      this.piece = buildPiece(slot, key); this.piece.scale.setScalar(0.7); this.piece.position.y = 0.55; this.scene.add(this.piece); }
   };
   View.prototype.set = function (metal, runes) {
     this.metal = metal; this.runes = runes.filter(Boolean);
