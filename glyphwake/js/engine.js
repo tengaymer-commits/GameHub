@@ -18,24 +18,24 @@
     /* 3 stone  */ { ramp: " .:;coO0Q8B@", mode: 0, gain: 2.5, under: 0.07, edge: 0, bright: 1.1, white: 0.4, flick: 0 },
     /* 4 water  */ { ramp: "   .:;+*o0@", mode: 0, gain: 1.5, under: 0.35, edge: 0, bright: 1.25, white: 0.4, flick: 0 },
     /* 5 leaf   */ { ramp: " .,:;~'*(){}&%$@", mode: 0, gain: 2.4, under: 0.06, edge: 0, bright: 1.1, white: 0.05, flick: 0, letters: 1 },
-    /* 6 body   */ { ramp: " .:-=+*#%@", mode: 0, gain: 2.0, under: 0.35, edge: 1, bright: 1.15, white: 0.35, flick: 0 },
-    /* 7 metal  */ { ramp: " .:/|=#$%@", mode: 0, gain: 1.9, under: 0.35, edge: 1, bright: 1.3, white: 0.45, flick: 0 },
+    /* 6 body   */ { ramp: " .,:c(o3S", mode: 0, gain: 2.0, under: 0.35, edge: 1, bright: 1.15, white: 0.35, flick: 0 },
+    /* 7 metal  */ { ramp: " .:-=+*#", mode: 0, gain: 1.9, under: 0.35, edge: 1, bright: 1.3, white: 0.45, flick: 0 },
     /* 8 fire   */ { ramp: " .'*+%&$@#&%@$&@", mode: 0, gain: 0.9, under: 0.3, edge: 0, bright: 1.6, white: 0.25, flick: 7, letters: 1 },
     /* 9 flower */ { ramp: " .o*o*O@", mode: 0, gain: 1.6, under: 0.4, edge: 0, bright: 1.4, white: 0.6, flick: 0 },
     /* 10 wood  */ { ramp: " .-=|[]#HXN%&@$M", mode: 0, gain: 2.4, under: 0.05, edge: 0, bright: 1.05, white: 0.1, flick: 0, letters: 1 },
-    /* 11 cloth */ { ramp: " .:;ox%#&", mode: 0, gain: 2.1, under: 0.4, edge: 1, bright: 1.15, white: 0.0, flick: 0 },
-    /* 12 bone  */ { ramp: " .,:;xX$&@", mode: 0, gain: 1.9, under: 0.35, edge: 1, bright: 1.2, white: 0.45, flick: 0 },
+    /* 11 cloth */ { ramp: " .,:;-=-==", mode: 0, gain: 2.1, under: 0.4, edge: 1, bright: 1.15, white: 0.0, flick: 0 },
+    /* 12 bone  */ { ramp: " .,:c(oS8", mode: 0, gain: 1.9, under: 0.35, edge: 1, bright: 1.2, white: 0.45, flick: 0 },
     /* 13 ruin  */ { ramp: " -\\|)co0Oo8%@WMD", mode: 0, gain: 2.3, under: 0.05, edge: 0, bright: 1.15, white: 0.45, flick: 0, letters: 1 },
     /* 14 moss  */ { ramp: " .,;~(){}?&%$S@#", mode: 0, gain: 2.4, under: 0.08, edge: 0, bright: 1.15, white: 0.05, flick: 0, letters: 1 },
     /* 15 rune  */ { ramp: " .*+xzk#@", mode: 0, gain: 0.9, under: 0.4, edge: 0, bright: 1.6, white: 0.35, flick: 6 },
     // ---- armour glyph patterns (actors) ----
     /* 16 mail    */ { ramp: " .,:(~)S3S8", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.25, white: 0.4, flick: 0, actor: 1, jit: 0.3, pat: 1 },
-    /* 17 plate   */ { ramp: " .-=:=#H#@", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.35, white: 0.5, flick: 0, actor: 1, jit: 0.06, pat: 2 },
-    /* 18 leather */ { ramp: " .,:;x%&%", mode: 0, gain: 2.2, under: 0.15, edge: 0, bright: 1.15, white: 0.15, flick: 0, actor: 1, jit: 0.18, pat: 0 },
-    /* 19 scale   */ { ramp: " .vvVwWWM", mode: 0, gain: 2.1, under: 0.12, edge: 0, bright: 1.2, white: 0.3, flick: 0, actor: 1, jit: 0.08, pat: 3 },
-    /* 20 silk    */ { ramp: " .'~^*\"&", mode: 0, gain: 2.2, under: 0.18, edge: 0, bright: 1.2, white: 0.1, flick: 0, actor: 1, jit: 0.12, pat: 0 },
-    /* 21 boneplt */ { ramp: " .,!|IXX$", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.25, white: 0.45, flick: 0, actor: 1, jit: 0.1, pat: 2 },
-    /* 22 tabard  */ { ramp: " .:;=+x#%", mode: 0, gain: 2.3, under: 0.2, edge: 0, bright: 1.25, white: 0.05, flick: 0, actor: 1, jit: 0.1, pat: 0 },
+    /* 17 plate   */ { ramp: " .:c()o3S8", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.35, white: 0.5, flick: 0, actor: 1, jit: 0.06, pat: 2 },
+    /* 18 leather */ { ramp: " .,:;c(o%", mode: 0, gain: 2.2, under: 0.15, edge: 0, bright: 1.15, white: 0.15, flick: 0, actor: 1, jit: 0.18, pat: 0 },
+    /* 19 scale   */ { ramp: " .,vVwWM", mode: 0, gain: 2.1, under: 0.12, edge: 0, bright: 1.2, white: 0.3, flick: 0, actor: 1, jit: 0.08, pat: 3 },
+    /* 20 silk    */ { ramp: " .,'~^*", mode: 0, gain: 2.2, under: 0.18, edge: 0, bright: 1.2, white: 0.1, flick: 0, actor: 1, jit: 0.12, pat: 0 },
+    /* 21 boneplt */ { ramp: " .,:|!IX", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.25, white: 0.45, flick: 0, actor: 1, jit: 0.1, pat: 2 },
+    /* 22 tabard  */ { ramp: " .:-=-==#", mode: 0, gain: 2.3, under: 0.2, edge: 0, bright: 1.25, white: 0.05, flick: 0, actor: 1, jit: 0.1, pat: 0 },
   ];
   SETS.push(
     /* 23 sky     */ { ramp: "    ..'`", mode: 0, gain: 2.6, under: 0.9, edge: 0, bright: 0.6, white: 0.2, flick: 0 },
@@ -97,7 +97,7 @@
     uDayLight: { value: 1.0 },
     uDetail: { value: 1.0 },
     uShadowSoft: { value: 1.25 }, uShadowStr: { value: 1.0 }, uPlayerW: { value: new THREE.Vector3(0, -999, 0) },
-    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uTPFar: { value: 0 }, uBands: { value: 0 }, uBandF: { value: 14 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
+    uHeightMap: { value: null }, uWorldSize: { value: 260 }, uGroundO: { value: 0.5 }, uFlatGround: { value: 0 }, uBands: { value: 0 }, uBandF: { value: 14 }, uSwirl: { value: 0.0 }, uXray: { value: 0.0 }, uSeeMode: { value: 2 }, uBiomeMap: { value: null }, uBiomeMap2: { value: null }, uMapC: { value: new THREE.Vector2() }, uMapSpan: { value: 1024 },
     uShadowMap: { value: null },
     uShadowMat: { value: new THREE.Matrix4() },
     uShadowOn: { value: 0 },
@@ -109,7 +109,7 @@
 
   const LIGHT_GLSL = `
     #include <packing>
-    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uTPFar; uniform float uBands; uniform float uBandF; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
+    uniform vec3 uAmb; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform float uGroundO; uniform float uFlatGround; uniform float uBands; uniform float uBandF; uniform float uSwirl; uniform float uXray; uniform float uSeeMode; uniform sampler2D uBiomeMap; uniform sampler2D uBiomeMap2; uniform vec2 uMapC; uniform float uMapSpan;
     uniform vec4 uLP[${MAXL}]; uniform vec3 uLC[${MAXL}]; uniform int uLN;
     uniform vec3 uCam; uniform float uFog; uniform float uFogStart; uniform float uTime; uniform vec3 uFogCol; uniform float uDayLight; uniform float uDetail; uniform sampler2D uHeightMap; uniform float uWorldSize; uniform float uShadowSoft; uniform float uShadowStr; uniform vec3 uPlayerW;
     uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform vec2 uShadowTexel; uniform float uDepthPass;
@@ -159,7 +159,7 @@
   E.LIGHT_GLSL = LIGHT_GLSL;
 
   const UBER_V = `
-    varying vec3 vN; varying vec3 vW; varying vec3 vC;
+    varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vBy;
     uniform vec3 uColor;
     #include <skinning_pars_vertex>
     void main() {
@@ -172,7 +172,7 @@
         p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
       #endif
       vec4 w = modelMatrix * p;
-      vN = normalize(mat3(modelMatrix) * n); vW = w.xyz; vC = uColor;
+      vN = normalize(mat3(modelMatrix) * n); vW = w.xyz; vC = uColor; vBy = p.y * length(vec3(modelMatrix[1]));
       #ifdef USE_COLOR
         vC *= color;
       #endif
@@ -182,7 +182,7 @@
       gl_Position = projectionMatrix * viewMatrix * w;
     }`;
   const UBER_F = `
-    varying vec3 vN; varying vec3 vW; varying vec3 vC;
+    varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vBy;
     uniform vec3 uEmissive; uniform float uId; uniform float uFlash; uniform float uRim; uniform float uUnlit; uniform float uSpec; uniform float uNoFog; uniform float uFarGrass; uniform float uFill; uniform vec2 uGrassC; uniform sampler2D uAtlas; uniform float uTex; uniform float uSil;
     float th(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     float tn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -386,11 +386,9 @@
       if (uFarGrass > 0.0) col += gTint * gGlyph * (0.45 + 0.55 * gShadow + max(L - uAmb - uMoonCol, vec3(0.0)) * 1.5);
       float outId = uId;
       if (uBands > 0.5 && (uId == 6.0 || uId == 7.0 || uId == 11.0 || (uId >= 16.0 && uId <= 22.0))) {
-        float bph = vW.y * uBandF + 0.35 * sin(vW.x * 5.3 + vW.z * 4.1) + (uId == 16.0 ? 0.25 * sin(atan(vN.z, vN.x) * 3.0) : 0.0);
+        float bph = vBy * uBandF + 0.35 * sin(vW.x * 5.3 + vW.z * 4.1) + (uId == 16.0 ? 0.25 * sin(atan(vN.z, vN.x) * 3.0) : 0.0);
         col *= mix(0.0, 1.0, step(0.45, fract(bph)));
       }
-      // third person: past a ragged distance band, draw the scene as shaded paint (the ground's raw mode), not letters
-      if (uTPFar > 0.0 && uId > 0.5 && uId != 23.0 && uId != 24.0 && uId != 25.0 && length(vW - cameraPosition) > uTPFar + th(floor(gl_FragCoord.xy / 4.0)) * 18.0) outId = 1.0;
       if (uNoFog < 0.5) col = uUnlit > 0.5 ? col * fogAt(vW) : applyFog(col, vW);
       col = mix(col, vec3(0.5, 0.52, 0.56), xEdge * 0.85);   // cut wall tops read as a light floor-plan outline
       col = mix(col, col * 0.22 + vec3(0.08, 0.1, 0.14), xGhost);
@@ -434,7 +432,7 @@
   // ---------- post pipeline ----------
   const ASCII_F = `
     uniform sampler2D tScene; uniform sampler2D tAtlas;
-    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform float uActorDots; uniform float uForge; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
+    uniform vec2 uRes; uniform vec2 uCell; uniform vec2 uCellA; uniform vec2 uCellS; uniform vec2 uCellT; uniform float uTime; uniform float uOl; uniform float uGrassMix; uniform vec2 uGridOff; uniform float uFarBlend; uniform float uActorPop;
     vec2 CS;
     uniform vec4 uSet[32]; uniform vec4 uSet2[32]; uniform vec4 uSet3[32];
     varying vec2 vUv;
@@ -473,28 +471,19 @@
       vec3 raw = px.rgb;
       // raw sets (grass strokes) are decided per pixel so blades stay crisp lines;
       // around characters the grass is darkened into a halo so silhouettes read
-      // grass blends from raw straws (zoomed out) to ASCII glyphs (zoomed in) by uGrassMix
-      bool asciiGrass = false;
-      if (uGrassMix > 0.01 && uSet[2].x > 0.5 && (pid == 2 || pid == 1) && !actor) {
-        vec2 qq = CS / uRes * 0.3;
-        bool cg = id == 2 || int(texture2D(tScene, cc + vec2(qq.x, qq.y)).a * 32.0) == 2 || int(texture2D(tScene, cc - vec2(qq.x, qq.y)).a * 32.0) == 2
-               || int(texture2D(tScene, cc + vec2(qq.x, -qq.y)).a * 32.0) == 2 || int(texture2D(tScene, cc + vec2(-qq.x, qq.y)).a * 32.0) == 2;
-        if (cg) { asciiGrass = true; id = 2; }
-      }
       // foliage is drawn as rendered fur strokes, per pixel (like the grass), not as glyphs
       if (pid == 9 && !actor) { gl_FragColor = vec4(raw * 1.15, 1.0); return; }
       bool scenCell = uSet3[id].z > 0.5;
-      if (!actor && !scenCell && uSet[pid].x > 0.5 && uSet[pid].x < 1.5 && !asciiGrass) {
+      if (!actor && !scenCell && uSet[pid].x > 0.5 && uSet[pid].x < 1.5 ) {
         gl_FragColor = vec4(raw * uSet[pid].y, 1.0); return;
       }
-      if (uSet[id].x > 0.5 && uSet[id].x < 1.5 && !asciiGrass) id = 1;
+      if (uSet[id].x > 0.5 && uSet[id].x < 1.5) id = 1;
       vec4 S = uSet[id]; vec4 S2 = uSet2[id]; vec4 S3 = uSet3[id];
       if (!scenCell && !actor && (id == 1 || id == 2)) {
         // ground cell touching a structure: drawn dark, a one-character shadow border
         float sb = max(max(uSet3[idAt(cell + vec2(1.0, 0.0))].z, uSet3[idAt(cell - vec2(1.0, 0.0))].z), max(uSet3[idAt(cell + vec2(0.0, 1.0))].z, uSet3[idAt(cell - vec2(0.0, 1.0))].z));
-        if (sb > 0.5) { gl_FragColor = vec4(px.rgb * mix(0.15, 0.75, uFarBlend), 1.0); return; }
+        if (sb > 0.5) { gl_FragColor = vec4(px.rgb * 0.15, 1.0); return; }
       }
-      if (asciiGrass) S = vec4(0.0, 3.2, 0.32, 0.0);
 
       if (S.x > 1.5) { gl_FragColor = vec4(raw * 0.25, 1.0); return; }
       vec2 q = CS / uRes * 0.3;
@@ -505,7 +494,6 @@
       float fl = S2.z > 0.0 ? floor(uTime * S2.z) : 0.0;
       float jit = actor ? S3.x : 0.16;
       v += (h21(wcell + fl * vec2(1.7, 9.2)) - 0.5) * jit * smoothstep(0.03, 0.2, v);
-      if (actor) v = clamp(pow(v, 1.1) * (1.5 + 0.7 * uActorPop), 0.3 + 0.22 * uActorPop, 0.999);
       if (S3.w > 0.5) v = clamp(v * 1.35, 0.0, 0.999);     // letter walls: mortar and deep shade go blank, stones carry the letters
       else if (S3.z > 0.5) v = clamp(v * 1.2, 0.34, 0.999);   // structures: dense, readable characters
       v = clamp(v, 0.0, 0.999);
@@ -535,41 +523,30 @@
           v = max(v, 0.55);
         }
       }
-      if (actor && uActorDots > 0.5) {
-        // source look: a near-black body; light picks out rows of small bright dots (mail keeps its woven letters),
-        // the cloth keeps its colour in the dots, and a thin pale line traces the silhouette
+      if (actor) {
+        // source look: a near-black body; light picks the material's own letters out of the bands (dense where lit,
+        // thinning at the turn, nothing in shadow), in the material's colour; a thin full outline traces the silhouette
         float vv = clamp(pow(clamp(lum(c) * S.y, 0.0, 1.0), 0.85) * 1.3, 0.0, 1.0);
         float aL = actorAt(cell + vec2(-1.0, 0.0)), aR = actorAt(cell + vec2(1.0, 0.0)), aU = actorAt(cell + vec2(0.0, 1.0)), aD = actorAt(cell + vec2(0.0, -1.0));
         float mx2 = max(max(c.r, c.g), c.b); vec3 hue2 = c / max(mx2, 0.03);
         vec3 col2 = vec3(0.0); float g2 = 0.0;
-        bool helm = id == 16 || uForge > 0.5;   // the head (and mail) keeps its bright woven strokes; everything else is dark dots
         if (aL + aR + aU + aD < 3.5) {
-          // a broken outline: only on the lit side, every other cell, pale and thin
-          if (uForge > 0.5 || (vv > 0.3 && mod(cell.x + cell.y, 2.0) < 0.5)) {
-            vec2 gg = vec2(aR - aL, aU - aD); float ix = dot(gg, gg) < 0.1 ? 4.0 : mod(floor(atan(gg.y, gg.x) / 3.14159265 * 4.0 + 0.5), 4.0);
-            g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, cuv.y / 33.0)).r; col2 = vec3(0.62, 0.64, 0.7) * (0.35 + 0.4 * vv);
-          }
-        } else if (helm) {
-          if (vv > 0.2) { g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r; col2 = mix(hue2, vec3(1.0), uForge > 0.5 ? 0.28 : 0.75) * (0.22 + 0.8 * vv); }
-        } else if (vv > 0.16) {
-          // a fine dot matrix: 2 x 2 small square dots per cell, in the surface's own colour, dim; true highlights go pale
-          vec2 sc = abs(fract(cuv * 2.0) - 0.5); g2 = 1.0 - smoothstep(0.15, 0.22, max(sc.x, sc.y));
-          col2 = hue2 * (0.34 + 0.5 * vv) * (id == 7 ? 1.6 : 1.0);
-          if (vv > 0.86) col2 = mix(col2, vec3(0.85, 0.86, 0.9), (vv - 0.86) * 4.0);
+          vec2 gg = vec2(aR - aL, aU - aD); float ix = dot(gg, gg) < 0.1 ? 4.0 : mod(floor(atan(gg.y, gg.x) / 3.14159265 * 4.0 + 0.5), 4.0);
+          g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, cuv.y / 33.0)).r; col2 = vec3(0.6, 0.62, 0.68) * (0.3 + 0.45 * vv);
+        } else if (vv > 0.1 && (vv > 0.45 || h21(wcell * 1.37 + 3.1) < vv * 2.2)) {
+          float ix = clamp(floor(vv * 16.0), 2.0, 15.0);
+          g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, (32.0 - float(id) + cuv.y) / 33.0)).r;
+          col2 = mix(hue2, vec3(1.0), 0.12 + 0.4 * vv * vv) * (0.25 + 0.9 * vv) * (id == 7 ? 1.25 : 1.0);
         }
-        gl_FragColor = vec4(c * 0.02 + g2 * col2 * (1.0 + 0.3 * uActorPop), 1.0); return;
+        gl_FragColor = vec4(c * 0.02 + g2 * col2, 1.0); return;
       }
       float gm = texture2D(tAtlas, vec2((idx + cuv.x) / 16.0, (32.0 - row + cuv.y) / 33.0)).r;
       float mx = max(max(c.r, c.g), c.b);
       vec3 hue = c / max(mx, 0.03);
       vec3 tint = mix(hue, vec3(1.0), S2.y * v + edgeBoost * 0.35);
-      if (actor) tint = mix(tint, vec3(0.92, 0.96, 1.0), 0.4 * uActorPop);   // cool silver key light: heroes read first
-      vec3 gcol = tint * (0.18 + v * 1.05 + edgeBoost * 0.55) * S2.x * (actor ? 1.12 + 0.4 * uActorPop : 1.0);
+      vec3 gcol = tint * (0.18 + v * 1.05 + edgeBoost * 0.55) * S2.x;
       vec3 under = actor ? c * S.z : c * S.z;
       vec3 outc = under + gm * gcol;
-      if (asciiGrass) outc = mix(raw, outc, uGrassMix);
-      // zoomed out, structures and trees blend with their real shaded colour; glyphs ride on top
-      if (!actor && S3.z > 0.5) outc = mix(outc, raw * 1.05 + gm * gcol * 0.45, uFarBlend);
       gl_FragColor = vec4(outc, 1.0);
     }`;
   const QUAD_V = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -623,7 +600,7 @@
     const setC = SETS.map(s => new THREE.Vector4(s.jit || 0.16, s.pat || 0, s.scen || 0, s.letters || 0));
     this.setA = setA;
     this.asciiMat = new THREE.ShaderMaterial({
-      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 }, uForge: { value: 0 }, uActorDots: { value: 1 }, uGrassMix: { value: 0 }, uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
+      uniforms: { tScene: { value: null }, tAtlas: { value: this.atlas }, uRes: { value: new THREE.Vector2() }, uCell: { value: new THREE.Vector2() }, uCellA: { value: new THREE.Vector2() }, uCellS: { value: new THREE.Vector2() }, uCellT: { value: new THREE.Vector2() }, uOl: { value: 2 },  uGridOff: { value: new THREE.Vector2() }, uFarBlend: { value: 0 }, uActorPop: { value: 0 },
         uTime: LU.uTime, uSet: { value: setA }, uSet2: { value: setB }, uSet3: { value: setC } },
       vertexShader: QUAD_V, fragmentShader: ASCII_F, depthTest: false, depthWrite: false,
     });

@@ -1841,13 +1841,13 @@
     { const z = UI.settings.zoom || 1.3, t = GW.clamp((1.15 - z) / 0.7, 0, 1);
       GW.LU.uDetail.value = GW.clamp((1.7 - (UI.settings.zoom || 1.3)) / 1.1, 0, 1);
     { const zb = UI.settings.zoom || 1.3, fbs = UI.settings.farBlend !== undefined ? UI.settings.farBlend : 0.7;
-      G.R.asciiMat.uniforms.uFarBlend.value = UI.settings.actorDots !== 0 ? 0 : fbs * GW.clamp((zb - 0.75) / 0.9, 0, 1); }   // source look: no zoomed-out blending
+      }
     GW.LU.uPlayerW.value.copy(P.pos);
-    G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false || UI.settings.actorDots !== 0 ? (UI.settings.grassAscii || 0) : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }   // source look: raw blades at every zoom
+    }
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
-      G.R.asciiMat.uniforms.uActorDots.value = v('actorDots', 1); GW.LU.uBands.value = v('actorDots', 1);
-      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0; GW.LU.uTPFar.value = 0;   // with a real lens the ASCII reads well to the horizon; the painterly band stays off
+      GW.LU.uBands.value = 1;
+      GW.LU.uGroundO.value = UI.settings.control === 'third' && !G.dungeon ? 0 : v('groundO', 0.4); GW.LU.uFlatGround.value = UI.settings.control === 'third' && !G.dungeon ? 1 : 0;
       const md = S0.seeMode !== undefined ? S0.seeMode : 2; GW.LU.uSeeMode.value = md;
       // roof modes act when you're inside; the circle modes (thin, ghost, lantern) whenever something hides you
       GW.LU.uXray.value = md === 0 ? 0 : ([1, 2, 5].includes(md) ? (G.heroInside ? 1 : 0) : (G.heroInside || G.heroHidden ? 1 : 0)); }
@@ -2014,10 +2014,10 @@
       GW.LU.uFog.value = 0;
       GW.LU.uAmb.value.setRGB(0.07, 0.07, 0.09);
       // the forge is a mode of the one renderer: woven letters along the form's bands, each piece in its own colour, a full outline
-      { const am = G.R.asciiMat.uniforms; am.uForge.value = 1; am.uActorDots.value = 1; GW.LU.uBands.value = 1; GW.LU.uBandF.value = 5.2;
+      { const am = G.R.asciiMat.uniforms; GW.LU.uBands.value = 1; GW.LU.uBandF.value = 5.2;
         if (v.floorM) v.floorM.visible = false; if (v.orbit) v.orbit.visible = false;
         G.R.render(v.scene, v.cam, { hurt: 0, white: G.flashWhite });
-        am.uForge.value = 0; GW.LU.uBandF.value = 14; }
+        GW.LU.uBandF.value = 14; void am; }
       G.flashWhite = Math.max(0, G.flashWhite - dt * 2);
       GW.LU.uFog.value = 0.012; GW.LU.uAmb.value.setRGB(0.17, 0.2, 0.26);
       return;

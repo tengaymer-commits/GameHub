@@ -191,7 +191,7 @@
     const mats = [];
     const brass = M({ id: ID.METAL, color: 0xc8a050, rim: 0.7 });
     const slit = GW.mat({ id: ID.VOID, color: 0x000000, unlit: true, side: THREE.DoubleSide });
-    const dots = !(GW.UI && GW.UI.settings && GW.UI.settings.actorDots === 0);   // source look: the head is drawn in woven strokes
+    const dots = true;   // the head is drawn in the woven strokes, as in the source
     const helmM = M({ id: dots ? ID.MAIL : H.set, color: H.color, rim: 0.9 });
     const skin = M({ id: ID.BODY, color: 0xd0b8a0, rim: 0.4 });
 

@@ -560,7 +560,6 @@
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
     const mmr = $('o-mmrot'); if (mmr) { mmr.value = S.mmRotate ? '1' : '0'; mmr.onchange = () => { S.mmRotate = mmr.value === '1'; UI.saveSettings(); }; }
     { const e3 = $('o-guide'); if (e3) { e3.checked = S.guide !== false; e3.onchange = () => { S.guide = e3.checked; UI.saveSettings(); }; } }
-    { const e1 = $('o-adots'); if (e1) { e1.value = String(S.actorDots !== undefined ? S.actorDots : 1); e1.onchange = () => { S.actorDots = +e1.value; UI.saveSettings(); if (GW.G && GW.G.player) { GW.Knight.dress(GW.G.player); GW.G.player.recalc(); } }; } }
     { const e2 = $('o-mmspan'); if (e2) { e2.value = String(S.mmSpan || 80); e2.onchange = () => { S.mmSpan = +e2.value; UI.saveSettings(); }; } }
     const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };
@@ -579,7 +578,7 @@
     const rsp = $('o-respawn'), hun = $('o-hunts');
     rsp.checked = !!S.respawn; rsp.onchange = () => { S.respawn = rsp.checked; UI.saveSettings(); };
     hun.checked = S.nightHunts !== false; hun.onchange = () => { S.nightHunts = hun.checked; UI.saveSettings(); };
-    pct('heroPop', 0.3); pct('dark', 0); pct('swirl', 0.25); pct('grassAscii', 0); pct('groundO', 0.4);
+    pct('heroPop', 0.3); pct('dark', 0); pct('swirl', 0.25); pct('groundO', 0.4);
     $('o-source').onclick = () => {
       Object.assign(S, UI.SOURCE_LOOK); UI.saveSettings(); UI.applyControl(); apply(); UI.initSettings(apply);
       if (UI.toast) UI.toast('Source look applied');
@@ -603,9 +602,6 @@
     tm.value = S.time || 'cycle'; tm.onchange = () => { S.time = tm.value; UI.saveSettings(); };
     dl.value = S.dayLen || 16; dlTxt(); dl.oninput = () => { S.dayLen = +dl.value; dlTxt(); UI.saveSettings(); };
     const shd = $('o-shadows'); shd.value = S.shadows || 'soft'; shd.onchange = () => { S.shadows = shd.value; apply(); UI.saveSettings(); };
-    const fb = $('o-farblend'), fbTxt = () => { $('o-farblend-v').textContent = Math.round((S.farBlend !== undefined ? S.farBlend : 0.7) * 100) + '%'; };
-    fb.value = S.farBlend !== undefined ? S.farBlend : 0.7; fbTxt(); fb.oninput = () => { S.farBlend = +fb.value; fbTxt(); UI.saveSettings(); };
-    const gb = $('o-gblend'); gb.checked = S.grassBlend !== false; gb.onchange = () => { S.grassBlend = gb.checked; UI.saveSettings(); };
     const ln = $('o-lens'), hd = $('o-hud');
     ln.value = S.lens || 'flat'; ln.onchange = () => { S.lens = ln.value; UI.saveSettings(); };
     hd.value = S.hud || 'min'; hd.onchange = () => { S.hud = hd.value; UI.saveSettings(); };
