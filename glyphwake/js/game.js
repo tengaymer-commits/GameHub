@@ -1843,7 +1843,7 @@
     { const zb = UI.settings.zoom || 1.3, fbs = UI.settings.farBlend !== undefined ? UI.settings.farBlend : 0.7;
       G.R.asciiMat.uniforms.uFarBlend.value = fbs * GW.clamp((zb - 0.75) / 0.9, 0, 1); }
     GW.LU.uPlayerW.value.copy(P.pos);
-    G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false ? 0 : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }
+    G.R.asciiMat.uniforms.uGrassMix.value = UI.settings.grassBlend === false || UI.settings.actorDots !== 0 ? (UI.settings.grassAscii || 0) : Math.max(t * t * (3 - 2 * t), UI.settings.grassAscii || 0); }   // source look: raw blades at every zoom
     { const S0 = UI.settings, v = (k, d) => S0[k] !== undefined ? S0[k] : d;
       G.R.asciiMat.uniforms.uActorPop.value = v('heroPop', 0.3);
       G.R.asciiMat.uniforms.uActorDots.value = v('actorDots', 1);
@@ -1858,7 +1858,7 @@
     const gu0 = GW.World.grass.mat.uniforms;
     gu0.uSpeckK.value = GW.clamp(Math.pow(18 / D, 0.85), 0.3, 1.15); gu0.uWorldGrass.value = TP ? 1 : 0;   // dandelions keep their size in the world as you zoom
     const gs = UI.settings.grassSize || 1;   // match the title-screen look: ~26 px straws, ~2.5 px wide (CSS px)
-    gu0.uPx.value.set(2 / G.R.W, 2 / G.R.H); gu0.uLineW.value = 0.8 * gs * G.R.dpr * Math.min(1.5, Math.sqrt(gz)); gu0.uLen.value = 20 * gs * G.R.dpr * Math.min(1.6, Math.sqrt(gz));
+    gu0.uPx.value.set(2 / G.R.W, 2 / G.R.H); gu0.uLineW.value = 0.68 * gs * G.R.dpr * Math.min(1.5, Math.sqrt(gz)); gu0.uLen.value = 32 * gs * G.R.dpr * Math.min(1.6, Math.sqrt(gz));   // long thin blades
     const gu = GW.World.grass.mat.uniforms;
     gu.uSize.value = 50 * Math.max(1, D / 22) * ((UI.settings.camPitch || 0.98) < 0.75 ? 1.35 : 1);
     gu.uWidth.value = Math.max(1, D / 18) * (G.R.H > 1400 ? 1.15 : 1);

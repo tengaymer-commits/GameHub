@@ -2250,6 +2250,9 @@
           sea = mix(sea, mix(vec3(0.26, 0.34, 0.24), vec3(0.36, 0.42, 0.3), tone), bmg.a);  // highlands: olive and grey
           sea = mix(sea, mix(vec3(0.17, 0.21, 0.1), vec3(0.26, 0.28, 0.14), tone), bmg2.r); // mire: olive-brown reeds
           sea = mix(sea, mix(vec3(0.05, 0.17, 0.2), vec3(0.08, 0.24, 0.27), tone), bmg2.g); // duskwood: deep teal
+          { float tk = fract(sd * 23.7);   // a mixed meadow: grey-green, olive, the odd pale blade (as in the source)
+            sea = mix(sea, tk < 0.3 ? vec3(0.3, 0.35, 0.32) : tk < 0.58 ? vec3(0.25, 0.31, 0.19) : sea, 0.5 * (1.0 - bmg.g));
+            if (fract(sd * 41.3) < 0.07) sea = mix(sea, vec3(0.7, 0.74, 0.7), 0.45); }
           vCol = sea * (0.85 + 0.15 * t) * (1.0 - 0.3 * flatK) * (uTurf > 0.5 ? 0.55 : 1.0);
           if (uPush[0].z > 0.0) vCol *= 1.0 - 0.38 * (1.0 - smoothstep(0.7, 2.6, length(wp - uPush[0].xy)));   // soft halo so the hero reads
           vSpeck = 0.0; vGl = vec2(4.0, 9.0);

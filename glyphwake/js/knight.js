@@ -191,7 +191,8 @@
     const mats = [];
     const brass = M({ id: ID.METAL, color: 0xc8a050, rim: 0.7 });
     const slit = GW.mat({ id: ID.VOID, color: 0x000000, unlit: true, side: THREE.DoubleSide });
-    const helmM = M({ id: H.set, color: H.color, rim: 0.9 });
+    const dots = !(GW.UI && GW.UI.settings && GW.UI.settings.actorDots === 0);   // source look: the head is drawn in woven strokes
+    const helmM = M({ id: dots ? ID.MAIL : H.set, color: H.color, rim: 0.9 });
     const skin = M({ id: ID.BODY, color: 0xd0b8a0, rim: 0.4 });
 
     K.bindPose(rig);
@@ -218,7 +219,7 @@
         if (isHelm ? !useHelm : isCloak ? !useCloak : !useBody) return;
         const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
         const mn = o.material.name;
-        const mesh = new THREE.Mesh(geo, isCloak ? am.cloak : am[mn] || am.plate);
+        const mesh = new THREE.Mesh(geo, isCloak ? am.cloak : isHelm && dots ? helmM : am[mn] || am.plate);
         mesh.frustumCulled = false;
         if (isCloak) P.cloak = null;
         P.attachments.push(rig.attach(bone, mesh, new THREE.Matrix4()));

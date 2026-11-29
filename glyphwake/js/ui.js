@@ -560,7 +560,7 @@
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
     const mmr = $('o-mmrot'); if (mmr) { mmr.value = S.mmRotate ? '1' : '0'; mmr.onchange = () => { S.mmRotate = mmr.value === '1'; UI.saveSettings(); }; }
     { const e3 = $('o-guide'); if (e3) { e3.checked = S.guide !== false; e3.onchange = () => { S.guide = e3.checked; UI.saveSettings(); }; } }
-    { const e1 = $('o-adots'); if (e1) { e1.value = String(S.actorDots !== undefined ? S.actorDots : 1); e1.onchange = () => { S.actorDots = +e1.value; UI.saveSettings(); }; } }
+    { const e1 = $('o-adots'); if (e1) { e1.value = String(S.actorDots !== undefined ? S.actorDots : 1); e1.onchange = () => { S.actorDots = +e1.value; UI.saveSettings(); if (GW.G && GW.G.player) { GW.Knight.dress(GW.G.player); GW.G.player.recalc(); } }; } }
     { const e2 = $('o-mmspan'); if (e2) { e2.value = String(S.mmSpan || 80); e2.onchange = () => { S.mmSpan = +e2.value; UI.saveSettings(); }; } }
     const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };

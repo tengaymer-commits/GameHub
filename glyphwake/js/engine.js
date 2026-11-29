@@ -29,7 +29,7 @@
     /* 14 moss  */ { ramp: " .,;~(){}?&%$S@#", mode: 0, gain: 2.4, under: 0.08, edge: 0, bright: 1.15, white: 0.05, flick: 0, letters: 1 },
     /* 15 rune  */ { ramp: " .*+xzk#@", mode: 0, gain: 0.9, under: 0.4, edge: 0, bright: 1.6, white: 0.35, flick: 6 },
     // ---- armour glyph patterns (actors) ----
-    /* 16 mail    */ { ramp: " .:oo0O8@", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.25, white: 0.4, flick: 0, actor: 1, jit: 0.3, pat: 1 },
+    /* 16 mail    */ { ramp: " .,:(~)S3S8", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.25, white: 0.4, flick: 0, actor: 1, jit: 0.3, pat: 1 },
     /* 17 plate   */ { ramp: " .-=:=#H#@", mode: 0, gain: 2.0, under: 0.12, edge: 0, bright: 1.35, white: 0.5, flick: 0, actor: 1, jit: 0.06, pat: 2 },
     /* 18 leather */ { ramp: " .,:;x%&%", mode: 0, gain: 2.2, under: 0.15, edge: 0, bright: 1.15, white: 0.15, flick: 0, actor: 1, jit: 0.18, pat: 0 },
     /* 19 scale   */ { ramp: " .vvVwWWM", mode: 0, gain: 2.1, under: 0.12, edge: 0, bright: 1.2, white: 0.3, flick: 0, actor: 1, jit: 0.08, pat: 3 },
@@ -329,10 +329,10 @@
         base = mix(base, vec3(0.025, 0.035, 0.02) * (0.8 + 0.4 * n2), bm2.r);             // mire
         base = mix(base, vec3(0.01, 0.028, 0.032) * (0.8 + 0.4 * n2), bm2.g);             // duskwood
         if (vC.b > 0.45 && vC.r < 0.36) base = vec3(0.1, 0.14, 0.2) * (0.9 + 0.2 * n2);   // frozen mere: dark glassy ice
-        vec2 gp = vW.xz / vec2(0.17, 0.24);
+        vec2 gp = vW.xz / (grassy > 0.5 ? vec2(0.17, 0.24) : vec2(0.14, 0.2));   // earth letters run larger than the grass strokes
         vec2 gc = uFlatGround > 0.5 ? vec2(3.0) : floor(gp), gu = fract(gp);
         float r = th(gc * 1.37 + 7.7);
-        float dens = mix(0.22, 0.9, grassy) * (0.75 + 0.4 * n1);
+        float dens = mix(0.5, 0.9, grassy) * (0.75 + 0.4 * n1);
         if (r < dens || uFlatGround > 0.5) {
           float idx = 1.0 + floor(th(gc + 3.1) * 11.0);
           float row = grassy > 0.5 ? 2.0 : 13.0;   // grass strokes on grassland, faint o 0 O 8 on bare earth
@@ -341,7 +341,7 @@
           float gm = texture2D(uAtlas, auv).r;
           float px = max(fwidth(gp.x), fwidth(gp.y));            // glyph cells per pixel: fade before they alias
           gGlyph = uFlatGround > 0.5 ? 0.62 : gm * (1.0 - smoothstep(0.22, 0.55, px));   // third person: a flat tint, no letters at grazing angles
-          gTint = grassy > 0.5 ? mix(vec3(0.07, 0.22, 0.17), vec3(0.13, 0.33, 0.26), th(gc + 9.0)) : vec3(0.1, 0.11, 0.15) * (0.7 + 0.6 * th(gc + 2.0));
+          gTint = grassy > 0.5 ? mix(vec3(0.07, 0.22, 0.17), vec3(0.13, 0.33, 0.26), th(gc + 9.0)) : vec3(0.22, 0.23, 0.36) * (0.7 + 0.6 * th(gc + 2.0));   // dim lavender Q 0 8 a d B
           gTint = mix(gTint, vec3(0.2, 0.16, 0.12) * (0.7 + 0.6 * th(gc + 2.0)), bm.r);
           gTint = mix(gTint, vec3(0.26, 0.31, 0.4) * (0.7 + 0.6 * th(gc + 2.0)), bm.g);
           gTint = mix(gTint, vec3(0.3, 0.27, 0.2) * (0.7 + 0.6 * th(gc + 2.0)), bm.b);
@@ -537,15 +537,23 @@
         float vv = clamp(pow(clamp(lum(c) * S.y, 0.0, 1.0), 0.85) * 1.3, 0.0, 1.0);
         float aL = actorAt(cell + vec2(-1.0, 0.0)), aR = actorAt(cell + vec2(1.0, 0.0)), aU = actorAt(cell + vec2(0.0, 1.0)), aD = actorAt(cell + vec2(0.0, -1.0));
         float mx2 = max(max(c.r, c.g), c.b); vec3 hue2 = c / max(mx2, 0.03);
-        vec3 col2 = mix(hue2, vec3(1.0), 0.5 + 0.3 * vv); float g2 = 0.0;
+        vec3 col2 = vec3(0.0); float g2 = 0.0;
+        bool helm = id == 16;   // the head (and mail) keeps its bright woven strokes; everything else is dark dots
         if (aL + aR + aU + aD < 3.5) {
-          vec2 gg = vec2(aR - aL, aU - aD); float ix = dot(gg, gg) < 0.1 ? 4.0 : mod(floor(atan(gg.y, gg.x) / 3.14159265 * 4.0 + 0.5), 4.0);
-          g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, cuv.y / 33.0)).r * (0.55 + 0.4 * vv); col2 = vec3(0.86, 0.89, 0.96);
-        } else if (vv > 0.38) {
-          if (id == 16) g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r;
-          else { vec2 dd = abs(cuv - vec2(0.5, 0.45)); float sz = 0.07 + 0.15 * vv; g2 = 1.0 - smoothstep(sz, sz + 0.06, max(dd.x, dd.y * 0.85)); }
+          // a broken outline: only on the lit side, every other cell, pale and thin
+          if (vv > 0.3 && mod(cell.x + cell.y, 2.0) < 0.5) {
+            vec2 gg = vec2(aR - aL, aU - aD); float ix = dot(gg, gg) < 0.1 ? 4.0 : mod(floor(atan(gg.y, gg.x) / 3.14159265 * 4.0 + 0.5), 4.0);
+            g2 = texture2D(tAtlas, vec2((ix + cuv.x) / 16.0, cuv.y / 33.0)).r; col2 = vec3(0.62, 0.64, 0.7) * (0.35 + 0.4 * vv);
+          }
+        } else if (helm) {
+          if (vv > 0.2) { g2 = texture2D(tAtlas, vec2((clamp(floor(vv * 16.0), 3.0, 15.0) + cuv.x) / 16.0, (32.0 - 16.0 + cuv.y) / 33.0)).r; col2 = mix(hue2, vec3(1.0), 0.75) * (0.22 + 0.8 * vv); }
+        } else if (vv > 0.16) {
+          // a fine dot matrix: 2 x 2 small square dots per cell, in the surface's own colour, dim; true highlights go pale
+          vec2 sc = abs(fract(cuv * 2.0) - 0.5); g2 = 1.0 - smoothstep(0.15, 0.22, max(sc.x, sc.y));
+          col2 = hue2 * (0.34 + 0.5 * vv) * (id == 7 ? 1.6 : 1.0);
+          if (vv > 0.86) col2 = mix(col2, vec3(0.85, 0.86, 0.9), (vv - 0.86) * 4.0);
         }
-        gl_FragColor = vec4(c * 0.22 + g2 * col2 * (0.25 + vv * 0.95) * (1.0 + 0.3 * uActorPop), 1.0); return;
+        gl_FragColor = vec4(c * 0.02 + g2 * col2 * (1.0 + 0.3 * uActorPop), 1.0); return;
       }
       float gm = texture2D(tAtlas, vec2((idx + cuv.x) / 16.0, (32.0 - row + cuv.y) / 33.0)).r;
       float mx = max(max(c.r, c.g), c.b);
