@@ -156,7 +156,7 @@
     const gear = {}; for (const sl of K.SLOTS) { const g = K.GEAR[sl][P.gear[sl]]; gear[sl] = g && g.look ? g.look : P.gear[sl]; }
     const real = P.gear;
     if (!P.rig) {
-      P.rig = new GW.Rig('monarch', 1.05, () => ({}));
+      P.rig = new GW.Rig(GW.Assets.gltf.knight_hd ? 'knight_hd' : 'monarch', 1.05, () => ({}));   // the generated, Blender-bound body when it loaded
       P.body.add(P.rig.root);
     }
     const rig = P.rig;
@@ -174,6 +174,7 @@
     rig.remap((mn, o) => {
       const head = /head/i.test(o.name) || /head/i.test((o.parent && o.parent.name) || '');
       if (head && (closed || mn === 'Gold' || mn === 'Hair_White')) return null;
+      if (o.userData.srcMap) return { id: ID.CLOTH, color: 0xffffff, map: o.userData.srcMap, rim: 0.3, fill: 0.06 };   // painted body
       switch (mn) {
         case 'Metal': return spec[0];
         case 'Metal_Dark': return spec[1];

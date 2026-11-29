@@ -161,6 +161,9 @@
   const UBER_V = `
     varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vBy;
     uniform vec3 uColor;
+    #ifdef USE_ALBEDO
+      varying vec2 vUv;
+    #endif
     #include <skinning_pars_vertex>
     void main() {
       vec3 objectNormal = normal; vec3 transformed = position;
@@ -173,6 +176,9 @@
       #endif
       vec4 w = modelMatrix * p;
       vN = normalize(mat3(modelMatrix) * n); vW = w.xyz; vC = uColor; vBy = p.y * length(vec3(modelMatrix[1]));
+      #ifdef USE_ALBEDO
+        vUv = uv;
+      #endif
       #ifdef USE_COLOR
         vC *= color;
       #endif
@@ -183,6 +189,9 @@
     }`;
   const UBER_F = `
     varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vBy;
+    #ifdef USE_ALBEDO
+      varying vec2 vUv; uniform sampler2D uMap;
+    #endif
     uniform vec3 uEmissive; uniform float uId; uniform float uFlash; uniform float uRim; uniform float uUnlit; uniform float uSpec; uniform float uNoFog; uniform float uFarGrass; uniform float uFill; uniform vec2 uGrassC; uniform sampler2D uAtlas; uniform float uTex; uniform float uSil;
     float th(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     float tn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -292,6 +301,9 @@
       vec3 V = normalize(uCam - vW);
       float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0) * uRim;
       vec3 base = vC;
+      #ifdef USE_ALBEDO
+        base *= pow(texture2D(uMap, vUv).rgb, vec3(0.8)) * 2.1;   // a painted model (generated characters): its own albedo under the glyphs
+      #endif
       if (uTex > 0.5 && uUnlit < 0.5) {
         vec3 an = abs(n); vec2 uvc = an.y > max(an.x, an.z) ? vW.xz : (an.x > an.z ? vW.zy : vW.xy);
         if (uTex > 8.5) {
@@ -419,10 +431,11 @@
         uFarGrass: { value: o.farGrass || 0 },
         uGrassC: { value: new THREE.Vector2() },
         uFill: { value: o.fill !== undefined ? o.fill : (FILL[o.id] || 0) },
-        uTex: { value: o.tex || 0 }, uSil: { value: 0 },
+        uTex: { value: o.tex || 0 }, uSil: { value: 0 }, uMap: { value: o.map || null },
         uSpec: { value: o.spec !== undefined ? o.spec : SPEC[o.id !== undefined ? o.id : ID.BODY] || 0.04 },
       }, LU),
       vertexShader: UBER_V, fragmentShader: UBER_F,
+      defines: o.map ? { USE_ALBEDO: '' } : {},
       vertexColors: !!o.vertexColors,
       side: o.side || THREE.FrontSide,
     });

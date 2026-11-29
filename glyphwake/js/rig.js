@@ -28,7 +28,7 @@
     this.root.traverse(o => {
       if (!o.isMesh) return;
       o.frustumCulled = false;
-      const mn = o.userData.srcMat || o.material.name; o.userData.srcMat = mn;
+      const mn = o.userData.srcMat || o.material.name; o.userData.srcMat = mn; if (o.userData.srcMap === undefined) o.userData.srcMap = (o.material && o.material.map) || null;
       this.parts.push(o);
     });
     this.remap(matMap);

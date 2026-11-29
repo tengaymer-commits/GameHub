@@ -57,10 +57,28 @@ python tools/blender/build_kit.py glyphwake/assets/models/kit.glb
 They're placed in the Hollow Ruins, a new graveyard (the Quiet Graves) between Emberhold and the ruins, Emberhold itself (huts, a well, lanterns with real lights, a cart, barrels, crates), Wispwood and across the vale.
 
 ## Knight armor (Blender)
-`tools/blender/build_armor.py` models a full plate harness fitted to the Monarch rig's rest pose, using bone positions measured in-game. Pieces: a great helm with a cut visor slit, breathing holes, a brass cross-brace and rivets; a ridged breastplate; a gorget; a belt with a buckle; three-lame faulds; a tabard with a cross; layered three-lame pauldrons; rerebraces, couters with wings, flared vambraces and gauntlets; tassets, ridged cuisses, poleyns, greaves and segmented sabatons; and a folded cloak. That's 30 pieces and about 6.8k faces. Each object is named `arm__<Bone>__<piece>`, and `js/knight.js` attaches it to that bone so it follows every animation. It's worn with the Knight's Great Helm, Knight's Plate and any cloak; the other gear keeps the earlier pieces.
+`tools/blender/build_armor.py` models every armour piece with Blender's Python API, fitted to the rig's rest pose using bone positions measured in-game.
+
+- **Plate:** a great helm with a cut visor slit, breathing holes, brass cross-brace and rivets; a ridged breastplate, gorget, belt, three-lame faulds and a tabard; layered pauldrons and rerebraces; couters, flared vambraces and gauntlets; tassets, cuisses, poleyns, greaves and segmented sabatons.
+- **Helms:** a sallet with a swept tail and chin bevor; a mail coif with a shoulder cape; a leather hood with a peaked cowl; the Warden-bone helm (ribbed bowl, heavy brow, cheek guards, curling horns).
+- **Body:** a mail hauberk with sleeves and thigh skirts; a stitched leather jerkin with a collar and belt; the Wyrmscale coat, with rows of overlapping scales.
+- **Shoulders, hands, legs, feet:** stitched leather pads, a mail mantle, bone spaulders with arching ribs; strap wraps and mail mitts; leather trousers with a knee patch and mail chausses; turned-cuff boots and mail boots; a fur collar for the Wolfpelt Mantle; and a folded cloak.
+
+Objects are named `arm__<Bone>__<piece>__<gear key>`. `js/knight.js` shows a piece only while that gear (or a crafted piece with that look) is worn, and attaches it to its bone so it follows every animation. Material `main` takes the piece's own colour and forged metal. 96 pieces, about 108k faces after decimation, 2.6 MB.
 ```
 python tools/blender/build_armor.py glyphwake/assets/models/armor.glb
 ```
+
+## Knight body (generated, bound in Blender)
+The body under the armour is a generated character (Tripo text-to-3D through Higgsfield): a quilted gambeson with pauldrons, a riveted belt, wool hose and tall boots, with a painted 2048 px texture and about 10k faces. `tools/blender/bind_body.py` makes it play every existing animation:
+1. Keep one figure of the turnaround, face it forward, and scale and centre it on the rig in the game's rest pose.
+2. Swing the old model's arms onto the new figure's arms.
+3. Compute bone-heat weights on a voxel-remeshed, watertight copy, then copy them onto the real mesh. Hands are rigid; the default skips finger bones.
+4. Export the rig with all its clips as `assets/models/knight_hd.glb`. The game uses it for the player when it loads, and falls back to the old Monarch body.
+```
+python tools/blender/bind_body.py generated.glb glyphwake/assets/models/knight_hd.glb
+```
+The uber shader takes an optional painted texture (`GW.mat({ map })`, the `USE_ALBEDO` define), so the generated albedo shows under the glyphs.
 
 ## Greymoss Keep (Blender)
 `tools/blender/build_castle.py` models a ruined castle in mossy cobblestone: crenellated curtain walls with a gate and a collapsed breach, four round towers (one fallen), a two-story keep with a collapsed corner, a timber upper floor with a hole, an outside stair, rubble and a well. It's placed at `L.castle` with its own zone and a road from the meadow. `CASTLE_LAYOUT` in `js/world.js` (`buildCastle`, `W.levelAt`) mirrors the model's dimensions for colliders and walkable floors. Colliders carry a level (0 ground, 1 upper floor), and the player switches level on the stair and falls through the hole or off edges. Three Hollows guard the courtyard, and loot (Wyrmscale Coat, a gold ingot, a Thirst rune) waits upstairs; it's saved once taken.
