@@ -13,7 +13,8 @@
     return Promise.all(names.map(n => {
       const get = (window.GW_EMBED && window.GW_EMBED[n]) ? Promise.resolve(b64ToBuffer(window.GW_EMBED[n]))
         : fetch('assets/models/' + n + '.glb').then(r => { if (!r.ok) throw new Error('model ' + n + ': HTTP ' + r.status); return r.arrayBuffer(); });
-      return get.then(buf => new Promise((res, rej) => loader.parse(buf, '', g => { A.gltf[n] = g; done++; if (onProgress) onProgress(done / names.length); res(g); }, rej)));
+      return get.then(buf => new Promise((res, rej) => loader.parse(buf, '', g => { A.gltf[n] = g; done++; if (onProgress) onProgress(done / names.length); res(g); }, rej)))
+        .catch(err => { if (!/_hd$/.test(n)) throw err; done++; return null; });   // generated bodies are optional: the game falls back to the Monarch
     }));
   };
 

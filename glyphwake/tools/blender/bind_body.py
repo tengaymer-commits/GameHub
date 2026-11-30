@@ -65,6 +65,7 @@ if ext[1] > ext[0] * 2.5 or ext[0] > ext[1] * 2.5:
     face = 'X' if ax == 1 else 'Y'
     print('turnaround split on axis', ax)
     if ax == 1: me.transform(Matrix.Rotation(-math.pi / 2, 4, 'Z'))   # +X front -> -Y
+if '--face-x' in sys.argv: me.transform(Matrix.Rotation(-math.pi / 2, 4, 'Z'))   # a single figure facing +X: turn it to -Y
 FLIP = '--flip' in sys.argv
 if FLIP: me.transform(Matrix.Rotation(math.pi, 4, 'Z'))
 vs = [v.co for v in me.vertices]
@@ -86,7 +87,7 @@ def tip(points, sgn):
     return min(arm, key=lambda p: p.z) if arm else None
 Gv = [v.co.copy() for v in me.vertices]
 TIPS = {}
-for side, sgn in (('L', 1), ('R', -1)):
+for side, sgn in (() if '--noswing' in sys.argv else (('L', 1), ('R', -1))):
     tg, tm = tip(Gv, sgn), tip(P, sgn)
     TIPS[side] = tg
     if not tg or not tm: continue
@@ -211,22 +212,53 @@ if '--nearest' in sys.argv:
 if '--nearest' not in sys.argv:   # default: bone heat on a closed proxy
     # bone-heat weights need a closed surface: compute them on a voxel-remeshed copy, then copy them onto the real mesh
     for g in list(G.vertex_groups): G.vertex_groups.remove(g)
-    PX = G.copy(); PX.data = G.data.copy(); bpy.context.scene.collection.objects.link(PX)
-    rm = PX.modifiers.new('vox', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = 0.014; rm.use_smooth_shade = True
-    bpy.ops.object.select_all(action='DESELECT'); PX.select_set(True); bpy.context.view_layer.objects.active = PX
-    bpy.ops.object.modifier_apply(modifier='vox')
     for b in A.data.bones: b.use_deform = b.name not in ('Root', 'Body', 'PT.L', 'PT.R') and not b.name.split('.')[0].rstrip('0123456789') in ('Index', 'Middle', 'Ring', 'Pinky', 'Thumb')
-    bpy.ops.object.select_all(action='DESELECT'); PX.select_set(True); A.select_set(True); bpy.context.view_layer.objects.active = A
-    bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    for vox in (0.014, 0.02, 0.026, 0.01, 0.032):   # heat can fail on a given remesh; try a few voxel sizes
+        PX = G.copy(); PX.data = G.data.copy(); bpy.context.scene.collection.objects.link(PX)
+        rm = PX.modifiers.new('vox', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = vox; rm.use_smooth_shade = True
+        bpy.ops.object.select_all(action='DESELECT'); PX.select_set(True); bpy.context.view_layer.objects.active = PX
+        bpy.ops.object.modifier_apply(modifier='vox')
+        # keep only the largest piece (loose voxel islands make the heat solve fail)
+        bm2 = bmesh.new(); bm2.from_mesh(PX.data); bm2.verts.ensure_lookup_table(); seen = set(); best = []
+        for v0 in bm2.verts:
+            if v0.index in seen: continue
+            comp, stack = [], [v0]; seen.add(v0.index)
+            while stack:
+                x = stack.pop(); comp.append(x)
+                for e in x.link_edges:
+                    y = e.other_vert(x)
+                    if y.index not in seen: seen.add(y.index); stack.append(y)
+            if len(comp) > len(best): best = comp
+        keep = set(v.index for v in best); bmesh.ops.delete(bm2, geom=[v for v in bm2.verts if v.index not in keep], context='VERTS'); bm2.to_mesh(PX.data); bm2.free()
+        bpy.ops.object.select_all(action='DESELECT'); PX.select_set(True); A.select_set(True); bpy.context.view_layer.objects.active = A
+        bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+        un = sum(1 for v in PX.data.vertices if not v.groups)
+        print('voxel', vox, 'proxy verts', len(PX.data.vertices), 'unweighted', un)
+        if un < len(PX.data.vertices) * 0.02: break
+        bpy.data.objects.remove(PX, do_unlink=True)
     pm = PX.data; print('proxy verts', len(pm.vertices), 'unweighted', sum(1 for v in pm.vertices if not v.groups))
     pg = {g.index: g.name for g in PX.vertex_groups}
     PW = [{pg[g.group]: g.weight for g in v.groups if g.weight > 0.001} for v in pm.vertices]
     pm.calc_loop_triangles(); PT_ = [tuple(t.vertices) for t in pm.loop_triangles]; PP = [PX.matrix_world @ v.co for v in pm.vertices]
     pbvh = BVHTree.FromPolygons(PP, PT_)
+    RC = {}
+    for side in ('L', 'R'):
+        ua, la, wr = (A.matrix_world @ A.pose.bones[n + '.' + side].head for n in ('UpperArm', 'LowerArm', 'Wrist'))
+        RC[side] = ([ua, la, wr, wr + (wr - la) * 0.75], [0.15, 0.115, 0.095, 0.08])
+    def in_arm_rest(p):
+        for side, (pts, rs) in RC.items():
+            for k in range(len(pts) - 1):
+                a_, b_ = pts[k], pts[k + 1]; d = b_ - a_; t = max(0.0, min(1.0, (p - a_).dot(d) / (d.dot(d) or 1e-9)))
+                if (p - (a_ + d * t)).length < rs[k] + (rs[k + 1] - rs[k]) * t: return True
+        return False
     for v in me.vertices:
         loc, nrm, ti, dist = pbvh.find_nearest(v.co); tri = PT_[ti]; bw = bary(loc, PP[tri[0]], PP[tri[1]], PP[tri[2]]); acc = {}
         for k in range(3):
             for bn, w in PW[tri[k]].items(): acc[bn] = acc.get(bn, 0) + w * bw[k]
+        # the remesh can fuse a hanging forearm to the hip: on an arm, drop hip/leg weights; off every arm, drop forearm/hand ones
+        if in_arm_rest(v.co):
+            for bn in [b for b in acc if b in ('Hips', 'Abdomen') or b.split('.')[0] in ('UpperLeg', 'LowerLeg', 'Foot')]: acc.pop(bn)
+        if not acc: acc = {'Chest': 1.0}
         top = sorted(acc.items(), key=lambda x: -x[1])[:4]; tt = sum(w for _, w in top) or 1
         for bn, w in top:
             g = G.vertex_groups.get(bn) or G.vertex_groups.new(name=bn); g.add([v.index], w / tt, 'REPLACE')
@@ -239,5 +271,8 @@ else:
     m = G.modifiers.new('Armature', 'ARMATURE'); m.object = A
 for p in me.polygons: p.use_smooth = True
 if G.data.materials: G.data.materials[0].name = 'HD'
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=True, export_skins=True, export_yup=True, export_image_format='WEBP' if '--webp' in sys.argv else 'JPEG', export_jpeg_quality=82)
+# 1024 px is plenty under the glyph pass and keeps the bundled page small
+for img in bpy.data.images:
+    if img.size[0] > 1024: img.scale(1024, 1024)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=True, export_skins=True, export_yup=True, export_image_format='WEBP' if '--webp' in sys.argv else 'JPEG', export_jpeg_quality=78)
 print('wrote', OUT)

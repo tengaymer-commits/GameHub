@@ -870,7 +870,8 @@
   TYPES.hollow = {
     name: 'Hollow', hp: 95, radius: 0.6, poise: 28, aggro: 11, leash: 28, xp: 48, dmg: 16, speed: 3.6, kind: 'undead',
     build(e) {
-      const R = e.rig = new GW.Rig('monarch', 1.08, (mn, o) => {
+      const R = e.rig = new GW.Rig(GW.Assets.gltf.hollow_hd ? 'hollow_hd' : 'monarch', 1.08, (mn, o) => {   // the generated, Blender-bound Hollow when it loaded
+        if (o.userData.srcMap) return { id: ID.BONE, color: 0xd8d4c8, map: o.userData.srcMap, rim: 0.4, fill: 0.05 };
         const head = /head/i.test(o.name) || /head/i.test((o.parent && o.parent.name) || '');
         switch (mn) {
           case 'Eye': return { id: ID.FIRE, color: 0, emissive: 0x40c8ff, unlit: true };
@@ -1482,7 +1483,8 @@
       : kind === 'smith' ? { robe: 0x6a4a34, dark: 0x3a2a1e, trim: 0x707680, hair: 0x3a2a20, apron: 1, prop: 'hammer' }
       : { robe: o.col || 0x5a4a3a, dark: ((o.col || 0x5a4a3a) >> 1) & 0x7f7f7f, trim: 0xa08a5a, hair: [0x2a2018, 0x6a4a2a, 0x9a9a92, 0x3a2a1a][Math.floor(Math.random() * 4)], hood: Math.random() < 0.5 ? (o.col || 0x5a4a3a) : 0, prop: o.role === 'trader' ? 'pack' : 'staff' };
     this.name = kind === 'elder' ? 'Mara, the Lamplighter' : kind === 'smith' ? 'Hesk, the Glyphsmith' : o.name;
-    const R = this.rig = new GW.Rig('monarch', kind === 'smith' ? 1.08 : 1.0, (mn, ob) => {
+    const R = this.rig = new GW.Rig(GW.Assets.gltf.npc_hd ? 'npc_hd' : 'monarch', kind === 'smith' ? 1.08 : 1.0, (mn, ob) => {   // generated villager body when it loaded
+      if (ob.userData.srcMap) return { id: ID.CLOTH, color: new THREE.Color(LOOK.robe).lerp(new THREE.Color(0xffffff), 0.55).getHex(), map: ob.userData.srcMap, rim: 0.3, fill: 0.06 };
       const head = /head/i.test(ob.name) || /head/i.test((ob.parent && ob.parent.name) || '');
       switch (mn) {
         case 'Metal': return { id: ID.CLOTH, color: LOOK.robe, rim: 0.3 };

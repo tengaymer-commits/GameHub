@@ -78,6 +78,10 @@ The body under the armour is a generated character (Tripo text-to-3D through Hig
 ```
 python tools/blender/bind_body.py generated.glb glyphwake/assets/models/knight_hd.glb
 ```
+**Hollows** use a generated body too: a skeletal undead soldier in rusted, riveted plate over tattered cloth (`assets/models/hollow_hd.glb`, bound with `--face-x --noswing`). Hollow variants and the knight-bodied bosses tint it. Villagers keep the Monarch body until an `npc_hd.glb` is generated; `js/entities.js` already picks it up when one exists.
+
+Binding options: `--face-x` turns a single figure that faces +X; `--noswing` skips matching the old model's arms. Use it when the arms hang close to the body, or the remesh fuses forearm and hip. The heat pass retries other voxel sizes and keeps only the largest remeshed piece, and textures are scaled to 1024 px.
+
 The uber shader takes an optional painted texture (`GW.mat({ map })`, the `USE_ALBEDO` define), so the generated albedo shows under the glyphs.
 
 ## Greymoss Keep (Blender)
