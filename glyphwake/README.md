@@ -78,7 +78,9 @@ The body under the armour is a generated character (Tripo text-to-3D through Hig
 ```
 python tools/blender/bind_body.py generated.glb glyphwake/assets/models/knight_hd.glb
 ```
-**Hollows** use a generated body too: a skeletal undead soldier in rusted, riveted plate over tattered cloth (`assets/models/hollow_hd.glb`, bound with `--face-x --noswing`). Hollow variants and the knight-bodied bosses tint it. Villagers keep the Monarch body until an `npc_hd.glb` is generated; `js/entities.js` already picks it up when one exists.
+**Hollows** use a generated body too: a skeletal undead soldier in rusted, riveted plate over tattered cloth (`assets/models/hollow_hd.glb`, bound with `--face-x --noswing`). Hollow variants and the knight-bodied bosses tint it. **Villagers** use `assets/models/npc_hd.glb`, built in Blender by `tools/blender/build_npc.py` from the knight body: decimated to about 5k faces, with the texture repainted so the quilted gambeson reads as warm linen and wool (skin and leather keep their hue), 512 px. Each villager tints it with their robe colour.
+
+The NPC and Hollow files carry no animation clips. A body without clips borrows `knight_hd`'s (same skeleton), which saves about 0.6 MB per model.
 
 Binding options: `--face-x` turns a single figure that faces +X; `--noswing` skips matching the old model's arms. Use it when the arms hang close to the body, or the remesh fuses forearm and hip. The heat pass retries other voxel sizes and keeps only the largest remeshed piece, and textures are scaled to 1024 px.
 

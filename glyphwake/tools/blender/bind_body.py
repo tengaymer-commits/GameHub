@@ -274,5 +274,5 @@ if G.data.materials: G.data.materials[0].name = 'HD'
 # 1024 px is plenty under the glyph pass and keeps the bundled page small
 for img in bpy.data.images:
     if img.size[0] > 1024: img.scale(1024, 1024)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=True, export_skins=True, export_yup=True, export_image_format='WEBP' if '--webp' in sys.argv else 'JPEG', export_jpeg_quality=78)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations='--noanims' not in sys.argv, export_skins=True, export_yup=True, export_image_format='WEBP' if '--webp' in sys.argv else 'JPEG', export_jpeg_quality=78)
 print('wrote', OUT)
