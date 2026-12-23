@@ -186,7 +186,7 @@
   }
   function build() {
     $('t-menu').style.visibility = '';
-    $('t-foot').textContent = 'WASD move · mouse aim · LMB attack (hold: heavy) · RMB block (tap on impact: parry) · Space roll · X swap weapon · 1-4 abilities · B book · Q flask · E interact · C gear · wheel zoom · hold middle mouse to turn the camera';
+    $('t-foot').textContent = 'WASD move · mouse aim · LMB attack (hold: heavy) · RMB block (tap on impact: parry) · Space roll · X swap weapon · 1-4 abilities · B book · Q flask · E interact · C gear · wheel zoom';
     const R = G.R = new GW.Renderer($('gl'));
     const scene = G.scene = new THREE.Scene();
     G.camera = new THREE.PerspectiveCamera(42, R.aspect, 0.5, 400);
@@ -1827,7 +1827,11 @@
     }
     const portrait = G.R.aspect < 0.8;
     const TP = UI.settings.control === 'third' && !G.dungeon;   // third person: low and close behind the hero (dungeons stay top-down)
-    let D = (portrait ? 16.5 : 16) * (TP ? GW.clamp((UI.settings.zoom || 1.3) * 0.45, 0.35, 0.9) : (UI.settings.zoom || 1.3));
+    // automatic framing on top of the wheel zoom: closer in dungeons, a little wider while travelling a road, wide enough for a boss
+    { const P0 = G.player, onRoad = !G.dungeon && P0._mv && GW.World.pathAt(P0.pos.x, P0.pos.z) < 3, fight = G.enemies.some(e => e.alive && e.aggro);
+      const want = G.dungeon ? 0.8 : G.bossActive ? 1.18 : fight ? 1 : onRoad ? 1.12 : 1;
+      G._camK = (G._camK || 1) + (want - (G._camK || 1)) * Math.min(1, dt * (want < (G._camK || 1) ? 1.6 : 0.5)); }
+    let D = (portrait ? 16.5 : 16) * (TP ? GW.clamp((UI.settings.zoom || 1.3) * 0.45, 0.35, 0.9) : (UI.settings.zoom || UI.CAM.zoomDef) * G._camK);
     if (G.bossActive) D *= 1.2;
     GW.LU.uFogStart.value = D * lensK + (D * 2.5 + 10) * VD;
     if (!G.dungeon && TP) { GW.LU.uFog.value = 0.0016 / Math.max(1, VD * 0.8); GW.LU.uFogStart.value = 90; if (GW.World.farRefresh && G.frameN % 30 === 0) GW.World.farRefresh(P.pos.x, P.pos.z); }
@@ -1860,17 +1864,18 @@
     const gs = UI.settings.grassSize || 1;   // match the title-screen look: ~26 px straws, ~2.5 px wide (CSS px)
     gu0.uPx.value.set(2 / G.R.W, 2 / G.R.H); gu0.uLineW.value = 0.68 * gs * G.R.dpr * Math.min(1.5, Math.sqrt(gz)); gu0.uLen.value = 32 * gs * G.R.dpr * Math.min(1.6, Math.sqrt(gz));   // long thin blades
     const gu = GW.World.grass.mat.uniforms;
-    gu.uSize.value = 50 * Math.max(1, D / 22) * ((UI.settings.camPitch || 0.98) < 0.75 ? 1.35 : 1);
+    gu.uSize.value = 50 * Math.max(1, D / 22);
     gu.uWidth.value = Math.max(1, D / 18) * (G.R.H > 1400 ? 1.15 : 1);
     const S = UI.settings;
     // follow mode: swing gently behind the hero while he runs forward-ish (strafing/backpedal don't spin it)
-    if (S.follow && P._mv && G.state === 'play' && !UI.orbiting && !UI.mouseLook()) {
+    if (!TP) S.camYaw = 0;   // the isometric camera never turns
+    if (TP && S.follow && P._mv && G.state === 'play' && !UI.orbiting && !UI.mouseLook()) {
       const h = P.yaw, camFwd = (S.camYaw || 0) + Math.PI;
       const a = GW.angDiff(camFwd, h), w = TP ? 1 : Math.pow(Math.max(0, Math.cos(a)), 1.5);
       S.camYaw = (S.camYaw || 0) + a * w * Math.min(1, dt * (TP ? 3.2 : 1.7));
     }
     if (TP && G.lockT) { const T = G.lockT, want = Math.atan2(P.pos.x - T.pos.x, P.pos.z - T.pos.z); S.camYaw = (S.camYaw || 0) + GW.angDiff(S.camYaw || 0, want) * Math.min(1, dt * 6); }
-    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.22, -0.9, 1.2) : (S.camPitch || 0.98), yaw = S.camYaw || 0;
+    const pitch = TP ? GW.clamp(S.tpPitch !== undefined ? S.tpPitch : 0.22, -0.9, 1.2) : UI.CAM.pitch, yaw = S.camYaw || 0;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
     const mvv = P.mvel || { x: 0, z: 0 };
     const po = portrait ? 2.6 : 0;

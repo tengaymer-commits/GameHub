@@ -38,10 +38,10 @@
     let orbit = null, lastMid = 0;
     cv.addEventListener('mousedown', e => {
       if (e.button === 1 && UI.mouseLook()) { e.preventDefault(); I.press('lock'); return; }
-      if (e.button !== 1 || game.state !== 'play') return;
+      if (e.button !== 1 || game.state !== 'play' || UI.settings.control !== 'third') return;   // the isometric camera is fixed: middle mouse only orbits in third person
       e.preventDefault();
       const now = performance.now();
-      if (now - lastMid < 320) { UI.settings.camYaw = 0; UI.settings.camPitch = 0.98; UI.saveSettings(); UI.toast('Camera reset', 0.8); }
+      if (now - lastMid < 320) { UI.settings.camYaw = 0; UI.saveSettings(); UI.toast('Camera reset', 0.8); }
       lastMid = now;
       orbit = { x: e.clientX, y: e.clientY }; UI.orbiting = true; cv.style.cursor = 'grabbing';
     });
@@ -525,6 +525,8 @@
   // ---------------- settings ----------------
   const DEF = { glyph: 9, quality: 2, vol: 0.8, mus: 0.5, shake: true, pure: false };
   UI.settings = Object.assign({}, DEF);
+  // the isometric camera: a fixed tilt (radians above the ground), and the wheel's range of distances (zoom × 16 m: 18 to 34 m, 24 m by default)
+  UI.CAM = { pitch: 0.925, zoomMin: 1.125, zoomMax: 2.125, zoomDef: 1.5 };
   try { Object.assign(UI.settings, JSON.parse(localStorage.getItem('glyphwake.settings') || '{}')); } catch (e) { /* storage blocked */ }
   if (matchMedia('(pointer: coarse)').matches && !localStorage.getItem('glyphwake.settings')) { UI.settings.quality = 1; UI.settings.glyph = 8; }
   if (!UI.settings.v2) { UI.settings.v2 = true; UI.settings.glyph = matchMedia('(pointer: coarse)').matches ? 7 : 8; }
@@ -539,17 +541,20 @@
   if (!UI.settings.v6) Object.assign(UI.settings, { v6: true, pure: false });
   if (!UI.settings.v7) Object.assign(UI.settings, { v7: true, grassBlend: true });   // ASCII grass read as scanlines
   if (!UI.settings.v8) Object.assign(UI.settings, { v8: true, glyphT: 10, respawn: false });
-  UI.settings.follow = UI.settings.control === 'follow';
+  // v9: one fixed isometric camera (about 53 degrees, north up); the follow camera, free orbit and tilt are gone
+  if (!UI.settings.v9) { Object.assign(UI.settings, { v9: true, camYaw: 0, camPitch: UI.CAM.pitch, zoom: UI.CAM.zoomDef, mmRotate: false }); if (UI.settings.control !== 'third') UI.settings.control = 'free'; }
+  if (UI.settings.control === 'follow') UI.settings.control = 'free';
+  UI.settings.follow = UI.settings.control === 'third';
   let zoomSaveT = null;
   UI.setZoom = function (z) {
-    UI.settings.zoom = GW.clamp(z, 0.35, 3.6);
+    UI.settings.zoom = GW.clamp(z, UI.CAM.zoomMin, UI.CAM.zoomMax);
     const el = document.getElementById('o-zoom'); if (el) { el.value = UI.settings.zoom; document.getElementById('o-zoom-v').textContent = Math.round(UI.settings.zoom * 100) + '%'; }
     clearTimeout(zoomSaveT); zoomSaveT = setTimeout(UI.saveSettings, 400);
   };
-  UI.applyControl = function () { document.body.classList.toggle('aim', UI.settings.control !== 'follow' && !I.touch); };
+  UI.applyControl = function () { document.body.classList.toggle('aim', !I.touch); };
   UI.saveSettings = function () { try { localStorage.setItem('glyphwake.settings', JSON.stringify(UI.settings)); } catch (e) { /* ignore */ } };
   // "Source look": matches the reference clips on a 1080p+ PC screen
-  UI.SOURCE_LOOK = { lens: 'flat', camPitch: 0.96, camYaw: 0, zoom: 1.1, glyphA: 4.5, glyph: 6.5, glyphS: 5, glyphT: 12, grassBlend: true, grassAscii: 0.3,
+  UI.SOURCE_LOOK = { lens: 'flat', camYaw: 0, zoom: 1.5, glyphA: 4.5, glyph: 6.5, glyphS: 5, glyphT: 12, grassBlend: true, grassAscii: 0.3,
     grassSize: 0.8, flowers: 0.7, swirl: 0.85, heroPop: 0.85, dark: 0.4, groundO: 0.9, farBlend: 0.15, pure: false, control: 'free', follow: false, hud: 'min', res: 'auto' };
   UI.initSettings = function (apply) {
     const S = UI.settings;
@@ -558,7 +563,7 @@
       el.value = S[id] !== undefined ? S[id] : def; txt(); el.oninput = () => { S[id] = +el.value; txt(); UI.saveSettings(); }; };
     const see = $('o-see'); see.value = String(S.seeMode !== undefined ? S.seeMode : 2); see.onchange = () => { S.seeMode = +see.value; UI.saveSettings(); };
     const wx = $('o-weather'); wx.checked = S.weather !== false; wx.onchange = () => { S.weather = wx.checked; UI.saveSettings(); };
-    const mmr = $('o-mmrot'); if (mmr) { mmr.value = S.mmRotate ? '1' : '0'; mmr.onchange = () => { S.mmRotate = mmr.value === '1'; UI.saveSettings(); }; }
+    S.mmRotate = false;   // north up always, like the camera
     { const e3 = $('o-guide'); if (e3) { e3.checked = S.guide !== false; e3.onchange = () => { S.guide = e3.checked; UI.saveSettings(); }; } }
     { const e2 = $('o-mmspan'); if (e2) { e2.value = String(S.mmSpan || 80); e2.onchange = () => { S.mmSpan = +e2.value; UI.saveSettings(); }; } }
     const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
@@ -584,14 +589,12 @@
       if (UI.toast) UI.toast('Source look applied');
     };
     const gl = $('o-glyph'), q = $('o-quality'), v = $('o-vol'), m = $('o-mus'), sh = $('o-shake'), pu = $('o-pure');
-    const ti = $('o-tilt'), ctl = $('o-control');
-    const ctlNote = () => { $('o-control-note').textContent = S.control === 'third' ? 'A low camera behind the knight. Click the game to take the mouse: moving it turns the camera, WASD runs where you look, left click strikes ahead, right click blocks, the wheel sets the distance. Esc gives the mouse back.' : S.control === 'follow'
-      ? 'The camera swings behind the knight as he runs. Hold middle mouse to look around.'
-      : 'Move with WASD or the stick: the knight faces where he walks. The camera stays put. Attacks and skills go toward the mouse cursor.'; };
+    const ctl = $('o-control');
+    const ctlNote = () => { $('o-control-note').textContent = S.control === 'third'
+      ? 'Experimental. A low camera behind the knight: click the game to take the mouse, moving it turns the camera, WASD runs where you look, Space jumps, Alt rolls, Esc gives the mouse back.'
+      : 'A fixed isometric camera, north always up. Move with WASD or the stick; attacks and skills go toward the mouse cursor. The wheel zooms from 18 to 34 m; the camera pulls in for dungeons and widens for bosses.'; };
     ctl.value = S.control || 'free'; ctlNote();
-    ctl.onchange = () => { S.control = ctl.value; S.follow = S.control === 'follow' || S.control === 'third'; if (!S.follow) S.camYaw = 0; if (S.control === 'third') { S.tpZoom = S.tpZoom || 0.55; } ctlNote(); UI.saveSettings(); UI.applyControl(); };
-    const tiltTxt = () => { $('o-tilt-v').textContent = Math.round((S.camPitch || 0.98) * 57.3) + '°'; };
-    ti.value = S.camPitch || 0.98; tiltTxt(); ti.oninput = () => { S.camPitch = +ti.value; tiltTxt(); UI.saveSettings(); };
+    ctl.onchange = () => { S.control = ctl.value; S.follow = S.control === 'third'; S.camYaw = 0; if (S.control === 'third') { S.tpZoom = S.tpZoom || 0.55; } ctlNote(); UI.saveSettings(); UI.applyControl(); };
     const zm = $('o-zoom'); zm.value = S.zoom; $('o-zoom-v').textContent = Math.round(S.zoom * 100) + '%';
     zm.oninput = () => UI.setZoom(+zm.value);
     const gr = $('o-grass'), grTxt = () => { $('o-grass-v').textContent = Math.round((S.grassSize || 1) * 100) + '%'; };
