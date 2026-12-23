@@ -260,14 +260,16 @@
     const row = (l, r) => `<div class="row"><span>${l}</span><span>${r}</span></div>`;
     let h = '<div class="sec">CARRIED</div>' + row('<span style="color:#9fd8ff">◈</span> Shards', inv.shards || 0) + row('♥ Flasks', P.flasks + ' / ' + P.maxFlasks) + row('<span style="color:#e09040">♨</span> Kindling', inv.kindling || 0) + row('⚔ Blade', F.weaponName(P.weapon));
     const runes = Object.entries(inv.runes).filter(([, n]) => n > 0);
-    h += '<div class="sec">RUNES</div>' + (runes.length ? runes.map(([k, n]) => row(`<span style="color:${hex(F.RUNES[k].color)}">${F.RUNES[k].g}</span> ${F.RUNES[k].name}`, '×' + n)).join('') : row('·', ''));
+    h += '<div class="sec">RUNES</div>' + (runes.length ? runes.map(([k, n]) => row(`<span style="color:${hex(F.RUNES[k].color)}">${F.RUNES[k].g}</span> ${F.RUNES[k].name}`, '×' + n)).join('') : '<div class="none">none yet</div>');
     const ing = Object.entries(inv.ingots).filter(([, n]) => n > 0);
     const ore = Object.entries(inv.ores || {}).filter(([, n]) => n > 0);
-    h += '<div class="sec">ORE & FUEL (smelt at an anvil)</div>' + (ore.length ? ore.map(([k, n]) => row(`<span style="color:${hex(F.ORES[k].color)}">${F.ORES[k].g}</span> ${F.ORES[k].name}`, '×' + n)).join('') : row('·', ''));
-    h += '<div class="sec">INGOTS</div>' + (ing.length ? ing.map(([k, n]) => row(`<span style="color:${hex(F.METALS[k].color)}">${F.METALS[k].glyph}</span> ${F.METALS[k].name}`, '×' + n)).join('') : row('·', ''));
+    h += '<div class="sec">ORE & FUEL (smelt at an anvil)</div>' + (ore.length ? ore.map(([k, n]) => row(`<span style="color:${hex(F.ORES[k].color)}">${F.ORES[k].g}</span> ${F.ORES[k].name}`, '×' + n)).join('') : '<div class="none">none yet</div>');
+    h += '<div class="sec">INGOTS</div>' + (ing.length ? ing.map(([k, n]) => row(`<span style="color:${hex(F.METALS[k].color)}">${F.METALS[k].glyph}</span> ${F.METALS[k].name}`, '×' + n)).join('') : '<div class="none">none yet</div>');
     const arm = Object.keys(inv.armor || {}).map(k => { const sl = K.SLOTS.find(s => K.GEAR[s][k]); return sl ? K.GEAR[sl][k] : null; }).filter(Boolean);
     h += '<div class="sec">ARMOUR (wear it in Gear · C)</div>' + arm.map(it => row(`<span style="color:${hex(it.color)}">${K.pattern(it.set)}</span> ${it.name}`, '')).join('');
-    $('inv-body').innerHTML = h;
+    // two columns: what you carry and wear on the left, crafting materials on the right
+    const parts = h.split('<div class="sec">'), sec = t => parts.filter(x => x.startsWith(t)).map(x => '<div class="sec">' + x).join('');
+    $('inv-body').innerHTML = `<div class="inv-cols"><div>${sec('CARRIED') + sec('ARMOUR')}</div><div>${sec('RUNES') + sec('ORE') + sec('INGOTS')}</div></div>`;
     $('inv-close').onclick = () => UI.toggleInv(G, false);
   };
   // ---------------- Book of Glyphs: the ability loadout (B) ----------------

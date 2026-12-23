@@ -186,7 +186,9 @@
   }
   function build() {
     $('t-menu').style.visibility = '';
-    $('t-foot').textContent = 'WASD move · mouse aim · LMB attack (hold: heavy) · RMB block (tap on impact: parry) · Space roll · X swap weapon · 1-4 abilities · B book · Q flask · E interact · C gear · wheel zoom';
+    $('t-foot').innerHTML = [['WASD', 'move'], ['Mouse', 'aim'], ['LMB', 'attack · hold: heavy'], ['RMB', 'block · tap: parry'], ['Space', 'roll'], ['Z', 'jump'], ['1–4', 'abilities'], ['Q', 'flask'],
+      ['E', 'interact'], ['X', 'swap weapon'], ['F', 'make fire'], ['C', 'gear'], ['B', 'book'], ['I', 'inventory'], ['M', 'map'], ['Wheel', 'zoom']]
+      .map(([k, a]) => `<span class="kc"><b>${k}</b>${a}</span>`).join('');
     const R = G.R = new GW.Renderer($('gl'));
     const scene = G.scene = new THREE.Scene();
     G.camera = new THREE.PerspectiveCamera(42, R.aspect, 0.5, 400);
@@ -833,7 +835,9 @@
     const P = G.player, s = P.ws, F = GW.Forge;
     const runes = Object.entries(P.inv.runes).filter(([, n]) => n > 0).map(([k, n]) => F.RUNES[k].g + '×' + n).join(' ') || '·';
     const ingots = Object.entries(P.inv.ingots).filter(([, n]) => n > 0).map(([k, n]) => F.METALS[k].name + '×' + n).join(', ') || '·';
-    $('char-sheet').textContent = `Level ${P.level}   HP ${Math.ceil(P.hp)}/${P.maxHp}\nBlade: ${F.weaponName(P.weapon)}\nDamage ${s.dmg.toFixed(1)} · Crit ${Math.round(s.crit * 100)}% · Speed ${Math.round(s.speed * 100)}%\nRunes in pack: ${runes}\nIngots: ${ingots}\nFlasks: ${P.flasks}/${P.maxFlasks}`;
+    const cell = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
+    $('char-sheet').innerHTML = cell('Level', P.level) + cell('Health', Math.ceil(P.hp) + ' / ' + P.maxHp) + cell('Blade', F.weaponName(P.weapon)) + cell('Damage', s.dmg.toFixed(1))
+      + cell('Critical', Math.round(s.crit * 100) + '%') + cell('Speed', Math.round(s.speed * 100) + '%') + cell('Flasks', P.flasks + ' / ' + P.maxFlasks) + cell('Runes', runes) + cell('Ingots', ingots);
   }
   function openGear() { if (G.state !== 'play' && G.state !== 'paused') return; $('pause').classList.add('hidden'); G.state = 'gear'; $('hud').classList.add('hidden'); GW.Knight.UI.toggle(G, true); }
   G.closeGear = function () { GW.Knight.UI.toggle(G, false); G.state = 'play'; $('hud').classList.remove('hidden'); G.camera.clearViewOffset(); G.snapCam = true; save(); };
