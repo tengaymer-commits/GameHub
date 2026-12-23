@@ -178,7 +178,27 @@
   let PM = new THREE.MeshBasicMaterial();   // set to the piece's own material before each build
   const LA = (pts, seg) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), seg || 28);
   const add = (g, geo, x, y, z, rx, ry, rz, sx, sy, sz) => { const m = new THREE.Mesh(geo, PM); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) m.scale.set(sx, sy || sx, sz || sx); g.add(m); return m; };
+  // the Blender pieces actually worn for this gear (armor.glb, tagged arm__<Bone>__<piece>__<key>), centred and scaled to fill the view
+  const FIXED = {};
+  function fixedMat(mn) { return FIXED[mn] || (FIXED[mn] = mn === 'trim' ? GW.mat({ id: ID.METAL, color: 0xc8a050, rim: 0.6, side: THREE.DoubleSide })
+    : mn === 'leather' ? GW.mat({ id: ID.LEATHER, color: 0x5a3c24, side: THREE.DoubleSide }) : mn === 'cloth' ? GW.mat({ id: ID.TABARD, color: 0x2c3240, side: THREE.DoubleSide })
+    : GW.mat({ id: ID.VOID, color: 0, unlit: true, side: THREE.DoubleSide })); }
+  function blenderPiece(slot, key) {
+    const AR = GW.Assets.gltf.armor; if (!AR) return null;
+    const it = GW.Knight.item(key), look = (it && it.look) || key, want = slot === 'cloak' ? ['cloak', look] : [look];
+    const g = new THREE.Group(); AR.scene.updateMatrixWorld(true);
+    AR.scene.traverse(o => { if (!o.isMesh) return;
+      const nm = (o.name.startsWith('arm__') ? o.name : (o.parent && o.parent.name) || '').split('__');
+      if (nm[0] !== 'arm' || !nm[3] || !want.includes(nm[3].replace(/[._]\d+$/, ''))) return;
+      const mn = (o.material.name || '').replace(/\.\d+$/, ''), own = mn === 'main' || mn === 'plate' || mn === 'plateDark';
+      const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); g.add(new THREE.Mesh(geo, own ? PM : fixedMat(mn))); });
+    if (!g.children.length) return null;
+    const box = new THREE.Box3().setFromObject(g), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), k = 3.6 / Math.max(sz.x, sz.y, sz.z, 0.05);
+    g.children.forEach(m => { m.geometry.translate(-c.x, -c.y, -c.z); m.geometry.scale(k, k, k); });
+    return g;
+  }
   function buildPiece(slot, key) {
+    const bp = blenderPiece(slot, key); if (bp) return bp;
     const g = new THREE.Group();
     if (slot === 'helm') {
       if (key === 'coif' || key === 'circlet') { add(g, LA([[0, 1.55], [0.45, 1.5], [0.78, 1.25], [0.9, 0.85], [0.92, 0.3], [0.88, -0.1]])); add(g, LA([[0.86, -0.05], [1.2, -0.6], [1.7, -1.3], [1.85, -1.45]]));

@@ -314,7 +314,7 @@
       float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0) * uRim;
       vec3 base = vC;
       #ifdef USE_ALBEDO
-        base *= pow(texture2D(uMap, vUv).rgb, vec3(0.8)) * 2.1;   // a painted model (generated characters): its own albedo under the glyphs
+        base *= pow(texture2D(uMap, vUv).rgb, vec3(0.75)) * 2.4;   // a painted model (generated characters): its own albedo under the glyphs
       #endif
       if (uTex > 0.5 && uUnlit < 0.5) {
         vec3 an = abs(n); vec2 uvc = an.y > max(an.x, an.z) ? vW.xz : (an.x > an.z ? vW.zy : vW.xy);

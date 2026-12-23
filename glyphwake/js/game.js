@@ -2145,7 +2145,9 @@
     if (GWAudio.ctx) {
       let fd = 99; for (const it of GW.World.interact) if (it.type === 'rest') fd = Math.min(fd, Math.hypot(it.x - focus.x, it.z - focus.z));
       const combat = G.enemies.some(e => e.alive && e.aggro && !e.T.boss && e.type !== 'husk') || G.bossActive;
-      GWAudio.update(dt, { riverDist: GW.World.riverDist(focus.x, focus.z), fireDist: fd, combat, boss: G.bossActive });
+      if (frame % 30 === 0 || !G._audRegion) G._audRegion = G.dungeon ? 'dungeon' : GW.World.regionAt(focus.x, focus.z);
+      GWAudio.update(dt, { riverDist: G.dungeon ? 99 : GW.World.riverDist(focus.x, focus.z), fireDist: fd, combat, boss: G.bossActive,
+        region: G._audRegion, night: isNight() ? 1 : 0, dungeon: !!G.dungeon, rain: WX.rain });
     }
   }
 

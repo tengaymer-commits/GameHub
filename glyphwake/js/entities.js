@@ -1027,6 +1027,18 @@
           }
           break;
         case 'stagger': if (e.t > 0.3) e.setState('chase'); break;
+        case 'divewind':   // rise and glint over the spot it will hit (the red circle)
+          e.moving = false;
+          if (!e._gl && e.t > 0.35) { e._gl = true; G.glint(e, true); }
+          if (e.t > 0.7) { e._gl = false; e.d0 = { x: e.pos.x, z: e.pos.z, h: e.hoverY || 0 }; e.didHit = false; e.setState('dive'); GWAudio.sfx('swing', 0.6); }
+          break;
+        case 'dive': {     // swoop onto the circle; it can be struck at the bottom before it climbs again
+          const k = Math.min(1, e.t / 0.42), kk = k * k;
+          e.pos.x = GW.lerp(e.d0.x, e.dt.x, kk); e.pos.z = GW.lerp(e.d0.z, e.dt.z, kk); e.hoverY = GW.lerp(e.d0.h, -0.9, kk);
+          if (k > 0.75) e.strike(G, 1.5, Math.PI, TYPES.wisp.dmg * 1.4, {});
+          if (k >= 1) { G.parts.spark.burst(e.pos.x, e.pos.y + 0.7, e.pos.z, 22, 5, e.T.projCol || 0xa070ff, 0.6, 1, -2); G.shake(0.25); e.setState('stagger'); e.cool = 2.8 + Math.random(); }
+          break;
+        }
         default: {
           if (e.state !== 'chase') e.setState('chase');
           const want = 9;
@@ -1041,7 +1053,10 @@
               GWAudio.sfx('zap');
             }
           }
-          if (e.cool <= 0 && dP < 15) e.setState('cast');
+          if (e.cool <= 0 && dP > 5 && dP < 12 && !G.dungeon && Math.random() < 0.4) {   // a dive instead of a bolt
+            e.dt = { x: P.pos.x, z: P.pos.z }; e.setState('divewind'); e.cool = 99;
+            G.telegraph({ shape: 'circle', x: e.dt.x, z: e.dt.z, r: 1.8, dur: 1.1 });
+          } else if (e.cool <= 0 && dP < 15) e.setState('cast');
         }
       }
       e.blinkCd = (e.blinkCd || 0) - dt;
@@ -1049,8 +1064,8 @@
     anim(e, dt, c) {
       const bob = Math.sin(e.t * 2.4 + e.offset) * 0.25;
       // third person: wisps ride high in the air and dive low to loose their bolts (strike them as they come down, or shoot)
-      const tp = GW.UI && GW.UI.settings.control === 'third' && !c.G.dungeon, want = !tp ? 0 : e.state === 'cast' || e.state === 'stagger' ? 0.4 : 3.4;
-      e.hoverY = (e.hoverY || 0) + (want - (e.hoverY || 0)) * Math.min(1, dt * (want < (e.hoverY || 0) ? 4 : 1.5));
+      const tp = GW.UI && GW.UI.settings.control === 'third' && !c.G.dungeon, want = e.state === 'divewind' ? (tp ? 4.6 : 2.2) : !tp ? 0 : e.state === 'cast' || e.state === 'stagger' ? 0.4 : 3.4;
+      if (e.state !== 'dive') e.hoverY = (e.hoverY || 0) + (want - (e.hoverY || 0)) * Math.min(1, dt * (want < (e.hoverY || 0) ? 4 : e.state === 'divewind' ? 5 : 1.5));   // the dive sets its own height
       e.core.position.y = 1.6 + bob + e.hoverY; e.shellM.position.y = 1.6 + bob + e.hoverY;
       e.shellM.rotation.set(e.t * 1.3, e.t * 0.9, 0);
       const k = e.state === 'cast' ? 1 + e.t * 2.5 : 1;

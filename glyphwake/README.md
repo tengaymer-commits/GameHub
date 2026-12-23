@@ -111,6 +111,20 @@ The uber shader takes an optional painted texture (`GW.mat({ map })`, the `USE_A
 | Control style | ≡ → Settings → Control style: **Free aim** (default: WASD/stick moves and the knight faces where he walks, the camera stays put, attacks go toward the crosshair cursor) or **Follow camera** | same |
 | Menu | Esc / Tab | ≡ |
 
+## Sound
+All audio is synthesized with WebAudio (`js/audio.js`); there are no sound files.
+
+- **Ambience by region, time and weather:**
+  - **Wind:** gusting wind whose strength varies by region (howling over the highlands and frost, still in the mire, a faint draft in dungeons), plus an icy whistle in the frost.
+  - **Weather and fire:** rain while showers fall; the Ashen lands' low rumble and drifting ember crackle.
+  - **Day:** birdsong phrases in the Vale, Duskwood, highlands and mire.
+  - **Night:** crickets, owls in the woods, and frogs in the mire and by water.
+  - **Dungeons:** echoing drips over a low drone.
+- **Score:**
+  - Each region has its own mode and chord loop: Vale D dorian, Duskwood A minor, frost E phrygian, highlands G mixolydian, salt pans F lydian, Ashen lands B phrygian, mire C# locrian.
+  - It's played on a slow pad, with a sparse plucked melody in short phrases and long rests. Night is darker, slower and quieter.
+  - Fights add a bass ostinato and drums and open the pad's filter; bosses drive faster, with heavy low brass hits.
+
 ## Combat
 - **Light combo**: tap attack for a 3-hit chain.
 - **Charged heavy**: hold attack. While charging you can't be knocked out of it. A full charge flashes gold. Heavies deal more damage and fill the break bar faster.

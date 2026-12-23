@@ -416,7 +416,10 @@
           const x = a[0] + ex * t, z = a[1] + ez * t;
           if (BRIDGES.some(q => Math.hypot(q.x - x, q.z - z) < 30)) continue;
           const l = Math.hypot(ex, ez), wr = RIVER_W + r.wo;
-          BRIDGES.push({ x, z, dx: ex / l, dz: ez / l, y: r.ya + (r.yb - r.ya) * u, len: 2 * (wr + 3.2), half: HW[kind], kind });
+          const br = { x, z, dx: ex / l, dz: ez / l, y: r.ya + (r.yb - r.ya) * u, len: 2 * (wr + 3.2), half: HW[kind], kind };
+          // some far timber bridges have lost their middle planks: a gap to jump (or wade the river below)
+          { const hh = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; if (kind === 1 && Math.hypot(x, z) > 2000 && hh < 0.6) br.gap = 1.7; }
+          BRIDGES.push(br);
         }
       }
     });
@@ -425,7 +428,7 @@
     for (const b of BRIDGES) {
       const px = x - b.x, pz = z - b.z; if (px * px + pz * pz > (b.len * b.len) / 4 + b.half * b.half + 1) continue;
       const along = px * b.dx + pz * b.dz, across = -px * b.dz + pz * b.dx;
-      if (Math.abs(along) < b.len / 2 && Math.abs(across) < b.half) return { b, along };
+      if (Math.abs(along) < b.len / 2 && Math.abs(across) < b.half) return b.gap && Math.abs(along) < b.gap / 2 ? null : { b, along };
     }
     return null;
   }
@@ -805,6 +808,7 @@
     // (the Vale's crossing is one of the BRIDGES below, squared to its path like every other)
     // ---- the drowned stairs: a ring of broken stones on a slab islet, a stair going down under the water ----
     { const slabM = GW.mat({ id: ID.MASONRY, tex: 8, color: 0x7a7e78, fill: 0.08 }), mossM = GW.mat({ id: ID.MASONRY, tex: 1, color: 0x5a6a4a, fill: 0.08 }), darkM = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x0a1418, unlit: true }), glowM = GW.mat({ id: ID.RUNE, color: 0, emissive: 0x4ab8c8, unlit: true });
+      const k3 = st => Math.floor(st.x * 5 + st.z * 3) % 3 === 0;
       LAKES.forEach((Lk, li) => { Lk.isle = true; const g = new THREE.Group(), y = Lk.y + 0.3, r2 = GW.rand(900 + li * 17); g.position.set(Lk.x, 0, Lk.z);
         const slab = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.8, 1.4, 14), slabM); slab.position.y = y - 0.45; g.add(slab);
         for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + r2() * 0.3, h = 0.6 + r2() * 2.4, st = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), k % 3 ? slabM : mossM); st.position.set(Math.cos(a) * 5.3, y + 0.25 + h / 2, Math.sin(a) * 5.3); st.rotation.set((r2() - 0.5) * 0.25, a, (r2() - 0.5) * 0.25); g.add(st); }
@@ -814,6 +818,8 @@
         const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glowM); rune.position.set(0, y + 1.6, 1.8); g.add(rune); W.flames.push({ m: rune, s: 2, base: 1 });
         scene.add(g); W.lights.add(Lk.x, y + 1.4, Lk.z + 1.8, new THREE.Color(0.3, 0.7, 0.8), 7, 0.4);
         W.interact.push({ type: 'sunkstair', lake: Lk, id: 'isle:' + Lk.name, x: Lk.x, z: Lk.z, r: 3.2, label: 'Go down the drowned stair' });
+        for (const st of lakeStones()) if (st.lake === Lk.name) { const h = st.top - st.y0, m = new THREE.Mesh(new THREE.CylinderGeometry(st.r * 0.92, st.r * 1.08, h, 9), k3(st) ? mossM : slabM);
+          m.position.set(st.x - Lk.x, st.y0 + h / 2, st.z - Lk.z); m.rotation.y = st.x * 3.1; g.add(m); }
       }); }
 
     // ---- bridges over the other rivers: stone on the King's roads, timber elsewhere ----
@@ -829,9 +835,11 @@
           for (const sd of [-1, 1]) { const pier = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 2.2, 1.2), stoneD); pier.position.set(0, b.y - 0.2, sd * b.len * 0.22); grp.add(pier); }
         } else {
           for (let k = 0; k < n; k++) { const al = -b.len / 2 + (k + 0.5) * b.len / n, y = bridgeDeckY(b, al);
+            if (b.gap && Math.abs(al) < b.gap / 2 + 0.2) { if (rnd() < 0.5) { const sp = new THREE.Mesh(new THREE.BoxGeometry(w * 0.35, 0.1, 0.45), wood); sp.position.set((rnd() - 0.5) * w * 0.6, b.y + 0.05, al); sp.rotation.set(0.3, rnd(), 0.2); grp.add(sp); } continue; }   // broken: a plank or two floating in the water
             const pl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.5), wood); pl.position.set(0, y - 0.06, al); pl.rotation.y = (rnd() - 0.5) * 0.06; grp.add(pl);
             if (k % 3 === 0) for (const sd of [-1, 1]) { const po = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.16), wood); po.position.set(sd * (b.half - 0.1), y + 0.45, al); grp.add(po); } }
           { const m = Math.ceil(n / 3); for (let k = 0; k < m; k++) { const a0 = -b.len / 2 + (3 * k + 0.5) * b.len / n, a1 = Math.min(b.len / 2 - 0.5 * b.len / n, -b.len / 2 + (3 * k + 3.5) * b.len / n); if (a1 <= a0) continue;
+            if (b.gap && a0 < b.gap / 2 + 0.3 && a1 > -b.gap / 2 - 0.3) continue;
             const y0 = bridgeDeckY(b, a0) + 0.95, y1 = bridgeDeckY(b, a1) + 0.95, sl = Math.hypot(a1 - a0, y1 - y0);
             for (const sd of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, sl), wood); rail.position.set(sd * (b.half - 0.1), (y0 + y1) / 2, (a0 + a1) / 2); rail.rotation.x = -Math.atan2(y1 - y0, a1 - a0); grp.add(rail); } } }
           for (const al of [-b.len * 0.25, b.len * 0.25]) for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.4, 0.3), wood); st.position.set(sd * (b.half - 0.3), b.y - 0.4, al); grp.add(st); }
@@ -1450,12 +1458,32 @@
     const t = st[st.length - 1];
     return (p._climb = { kind, stones: st, chest: { x: t.x, z: t.z, y: t.top } });
   };
-  // standable stones near a point (from the climbs of nearby points of interest)
+  // stepping stones: a line of flat-topped stones from each pond's drowned-stair islet to its shore
+  let LAKE_STONES = null;
+  function lakeStones() {
+    if (LAKE_STONES) return LAKE_STONES; LAKE_STONES = [];
+    LAKES.forEach((Lk, li) => { const R = GW.rand(4100 + li * 37); let a = R() * Math.PI * 2;
+      // head for the shore that is nearest (try 8 directions, keep the shortest walk to dry ground)
+      let best = 1e9;
+      for (let k = 0; k < 8; k++) { const t = k / 8 * Math.PI * 2; for (let d = 7; d < Lk.r * 1.6; d += 3) { if (W.heightAt(Lk.x + Math.cos(t) * d, Lk.z + Math.sin(t) * d) > Lk.y + 0.25) { if (d < best) { best = d; a = t; } break; } } }
+      let d = 7.4, wob = 0;
+      for (let k = 0; k < 90; k++) {
+        const x = Lk.x + Math.cos(a) * d - Math.sin(a) * wob, z = Lk.z + Math.sin(a) * d + Math.cos(a) * wob;
+        if (W.heightAt(x, z) > Lk.y + 0.1) break;   // reached the shore
+        LAKE_STONES.push({ x, z, r: 0.62 + R() * 0.2, top: Lk.y + 0.42 + R() * 0.12, y0: Math.min(W.heightAt(x, z), Lk.y) - 0.6, lake: Lk.name });
+        d += 2.15 + R() * 0.55; wob = Math.max(-1.6, Math.min(1.6, wob + (R() - 0.5) * 1.4));
+      }
+    });
+    return LAKE_STONES;
+  }
+  W.lakeStones = lakeStones;
+  // standable stones near a point (from the climbs of nearby points of interest, and the stepping stones)
   W.platsNear = function (x, z) {
     if (x > 9000) return [];
     const ck = Math.floor(x / 64) + ',' + Math.floor(z / 64);
     if (W._platK === ck) return W._platL;
     const out = []; for (const p of W.poisNear(x, z, 120)) { if (p.vale) continue; const c = W.climbLayout(p); if (c) for (const s of c.stones) if (Math.hypot(s.x - x, s.z - z) < 90) out.push(s); }
+    for (const s2 of lakeStones()) if (Math.abs(s2.x - x) < 90 && Math.abs(s2.z - z) < 90) out.push(s2);
     W._platK = ck; W._platL = out; return out;
   };
   // ---------- puzzles: one shared layout so the world (props) and the game (logic) agree ----------
