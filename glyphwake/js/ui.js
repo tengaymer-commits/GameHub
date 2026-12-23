@@ -126,7 +126,7 @@
     ];
     UI.hs = {};
     slots.forEach(s => {
-      const d = document.createElement('div'); d.className = 'hs';
+      const d = document.createElement('div'); d.className = 'hs' + (s.id === 'roll' ? ' grp' : s.id === 'potion' ? ' flask' : '');
       d.innerHTML = `<span class="k">${s.k}</span><span class="g">${s.g}</span><span class="cd" style="height:0"></span><span class="c"></span>`;
       hb.appendChild(d); UI.hs[s.id] = d;
     });
@@ -548,7 +548,7 @@
   let zoomSaveT = null;
   UI.setZoom = function (z) {
     UI.settings.zoom = GW.clamp(z, UI.CAM.zoomMin, UI.CAM.zoomMax);
-    const el = document.getElementById('o-zoom'); if (el) { el.value = UI.settings.zoom; document.getElementById('o-zoom-v').textContent = Math.round(UI.settings.zoom * 100) + '%'; }
+    const el = document.getElementById('o-zoom'); if (el) { el.value = UI.settings.zoom; document.getElementById('o-zoom-v').textContent = Math.round(UI.settings.zoom * 16) + ' m'; }
     clearTimeout(zoomSaveT); zoomSaveT = setTimeout(UI.saveSettings, 400);
   };
   UI.applyControl = function () { document.body.classList.toggle('aim', !I.touch); };
@@ -556,7 +556,38 @@
   // "Source look": matches the reference clips on a 1080p+ PC screen
   UI.SOURCE_LOOK = { lens: 'flat', camYaw: 0, zoom: 1.5, glyphA: 4.5, glyph: 6.5, glyphS: 5, glyphT: 12, grassBlend: true, grassAscii: 0.3,
     grassSize: 0.8, flowers: 0.7, swirl: 0.85, heroPop: 0.85, dark: 0.4, groundO: 0.9, farBlend: 0.15, pure: false, control: 'free', follow: false, hud: 'min', res: 'auto' };
+  // settings are laid out in four tabs; each row is moved by the id of its control (handlers are untouched)
+  const S_TABS = {
+    game: [['Controls', ['o-control', 'o-control-note', 'o-hud', 'o-zoom', 'o-see', 'o-shake']], ['World', ['o-respawn', 'o-hunts', 'o-time', 'o-daylen', 'o-weather']],
+           ['Map & guidance', ['o-mmalways', 'o-mmspan', 'o-mapstyle', 'o-guide', 'o-disc']]],
+    display: [['Graphics', ['o-preset', 'o-quality', 'o-shadows', 'o-res', 'o-res-note', 'o-viewdist', 'o-fps']]],
+    audio: [['Sound', ['o-vol', 'o-mus']]],
+    adv: [['Look (fine tuning)', ['o-source', 'o-source-note', 'o-heroPop', 'o-dark', 'o-swirl', 'o-groundO', 'o-lens']],
+          ['Glyph density (smaller = denser)', ['o-glyphA', 'o-glyph', 'o-glyphT', 'o-glyphS', 'o-grass', 'o-flowers', 'o-pure']],
+          ['Testing', ['o-reveal', 'o-copysave']]],
+  };
+  UI.layoutSettings = function () {
+    const panel = $('settings'); if (!panel || panel.dataset.laid) return; panel.dataset.laid = '1';
+    const src = $('o-source'); if (src && src.nextElementSibling && src.nextElementSibling.classList.contains('s-note')) src.nextElementSibling.id = 'o-source-note';
+    const row = el => { if (!el) return null; if (el.classList.contains('s-note') || el.id === 'o-source') return el; return el.closest('label') || el; };
+    const back = $('s-back');
+    for (const [tab, groups] of Object.entries(S_TABS)) {
+      const box = document.createElement('div'); box.className = 's-tab'; box.dataset.st = tab; if (tab !== 'game') box.hidden = true;
+      for (const [title, ids] of groups) { const h = document.createElement('div'); h.className = 's-sec'; h.textContent = title; box.appendChild(h);
+        for (const id of ids) { const r = row($(id)); if (r) box.appendChild(r); } }
+      panel.insertBefore(box, back);
+    }
+    panel.querySelectorAll(':scope > .s-sec').forEach(h => h.remove());   // the old one-list headings
+    panel.querySelectorAll(':scope > label, :scope > .s-note').forEach(r => panel.querySelector('.s-tab[data-st="adv"]').appendChild(r));   // anything unmapped stays reachable
+    panel.querySelectorAll('#s-tabs .bt').forEach(b => b.onclick = () => {
+      panel.querySelectorAll('#s-tabs .bt').forEach(x => x.classList.toggle('on', x === b));
+      panel.querySelectorAll('.s-tab').forEach(t => t.hidden = t.dataset.st !== b.dataset.st); });
+  };
+  // one-click graphics presets: set the existing controls and let their own handlers apply them
+  const PRESETS = { low: { 'o-quality': '0', 'o-shadows': 'off', 'o-res': '1', 'o-viewdist': '0.6' }, med: { 'o-quality': '1', 'o-shadows': 'sharp', 'o-res': 'auto', 'o-viewdist': '1' },
+    high: { 'o-quality': '2', 'o-shadows': 'soft', 'o-res': 'auto', 'o-viewdist': '1.5' } };
   UI.initSettings = function (apply) {
+    UI.layoutSettings();
     const S = UI.settings;
     UI._apply = apply;
     const pct = (id, def) => { const el = $('o-' + id), txt = () => { $('o-' + id + '-v').textContent = Math.round((S[id] !== undefined ? S[id] : def) * 100) + '%'; };
@@ -568,6 +599,9 @@
     { const e2 = $('o-mmspan'); if (e2) { e2.value = String(S.mmSpan || 80); e2.onchange = () => { S.mmSpan = +e2.value; UI.saveSettings(); }; } }
     const ds = $('o-disc'); if (ds) { ds.value = String(S.discSize !== undefined ? S.discSize : 1.3); ds.onchange = () => { S.discSize = +ds.value; UI.saveSettings(); UI.discovery('a sample', 'how big it reads', ''); }; }
     const vd = $('o-viewdist'); vd.value = String(S.viewDist || 1); vd.onchange = () => { S.viewDist = +vd.value; UI.saveSettings(); };
+    const pr = $('o-preset'); if (pr) { pr.value = S.preset || ''; pr.onchange = () => { const P = PRESETS[pr.value]; S.preset = pr.value; UI.saveSettings(); if (!P) return;
+      for (const [id, v] of Object.entries(P)) { const el = $(id); if (el && el.value !== v) { el.value = v; el.dispatchEvent(new Event('change')); } } };
+      ['o-quality', 'o-shadows', 'o-res', 'o-viewdist'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', e => { if (e.isTrusted) { S.preset = ''; pr.value = ''; UI.saveSettings(); } }); }); }
     const fpsEl = $('o-fps'); fpsEl.checked = S.showFps !== false; fpsEl.onchange = () => { S.showFps = fpsEl.checked; UI.saveSettings(); };
     const ms = $('o-mapstyle'); if (ms) { ms.value = S.mapStyle || 'tour'; ms.onchange = () => { S.mapStyle = ms.value; UI.saveSettings(); }; }
     const cs = $('o-copysave'); if (cs) cs.onclick = () => {
@@ -595,7 +629,7 @@
       : 'A fixed isometric camera, north always up. Move with WASD or the stick; attacks and skills go toward the mouse cursor. The wheel zooms from 18 to 34 m; the camera pulls in for dungeons and widens for bosses.'; };
     ctl.value = S.control || 'free'; ctlNote();
     ctl.onchange = () => { S.control = ctl.value; S.follow = S.control === 'third'; S.camYaw = 0; if (S.control === 'third') { S.tpZoom = S.tpZoom || 0.55; } ctlNote(); UI.saveSettings(); UI.applyControl(); };
-    const zm = $('o-zoom'); zm.value = S.zoom; $('o-zoom-v').textContent = Math.round(S.zoom * 100) + '%';
+    const zm = $('o-zoom'); zm.value = S.zoom; $('o-zoom-v').textContent = Math.round(S.zoom * 16) + ' m';
     zm.oninput = () => UI.setZoom(+zm.value);
     const gr = $('o-grass'), grTxt = () => { $('o-grass-v').textContent = Math.round((S.grassSize || 1) * 100) + '%'; };
     gr.value = S.grassSize || 1; grTxt(); gr.oninput = () => { S.grassSize = +gr.value; grTxt(); UI.saveSettings(); };
