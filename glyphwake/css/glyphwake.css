@@ -358,3 +358,25 @@ body.minhud.mapalways #minimap-wrap { opacity: 1; }
 .t-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; max-width: min(980px, 96vw); left: 50%; transform: translateX(-50%); font-size: 11px; color: #8a90a0; }
 .t-foot .kc { white-space: nowrap; }
 .t-foot .kc b { display: inline-block; min-width: 18px; padding: 1px 6px; margin-right: 5px; border: 1px solid #3a3f4c; border-bottom-width: 2px; border-radius: 3px; color: var(--fg); font-weight: 400; background: rgba(10,12,18,.8); text-align: center; }
+/* ---------- short touch screens (phones in landscape): everything fits under 440 px of height ---------- */
+@media (max-height: 440px) {
+  body.touch .tb { width: 42px; height: 42px; font-size: 17px; }
+  body.touch .tb.big { width: 62px; height: 62px; font-size: 25px; right: 6px; bottom: 6px; }
+  body.touch .tb.sm { width: 34px; height: 34px; font-size: 13px; }
+  body.touch .tb[data-act=roll] { right: 76px; bottom: 2px; }
+  body.touch .tb[data-act=jump] { right: 72px; bottom: 48px; }
+  body.touch .tb[data-act=block] { right: 30px; bottom: 76px; }
+  body.touch .tb[data-act=a1], body.touch .tb[data-act=a2], body.touch .tb[data-act=a3], body.touch .tb[data-act=a4] { width: 38px; height: 38px; font-size: 15px; bottom: 124px; }
+  body.touch .tb[data-act=a1] { right: 126px; } body.touch .tb[data-act=a2] { right: 84px; } body.touch .tb[data-act=a3] { right: 42px; } body.touch .tb[data-act=a4] { right: 0; }
+  body.touch .tb[data-act=potion] { right: 124px; bottom: 4px; }
+  body.touch .tb[data-act=interact] { right: 120px; bottom: 44px; }
+  body.touch .tb[data-act=fire] { right: 112px; bottom: 84px; }
+  body.touch .tb[data-act=map], body.touch .tb[data-act=book], body.touch .tb[data-act=swap], body.touch .tb[data-act=horse] { bottom: 170px; }
+  body.touch .tb[data-act=map] { right: 0; } body.touch .tb[data-act=book] { right: 38px; } body.touch .tb[data-act=swap] { right: 76px; } body.touch .tb[data-act=horse] { right: 114px; }
+  body.touch #minimap-wrap { transform: scale(.72); transform-origin: top right; }
+  body.touch #quest { left: 14px; right: auto; top: calc(84px + var(--safe-t)); text-align: left; width: 200px; font-size: 11px; border-right: none; border-left: 2px solid rgba(255,200,90,.5); background: linear-gradient(90deg, rgba(5,6,10,.7), rgba(5,6,10,.2)); }
+  body.touch #bars { font-size: 11px; padding: 4px 10px 4px 7px; }
+  body.touch .bar-row { line-height: 15px; }
+}
+/* the hotbar is hidden on touch screens: the thumb buttons sit at the bottom instead of above it */
+body.touch #tbtns { bottom: calc(18px + var(--safe-b)); right: 10px; }
