@@ -156,7 +156,7 @@
     const gear = {}; for (const sl of K.SLOTS) { const g = K.GEAR[sl][P.gear[sl]]; gear[sl] = g && g.look ? g.look : P.gear[sl]; }
     const real = P.gear;
     if (!P.rig) {
-      P.rig = new GW.Rig(GW.Assets.gltf.knight_hd ? 'knight_hd' : 'monarch', 1.05, () => ({}));   // the generated, Blender-bound body when it loaded
+      P.rig = new GW.Rig('knight_hd', 1.05, () => ({}));   // the generated body, bound to the shared skeleton in Blender
       P.body.add(P.rig.root);
     }
     const rig = P.rig;
@@ -190,11 +190,8 @@
     });
     const M = (o) => { const m = GW.mat(Object.assign({ rim: 0.5, side: THREE.DoubleSide }, o)); mats.push(m); return m; };
     const mats = [];
-    const brass = M({ id: ID.METAL, color: 0xc8a050, rim: 0.7 });
-    const slit = GW.mat({ id: ID.VOID, color: 0x000000, unlit: true, side: THREE.DoubleSide });
     const dots = true;   // the head is drawn in the woven strokes, as in the source
     const helmM = M({ id: dots ? ID.MAIL : H.set, color: H.color, rim: 0.9 });
-    const skin = M({ id: ID.BODY, color: 0xd0b8a0, rim: 0.4 });
 
     // the painted body hides what worn armour covers, so it never pokes through the pieces (each vertex by its main bone)
     { const hideB = new Set();
@@ -223,7 +220,7 @@
     const AR = GW.Assets.gltf.armor;
     // which Blender pieces to show: each is tagged with the gear key it belongs to (crafted pieces show their look's shape)
     const shows = key => key === 'cloak' ? gear.cloak !== 'none' : (K.slotOf(key) && gear[K.slotOf(key)] === key);
-    const bSlots = {}; let useHelm = false;
+    const bSlots = {};
     if (AR) {
       AR.scene.updateMatrixWorld(true);
       const am = {
@@ -242,7 +239,7 @@
         const key = nm[3].replace(/[._]\d+$/, '');
         if (!shows(key)) return;
         const bone = nm[1].replace(/_([LR])$/, '.$1'), slot = key === 'cloak' ? 'cloak' : K.slotOf(key);
-        bSlots[slot] = true; if (slot === 'helm') useHelm = true;
+        bSlots[slot] = true;
         const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
         const mn = (o.material.name || '').replace(/\.\d+$/, ''), own = mn === 'main' || mn === 'plate' || mn === 'plateDark';
         const mat = slot === 'cloak' && key === 'cloak' ? am.cloak : own ? (slot === 'helm' ? helmM : (bSlots['m_' + slot] || (bSlots['m_' + slot] = pieceMat(real[slot]) || am.plate))) : am[mn] || am.plate;
@@ -254,84 +251,15 @@
     }
     const headB = rig.boneModel('Head');
     const headC = headB.clone().add(new THREE.Vector3(0, 0.1, 0.01));
-    // ---- helm on the head bone ----
-    const head = new THREE.Group(); head.scale.setScalar(0.95);
+    // ---- the great helm's plume (every armour piece itself is a Blender mesh from armor.glb, attached above) ----
+    P.plume = null; P.cloak = null;
     if (gear.helm === 'greathelm') {
-      mesh(head, lathe([[0.0, 0.215], [0.07, 0.21], [0.12, 0.19], [0.14, 0.14], [0.145, 0.0], [0.142, -0.1], [0.13, -0.13]], 16, 1.05), helmM);
-      mesh(head, box(0.22, 0.02, 0.05), slit, 0, 0.04, 0.135);
-      mesh(head, box(0.03, 0.27, 0.03), brass, 0, 0.02, 0.145);
-      mesh(head, box(0.2, 0.03, 0.025), brass, 0, 0.09, 0.14);
-      for (let k = 0; k < 4; k++) mesh(head, box(0.012, 0.012, 0.02), slit, 0.05 + (k % 2) * 0.025, -0.04 - Math.floor(k / 2) * 0.025, 0.142);
+      const head = new THREE.Group(); head.scale.setScalar(0.95);
       const plume = M({ id: ID.SILK, color: 0x8a8e98, rim: 0.4 });
       P.plume = new THREE.Group(); P.plume.position.set(0, 0.21, -0.01); head.add(P.plume);
       for (let k = 0; k < 6; k++) mesh(P.plume, new THREE.ConeGeometry(0.028, 0.3, 5), plume, (k - 2.5) * 0.008, 0.08 + k * 0.012, -0.06 - k * 0.04, -1.0 - k * 0.12);
-    } else {
-      P.plume = null;
-      if (gear.helm === 'sallet') {
-        mesh(head, lathe([[0.0, 0.17], [0.09, 0.16], [0.135, 0.1], [0.145, 0.0], [0.15, -0.06]], 14, 1.05), helmM);
-        mesh(head, new THREE.ConeGeometry(0.17, 0.14, 12, 1, true), helmM, 0, -0.06, -0.06, -0.5);
-        mesh(head, box(0.2, 0.02, 0.04), slit, 0, 0.02, 0.135);
-        mesh(head, lathe([[0.13, -0.02], [0.12, -0.14], [0.05, -0.17]], 12, 0.9), helmM, 0, 0, 0.02);
-      } else if (gear.helm === 'coif') {
-        mesh(head, new THREE.SphereGeometry(0.128, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.62), helmM, 0, 0.0, -0.01).scale.set(1, 1.1, 1.05);
-        mesh(head, lathe([[0.12, 0.0], [0.15, -0.12], [0.2, -0.17]], 14, 0.8), helmM, 0, -0.06, 0);
-      } else if (gear.helm === 'hood') {
-        mesh(head, new THREE.ConeGeometry(0.17, 0.42, 10, 1, true), helmM, 0, 0.08, -0.04, -0.35);
-        mesh(head, lathe([[0.13, 0.0], [0.17, -0.12], [0.22, -0.16]], 12, 0.8), helmM, 0, -0.06, 0);
-      } else if (gear.helm === 'horned') {
-        mesh(head, lathe([[0.0, 0.19], [0.1, 0.17], [0.145, 0.08], [0.15, -0.06], [0.13, -0.12]], 14, 1.05), helmM);
-        mesh(head, box(0.2, 0.025, 0.05), slit, 0, 0.03, 0.135);
-        for (const sx of [1, -1]) {
-          const h = new THREE.Group(); h.position.set(sx * 0.13, 0.1, 0); h.rotation.z = -sx * 1.0; head.add(h);
-          mesh(h, new THREE.ConeGeometry(0.04, 0.22, 6), helmM, 0, 0.11, 0);
-          mesh(h, new THREE.ConeGeometry(0.025, 0.16, 6), helmM, 0, 0.27, -0.03, -0.5, 0, sx * 0.6);
-        }
-      }
+      P.attachments.push(rig.attach('Head', head, new THREE.Matrix4().makeTranslation(headC.x, headC.y, headC.z)));
     }
-    if (useHelm) head.children.forEach(c => { if (c !== P.plume) c.visible = false; });   // Blender helm replaces it; keep the plume
-    P.attachments.push(rig.attach('Head', head, new THREE.Matrix4().makeTranslation(headC.x, headC.y, headC.z)));
-    // ---- cloak from the shoulders, on the chest bone ----
-    P.cloak = null;
-    if (gear.cloak !== 'none' && !bSlots.cloak) {
-      const cm = M({ id: CL.set, color: CL.color, rim: 0.4 });
-      const sh = rig.boneModel('Shoulder.L');
-      const g = new THREE.CylinderGeometry(0.17, 0.36, 1.05, 12, 5, true, Math.PI * 0.55, Math.PI * 0.9); g.translate(0, -0.52, 0);
-      const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), x = pos.getX(i); pos.setZ(i, pos.getZ(i) + Math.sin(x * 14) * 0.02 * (-y)); }
-      g.computeVertexNormals();
-      const holder = new THREE.Group();
-      P.cloak = mesh(holder, g, cm);
-      P.attachments.push(rig.attach('Chest', holder, new THREE.Matrix4().makeTranslation(0, sh.y + 0.04, -0.08)));
-    }
-    // ---- shoulders, gloves, legs, boots: shaped pieces fitted between the rig's bones, tinted by their forged metal ----
-    const up = new THREE.Vector3(0, 1, 0);
-    const limb = (bA, bB, f0, f1, r0, r1, mat, attachTo) => { const A = rig.boneModel(bA), B = rig.boneModel(bB), d = B.clone().sub(A), L = d.length(); if (L < 1e-3) return;
-      const g = new THREE.CylinderGeometry(r1, r0, L * (f1 - f0), 10, 2, false); const m = new THREE.Mesh(g, mat); m.frustumCulled = false;
-      const mid = A.clone().addScaledVector(d, (f0 + f1) / 2), q = new THREE.Quaternion().setFromUnitVectors(up, d.normalize());
-      P.attachments.push(rig.attach(attachTo || bA, m, new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)))); return m; };
-    const blob = (bA, toward, geo, mat, off, attachTo) => { const A = rig.boneModel(bA), T = toward ? rig.boneModel(toward) : A.clone().add(up), d = T.clone().sub(A).normalize();
-      const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; const q = new THREE.Quaternion().setFromUnitVectors(up, d);
-      P.attachments.push(rig.attach(attachTo || bA, m, new THREE.Matrix4().compose(A.clone().addScaledVector(d, off || 0), q, new THREE.Vector3(1, 1, 1)))); return m; };
-    const shK = bSlots.shoulders ? null : real.shoulders, gK = bSlots.gloves ? null : real.gloves, lK = bSlots.legs ? null : real.legs, bK = bSlots.boots ? null : real.boots;
-    { const mt = shK && shK !== 'none' ? pieceMat(shK) : null; if (mt) for (const sd of ['L', 'R']) {
-      const big = shK === 'pauldrons' || shK === 'bonespaulders', r = shK === 'pads' ? 0.085 : shK === 'mantle' ? 0.11 : 0.12;
-      const cap = new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); cap.scale(1.15, 0.85, 1.05);
-      blob('UpperArm.' + sd, 'LowerArm.' + sd, cap, mt, -0.02, 'UpperArm.' + sd).rotation.x += 0;
-      if (big) for (let k = 1; k <= 2; k++) { const lame = new THREE.CylinderGeometry(r * (1.02 - k * 0.08), r * (1.1 - k * 0.08), 0.035, 12, 1, true); limb('UpperArm.' + sd, 'LowerArm.' + sd, 0.04 + k * 0.09, 0.07 + k * 0.09, r * 0.95, r * 0.95, mt).geometry = lame; }
-      if (shK === 'bonespaulders') blob('UpperArm.' + sd, null, new THREE.ConeGeometry(0.03, 0.14, 6), mt, 0.1, 'UpperArm.' + sd); } }
-    { const mt = gK && gK !== 'none' ? pieceMat(gK) : null; if (mt) for (const sd of ['L', 'R']) {
-      const cuff = gK === 'gauntlets' ? 0.058 : 0.05;
-      limb('LowerArm.' + sd, 'Wrist.' + sd, gK === 'wraps' ? 0.55 : 0.4, 1.02, cuff * 0.85, cuff, mt);
-      const hand = new THREE.BoxGeometry(0.085, 0.1, 0.045); blob('Wrist.' + sd, 'Middle1.' + sd, hand, mt, 0.05, 'Wrist.' + sd); } }
-    { const mt = lK && lK !== 'none' ? pieceMat(lK) : null; if (mt) for (const sd of ['L', 'R']) {
-      limb('UpperLeg.' + sd, 'LowerLeg.' + sd, 0.05, 0.95, lK === 'trousers' ? 0.085 : 0.095, 0.08, mt);
-      limb('LowerLeg.' + sd, 'Foot.' + sd, 0.02, lK === 'greaves' ? 0.85 : 0.7, 0.066, 0.058, mt);
-      if (lK === 'greaves') blob('LowerLeg.' + sd, 'Foot.' + sd, new THREE.SphereGeometry(0.058, 10, 6), mt, 0.0, 'LowerLeg.' + sd); } }
-    { const mt = bK && bK !== 'none' ? pieceMat(bK) : null; if (mt) for (const sd of ['L', 'R']) {
-      limb('LowerLeg.' + sd, 'Foot.' + sd, bK === 'shoes' ? 0.72 : 0.62, 1.02, 0.062, 0.068, mt);
-      // a short shoe laid forward from the ankle (PT.* is an IK pole target, not the toe: never measure to it)
-      const F0 = rig.boneModel('Foot.' + sd), len = 0.24, shoe = new THREE.BoxGeometry(0.1, 0.075, len); shoe.translate(0, 0, len * 0.3);
-      if (bK === 'sabatons') { const pz = shoe.attributes.position; for (let i = 0; i < pz.count; i++) if (pz.getZ(i) > len * 0.35) pz.setX(i, pz.getX(i) * 0.5); shoe.computeVertexNormals(); }
-      const m = new THREE.Mesh(shoe, mt); m.frustumCulled = false; P.attachments.push(rig.attach('Foot.' + sd, m, new THREE.Matrix4().makeTranslation(F0.x, Math.max(0.04, F0.y - 0.05), F0.z))); } }
     // ---- sword in the right fist ----
     // weapon: the active form from arms.js (sword+shield, greatsword, spear, twin daggers, bow)
     const sw = GW.Arms.build(P.swordMats, GW.Arms.curKey(P));

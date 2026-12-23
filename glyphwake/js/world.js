@@ -596,14 +596,14 @@
     SIZE, L, ZONES, WATER_Y, BIOMES, HUBS,
     colliders: [], grid: new Map(), interact: [], spawns: [], flames: [], fires: [], occluders: [], lights: null, fireflies: null,
   };
-  W.heightAt = (x, z) => x > 9000 ? (GW.Dungeon && GW.Dungeon.cur ? GW.Dungeon.cur.heightAt(x, z) : 0) : sample('H', x, z);
+  W.heightAt = (x, z) => x > 15000 ? (GW.Dungeon && GW.Dungeon.cur ? GW.Dungeon.cur.heightAt(x, z) : 0) : sample('H', x, z);
   W.riverAt = (x, z) => sample('R', x, z);
   W.waterYAt = (x, z) => sample('RY', x, z);
-  W.biomeAt = (x, z) => { if (x > 9000) return { vale: 1, frost: 0, high: 0, ash: 0, salt: 0, mire: 0, dusk: 0 }; const b = biomeSample(x, z), o = { vale: 1 }; BIOMES.forEach((n, k) => { o[n] = b[k]; o.vale -= b[k]; }); return o; };
-  W.regionAt = (x, z) => { if (x > 9000) return 'vale'; const b = biomeSample(x, z); let best = 'vale', bv = 0.5; b.forEach((v, k) => { if (v > bv) { bv = v; best = BIOMES[k]; } }); return best; };
+  W.biomeAt = (x, z) => { if (x > 15000) return { vale: 1, frost: 0, high: 0, ash: 0, salt: 0, mire: 0, dusk: 0 }; const b = biomeSample(x, z), o = { vale: 1 }; BIOMES.forEach((n, k) => { o[n] = b[k]; o.vale -= b[k]; }); return o; };
+  W.regionAt = (x, z) => { if (x > 15000) return 'vale'; const b = biomeSample(x, z); let best = 'vale', bv = 0.5; b.forEach((v, k) => { if (v > bv) { bv = v; best = BIOMES[k]; } }); return best; };
   W.REGIONS = REGIONS; W.CORE = CORE;
-  W.pathAt = (x, z) => x > 9000 ? 99 : sample('P', x, z);
-  W.inWater = (x, z) => x > 9000 ? !!(GW.Dungeon && GW.Dungeon.cur && GW.Dungeon.cur.inWater(x, z)) : sample('R', x, z) < RIVER_W - 0.6 && !W.onBridge(x, z);
+  W.pathAt = (x, z) => x > 15000 ? 99 : sample('P', x, z);
+  W.inWater = (x, z) => x > 15000 ? !!(GW.Dungeon && GW.Dungeon.cur && GW.Dungeon.cur.inWater(x, z)) : sample('R', x, z) < RIVER_W - 0.6 && !W.onBridge(x, z);
   // every pond and lake hides a drowned stair on a ruined islet in its middle
   const isleAt = (x, z) => { for (const Lk of LAKES) if (Lk.isle && Math.hypot(x - Lk.x, z - Lk.z) < 6.2) return Lk; return null; };
   W.isleAt = isleAt;
@@ -615,7 +615,7 @@
     return Math.abs(u) < 1.6 && Math.abs(v) < b.len / 2;
   };
   W.groundY = (x, z) => { const il = isleAt(x, z); if (il) return Math.max(W.heightAt(x, z), il.y + 0.55); const q = bridgeAt(x, z); if (q) return Math.max(W.heightAt(x, z), bridgeDeckY(q.b, q.along)); return W.onBridge(x, z) ? Math.max(W.heightAt(x, z), 0.35) : W.heightAt(x, z); };
-  W.riverDist = (x, z) => x > 9000 ? 99 : nearest(segsNear(RIDX, x - 1, z - 1, x + 1, z + 1), x, z, 60)[0];
+  W.riverDist = (x, z) => x > 15000 ? 99 : nearest(segsNear(RIDX, x - 1, z - 1, x + 1, z + 1), x, z, 60)[0];
   W.nearestRiver = function (x, z) {
     let best = null, bd = 1e9;
     for (let i = 0; i < RIVER.length - 1; i++) {
@@ -655,7 +655,7 @@
       }
     }
     const lim = HALF - 120;   // the mountains at the world's edge
-    if (p.x > 9000) return hit;   // inside a dungeon level
+    if (p.x > 15000) return hit;   // inside a dungeon level
     if (Math.abs(p.x) > lim) { p.x = Math.sign(p.x) * lim; hit = true; }
     if (Math.abs(p.z) > lim) { p.z = Math.sign(p.z) * lim; hit = true; }
     return hit;
@@ -1479,7 +1479,7 @@
   W.lakeStones = lakeStones;
   // standable stones near a point (from the climbs of nearby points of interest, and the stepping stones)
   W.platsNear = function (x, z) {
-    if (x > 9000) return [];
+    if (x > 15000) return [];
     const ck = Math.floor(x / 64) + ',' + Math.floor(z / 64);
     if (W._platK === ck) return W._platL;
     const out = []; for (const p of W.poisNear(x, z, 120)) { if (p.vale) continue; const c = W.climbLayout(p); if (c) for (const s of c.stones) if (Math.hypot(s.x - x, s.z - z) < 90) out.push(s); }
@@ -2408,7 +2408,7 @@
       ff.im.instanceMatrix.needsUpdate = true;
     }
     W.grass.mat.uniforms.uCenter.value.set(px, pz);
-    if (px > 9000) return;   // in a dungeon: the overworld sleeps
+    if (px > 15000) return;   // in a dungeon: the overworld sleeps
     prefetch(px, pz);
     W.dataWindow(px, pz);
     if (Math.abs(px - W._tc[0]) > 96 || Math.abs(pz - W._tc[1]) > 96) W.terrainRefresh(false, px, pz);

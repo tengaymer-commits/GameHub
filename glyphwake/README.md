@@ -106,9 +106,8 @@ The uber shader takes an optional painted texture (`GW.mat({ map })`, the `USE_A
 | Abilities | 1 · 2 · 3 · 4 (B opens the Book of Glyphs) | four slot buttons · ✎ |
 | Flask | Q | ♥ |
 | Talk / rest / anvil | E | E |
-| Camera zoom | mouse wheel | ≡ → Settings → Camera distance |
-| Camera angle | hold middle mouse + drag (double-click middle to reset) | ≡ → Settings → Camera tilt |
-| Control style | ≡ → Settings → Control style: **Free aim** (default: WASD/stick moves and the knight faces where he walks, the camera stays put, attacks go toward the crosshair cursor) or **Follow camera** | same |
+| Camera zoom | mouse wheel, 18–34 m (24 m by default) | ≡ → Settings → Game → Camera distance |
+| Control style | ≡ → Settings → Game → Control style: **Fixed isometric** (default: a fixed 53° camera, north always up; WASD moves, attacks go toward the mouse cursor; it pulls in for dungeons, eases out on roads and widens for bosses) or **Third person (experimental)** | same |
 | Menu | Esc / Tab | ≡ |
 
 ## Sound

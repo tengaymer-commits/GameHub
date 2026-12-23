@@ -34,7 +34,7 @@
     });
     this.remap(matMap);
     this.mixer = new THREE.AnimationMixer(this.root);
-    this.clips = {}; (src.animations.length ? src.animations : (A.gltf.knight_hd || A.gltf.monarch).animations).forEach(c => { this.clips[c.name] = c; });   // a body without clips borrows the shared skeleton's
+    this.clips = {}; (src.animations.length ? src.animations : A.gltf.knight_hd.animations).forEach(c => { this.clips[c.name] = c; });   // a body without clips borrows the shared skeleton's
     this.actions = {}; this.cur = null; this.curName = '';
     this.bones = {}; this.rest = []; this.root.traverse(o => { if (o.isBone) { this.bones[o.name] = o; this.rest.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); } });
   }

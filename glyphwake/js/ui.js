@@ -562,7 +562,7 @@
            ['Map & guidance', ['o-mmalways', 'o-mmspan', 'o-mapstyle', 'o-guide', 'o-disc']]],
     display: [['Graphics', ['o-preset', 'o-quality', 'o-shadows', 'o-res', 'o-res-note', 'o-viewdist', 'o-fps']]],
     audio: [['Sound', ['o-vol', 'o-mus']]],
-    adv: [['Look (fine tuning)', ['o-source', 'o-source-note', 'o-heroPop', 'o-dark', 'o-swirl', 'o-groundO', 'o-lens']],
+    adv: [['Look (fine tuning)', ['o-source', 'o-source-note', 'o-dark', 'o-swirl', 'o-groundO', 'o-lens']],
           ['Glyph density (smaller = denser)', ['o-glyphA', 'o-glyph', 'o-glyphT', 'o-glyphS', 'o-grass', 'o-flowers', 'o-pure']],
           ['Testing', ['o-reveal', 'o-copysave']]],
   };
@@ -617,7 +617,7 @@
     const rsp = $('o-respawn'), hun = $('o-hunts');
     rsp.checked = !!S.respawn; rsp.onchange = () => { S.respawn = rsp.checked; UI.saveSettings(); };
     hun.checked = S.nightHunts !== false; hun.onchange = () => { S.nightHunts = hun.checked; UI.saveSettings(); };
-    pct('heroPop', 0.3); pct('dark', 0); pct('swirl', 0.25); pct('groundO', 0.4);
+    pct('dark', 0); pct('swirl', 0.25); pct('groundO', 0.4);
     $('o-source').onclick = () => {
       Object.assign(S, UI.SOURCE_LOOK); UI.saveSettings(); UI.applyControl(); apply(); UI.initSettings(apply);
       if (UI.toast) UI.toast('Source look applied');
