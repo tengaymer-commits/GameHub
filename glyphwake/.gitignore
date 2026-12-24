@@ -1,0 +1,2 @@
+# the built single-file game: rebuilt from source with tools/bundle.py, published as the artifact, not committed
+dist/
