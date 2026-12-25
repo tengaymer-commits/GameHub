@@ -84,6 +84,10 @@ The NPC and Hollow files carry no animation clips. A body without clips borrows 
 
 Binding options: `--face-x` turns a single figure that faces +X; `--noswing` skips matching the old model's arms. Use it when the arms hang close to the body, or the remesh fuses forearm and hip. The heat pass retries other voxel sizes and keeps only the largest remeshed piece, and textures are scaled to 1024 px.
 
+`tools/blender/fix_body.py IN.glb OUT.glb [--strap] [--slim-pauldrons] [--noanims]` cleans up a bound body without rebinding it:
+- `--strap`: a connected piece of the mesh near the body's centre line (belt ends, tunic front, sheath) gives its forearm and hand weights to the spine bone at its height, so nothing stretches out when the arm swings. Arm, hand and finger pieces sit well out to the side and keep theirs. The knight body has this applied.
+- `--slim-pauldrons`: pulls the plates over each upper arm in toward the arm, so the shoulder reads as a sleeve. The villager body is built from the knight body with this applied, then repainted with `build_npc.py`.
+
 The uber shader takes an optional painted texture (`GW.mat({ map })`, the `USE_ALBEDO` define), so the generated albedo shows under the glyphs.
 
 ## Greymoss Keep (Blender)
